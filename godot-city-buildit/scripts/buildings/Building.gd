@@ -55,6 +55,7 @@ var demolition_highlight_active: bool = false
 var _demolition_highlight_root: Node3D
 var _move_highlight_root: Node3D
 var _move_ghost_material: StandardMaterial3D
+var _move_preview_tween: Tween
 var _move_original_overlays: Dictionary = {}
 static var _shared_surface_texture: Texture2D
 const WIND_TURBINE_SPIN_RADIANS_PER_SECOND: float = 0.92
@@ -338,8 +339,9 @@ func set_move_preview(active: bool, valid: bool) -> void:
 		if _move_ghost_material == null:
 			_move_ghost_material = StandardMaterial3D.new()
 			_move_ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			_move_ghost_material.albedo_color = Color(0.58, 0.88, 1.0, 0.42)
+			_move_ghost_material.albedo_color = Color(0.82, 0.94, 1.0, 0.58)
 			_move_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+			_move_ghost_material.roughness = 0.82
 		for visual_root in [mesh_root, scaffold_root]:
 			if is_instance_valid(visual_root):
 				_apply_move_transparency(visual_root, true)
@@ -350,40 +352,97 @@ func set_move_preview(active: bool, valid: bool) -> void:
 			var footprint: Vector2i = definition.get("size", Vector2i(2, 2))
 			var width := float(footprint.x) * BuildManager.GRID_SIZE
 			var depth := float(footprint.y) * BuildManager.GRID_SIZE
-			var material := StandardMaterial3D.new()
-			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			var tint := Color(0.20, 1.0, 0.36, 0.95) if valid else Color(1.0, 0.16, 0.12, 0.95)
-			material.albedo_color = tint
-			material.emission_enabled = true
-			material.emission = tint
-			material.emission_energy_multiplier = 1.4
-			for edge in 4:
-				var beam := MeshInstance3D.new()
-				var box := BoxMesh.new()
-				if edge < 2:
-					box.size = Vector3(width, 0.08, 0.10)
-					beam.position = Vector3(0.0, 0.12, (-depth * 0.5) if edge == 0 else (depth * 0.5))
+
+			var fill := MeshInstance3D.new()
+			fill.name = "FootprintFill"
+			var fill_mesh := PlaneMesh.new()
+			fill_mesh.size = Vector2(maxf(0.5, width - 0.08), maxf(0.5, depth - 0.08))
+			fill.mesh = fill_mesh
+			var fill_material := StandardMaterial3D.new()
+			fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			fill_material.albedo_color = Color(0.12, 0.90, 0.70, 0.20)
+			fill_material.emission_enabled = true
+			fill_material.emission = Color(0.08, 0.68, 0.54)
+			fill_material.emission_energy_multiplier = 0.28
+			fill.material_override = fill_material
+			fill.position.y = 0.045
+			_move_highlight_root.add_child(fill)
+
+			var edge_material := StandardMaterial3D.new()
+			edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			edge_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			edge_material.albedo_color = Color(0.24, 1.0, 0.78, 0.78)
+			edge_material.emission_enabled = true
+			edge_material.emission = Color(0.12, 0.92, 0.68)
+			edge_material.emission_energy_multiplier = 0.72
+			for edge_index in 4:
+				var edge := MeshInstance3D.new()
+				edge.name = "FootprintEdge%d" % edge_index
+				var beam := BoxMesh.new()
+				if edge_index < 2:
+					beam.size = Vector3(width, 0.025, 0.035)
+					edge.position = Vector3(0.0, 0.075, -depth * 0.5 if edge_index == 0 else depth * 0.5)
 				else:
-					box.size = Vector3(0.10, 0.08, depth)
-					beam.position = Vector3((-width * 0.5) if edge == 2 else (width * 0.5), 0.12, 0.0)
-				beam.mesh = box
-				beam.material_override = material
-				_move_highlight_root.add_child(beam)
-		else:
-			var tint := Color(0.20, 1.0, 0.36, 0.95) if valid else Color(1.0, 0.16, 0.12, 0.95)
-			for beam in _move_highlight_root.get_children():
-				if beam is MeshInstance3D and beam.material_override is StandardMaterial3D:
-					beam.material_override.albedo_color = tint
-					beam.material_override.emission = tint
+					beam.size = Vector3(0.035, 0.025, depth)
+					edge.position = Vector3(-width * 0.5 if edge_index == 2 else width * 0.5, 0.075, 0.0)
+				edge.mesh = beam
+				edge.material_override = edge_material
+				_move_highlight_root.add_child(edge)
+
+			var corner_material := StandardMaterial3D.new()
+			corner_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			corner_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			corner_material.albedo_color = Color(0.62, 1.0, 0.90, 0.88)
+			corner_material.emission_enabled = true
+			corner_material.emission = Color(0.24, 1.0, 0.82)
+			corner_material.emission_energy_multiplier = 0.8
+			var corner_positions := [
+				Vector3(-width * 0.5, 0.10, -depth * 0.5),
+				Vector3(width * 0.5, 0.10, -depth * 0.5),
+				Vector3(-width * 0.5, 0.10, depth * 0.5),
+				Vector3(width * 0.5, 0.10, depth * 0.5)
+			]
+			for corner_index in 4:
+				var corner := MeshInstance3D.new()
+				corner.name = "FootprintCorner%d" % corner_index
+				var pip := SphereMesh.new()
+				pip.radius = 0.07
+				pip.height = 0.05
+				pip.radial_segments = 8
+				pip.rings = 4
+				corner.mesh = pip
+				corner.position = corner_positions[corner_index]
+				corner.material_override = corner_material
+				_move_highlight_root.add_child(corner)
+		var tint := Color(0.20, 0.92, 0.72, 0.82) if valid else Color(1.0, 0.38, 0.24, 0.82)
+		for visual in _move_highlight_root.get_children():
+			if visual is MeshInstance3D and visual.material_override is StandardMaterial3D:
+				var material := visual.material_override as StandardMaterial3D
+				if visual.name == "FootprintFill":
+					material.albedo_color = Color(tint.r, tint.g, tint.b, 0.20)
+				else:
+					material.albedo_color = tint
+					material.emission = tint
 		_move_highlight_root.visible = true
 		position.y = 0.55
+		if _move_preview_tween == null or not _move_preview_tween.is_running():
+			if is_instance_valid(mesh_root):
+				var base_position := mesh_root.position
+				_move_preview_tween = create_tween().set_loops()
+				_move_preview_tween.tween_property(mesh_root, "position", base_position + Vector3.UP * 0.055, 0.62).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+				_move_preview_tween.tween_property(mesh_root, "position", base_position, 0.62).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	else:
+		if is_instance_valid(_move_preview_tween):
+			_move_preview_tween.kill()
+		_move_preview_tween = null
 		for visual_root in [mesh_root, scaffold_root]:
 			if is_instance_valid(visual_root):
 				_apply_move_transparency(visual_root, false)
 		if _move_highlight_root:
 			_move_highlight_root.visible = false
+		if is_instance_valid(mesh_root):
+			mesh_root.position = Vector3.ZERO
 		position.y = 0.0
 
 func set_demolition_highlight(active: bool) -> void:

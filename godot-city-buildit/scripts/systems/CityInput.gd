@@ -35,6 +35,11 @@ var pending_bulldoze_building_id: String = ""
 var pending_road_confirmation: Array[Vector2i] = []
 var road_confirmation_layer: CanvasLayer
 var road_confirmation_panel: PanelContainer
+var _drag_preview_test_road_added := false
+var _drag_preview_test_road_cell := Vector2i(2, 0)
+var _drag_preview_test_road_system: Node
+var _drag_preview_test_tutorial: Node
+var _drag_preview_test_previous_road_milestone := false
 
 func _ready() -> void:
 	_refresh_camera_reference()
@@ -54,6 +59,114 @@ func _ready() -> void:
 		road_system.road_mode_changed.connect(_on_road_mode_changed)
 		if road_system.is_road_mode:
 			call_deferred("_show_idle_road_preview")
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("window.parent && (window.parent.location.hostname === '127.0.0.1' || window.parent.location.hostname === 'localhost')")):
+		call_deferred("_watch_drag_preview_acceptance")
+
+
+func _watch_drag_preview_acceptance() -> void:
+	# Poll only on the local CI host. The acceptance page raises this flag after
+	# the real authenticated city has finished loading; production never polls.
+	for attempt in 600:
+		if not is_inside_tree():
+			return
+		if bool(JavaScriptBridge.eval("window.parent && window.parent.__mshin_drag_preview_acceptance === true")):
+			await _prepare_drag_preview_acceptance()
+			return
+		await get_tree().create_timer(0.25).timeout
+
+
+func _prepare_drag_preview_acceptance() -> void:
+	# This branch is activated only by the isolated Playwright acceptance page.
+	# It prepares a real placement preview without committing or saving a building.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	const preview_type := "residential_1"
+	if not BuildManager.building_types.has(preview_type):
+		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = false; window.parent.__mshin_drag_preview_ready = true;")
+		return
+	var footprint: Vector2i = BuildManager.get_building_size(preview_type, 0)
+	var scene := get_tree().current_scene
+	var tutorial_guide = scene.get_node_or_null("TutorialGuide") if is_instance_valid(scene) else null
+	# The first-run tutorial blocks building placement until a player road is
+	# connected to the Gateway. Add one temporary, legal extension to the real
+	# Gateway graph; never seed a disconnected road that cannot satisfy frontage.
+	var road_system: Node = _road_system()
+	if is_instance_valid(road_system) and not road_system.has_player_built_roads():
+		var connected_roads: Dictionary = road_system.get_gateway_connected_roads()
+		for connected_variant in connected_roads.keys():
+			var connected_cell: Vector2i = connected_variant
+			for direction in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+				var candidate_road: Vector2i = connected_cell + direction
+				if road_system.roads.has(candidate_road):
+					continue
+				if not road_system.get_road_placement_error(candidate_road).is_empty():
+					continue
+				road_system.roads[candidate_road] = null
+				road_system.invalidate_road_connectivity_cache()
+				if road_system.is_road_connected_to_gateway(candidate_road) and road_system.is_player_city_road_cell(candidate_road):
+					_drag_preview_test_road_cell = candidate_road
+					_drag_preview_test_road_system = road_system
+					_drag_preview_test_road_added = true
+					_placement_snap_cache_dirty = true
+					break
+				road_system.roads.erase(candidate_road)
+				road_system.invalidate_road_connectivity_cache()
+			if _drag_preview_test_road_added:
+				break
+	if is_instance_valid(tutorial_guide) and _drag_preview_test_road_added:
+		_drag_preview_test_tutorial = tutorial_guide
+		_drag_preview_test_previous_road_milestone = bool(tutorial_guide.milestones.get("road", false))
+		# This is an in-memory acceptance fixture only. Do not call tutorial save.
+		tutorial_guide.milestones["road"] = true
+	var viewport_center := get_viewport().get_visible_rect().size * 0.5
+	var ray_position: Variant = _raycast_ground(viewport_center)
+	var search_origin := Vector2(float(_drag_preview_test_road_cell.x) * BuildManager.GRID_SIZE, float(_drag_preview_test_road_cell.y + 1) * BuildManager.GRID_SIZE)
+	if ray_position is Vector3:
+		search_origin = PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(ray_position, footprint))
+	var chosen_origin := Vector2(float(_drag_preview_test_road_cell.x) * BuildManager.GRID_SIZE, float(_drag_preview_test_road_cell.y + 1) * BuildManager.GRID_SIZE) if _drag_preview_test_road_added else search_origin
+	var found_valid_plot := false
+	for ring in range(0, 51):
+		for dx in range(-ring, ring + 1):
+			for dz in range(-ring, ring + 1):
+				if ring > 0 and maxi(absi(dx), absi(dz)) != ring:
+					continue
+				var candidate := search_origin + Vector2(float(dx) * BuildManager.GRID_SIZE, float(dz) * BuildManager.GRID_SIZE)
+				if BuildManager.can_place_at_world(candidate, preview_type, 0):
+					chosen_origin = candidate
+					found_valid_plot = true
+					break
+			if found_valid_plot:
+				break
+		if found_valid_plot:
+			break
+	BuildManager.selected_building_type = preview_type
+	BuildManager.placement_rotation_quarters = 0
+	BuildManager.is_placing = true
+	scene = get_tree().current_scene
+	var ghost = scene.get_node_or_null("GhostPreview") if is_instance_valid(scene) else null
+	if not is_instance_valid(ghost):
+		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = false; window.parent.__mshin_drag_preview_ready = true;")
+		return
+	var definition: Dictionary = BuildManager.building_types[preview_type]
+	var valid := found_valid_plot and BuildManager.can_place_at_world(chosen_origin, preview_type, 0)
+	ghost.show_at_world_origin(chosen_origin, footprint, valid, definition, 0.0)
+	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = %s; window.parent.__mshin_drag_preview_ready = true;" % ("true" if valid else "false"))
+
+	if _drag_preview_test_road_added:
+		get_tree().create_timer(12.0).timeout.connect(_cleanup_drag_preview_acceptance)
+
+
+func _cleanup_drag_preview_acceptance() -> void:
+	if _drag_preview_test_road_added and is_instance_valid(_drag_preview_test_road_system):
+		_drag_preview_test_road_system.roads.erase(_drag_preview_test_road_cell)
+		_drag_preview_test_road_system.invalidate_road_connectivity_cache()
+		_drag_preview_test_road_system.call("_refresh_road_neighborhood", _drag_preview_test_road_cell)
+		_placement_snap_cache_dirty = true
+	if is_instance_valid(_drag_preview_test_tutorial):
+		_drag_preview_test_tutorial.milestones["road"] = _drag_preview_test_previous_road_milestone
+	_drag_preview_test_road_added = false
+	_drag_preview_test_road_system = null
+	_drag_preview_test_tutorial = null
 
 func _on_road_mode_changed(active: bool) -> void:
 	if active:
@@ -981,6 +1094,8 @@ func _handle_tap(screen_position: Vector2, touch_input: bool = false) -> void:
 			HapticsManager.pulse_for("place")
 			_set_status("Construction started. Tap another green plot to build again.")
 			if ghost:
+				if ghost.has_method("play_placement_confirmation"):
+					ghost.call("play_placement_confirmation")
 				ghost.hide_ghost()
 		else:
 			_set_status("Cannot build here: use an empty plot beside a road. Red preview means blocked or not connected.")
@@ -1025,13 +1140,20 @@ func _show_action_advisor(item_title: String, reason: String, next_step: String)
 func _update_ghost(screen_position: Vector2, touch_input: bool = false) -> void:
 	var world_position: Variant = _raycast_ground(_placement_screen_position(screen_position, touch_input))
 	var ghost = get_tree().current_scene.get_node_or_null("GhostPreview")
-	if ghost == null or world_position == null or not BuildManager.is_placing:
+	if ghost == null or not BuildManager.is_placing:
+		return
+	if world_position == null:
+		# Never leave a stale green preview visible when the pointer leaves valid terrain.
+		if ghost.has_method("set_placement_valid"):
+			ghost.call("set_placement_valid", false)
 		return
 	var footprint := BuildManager.get_selected_size()
 	var raw_origin := PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(world_position, footprint))
 	var snap_data := _smart_snap_data(raw_origin, footprint)
 	var origin: Vector2 = snap_data.get("origin", raw_origin)
-	ghost.show_at_world_origin(origin, footprint, BuildManager.can_place_at_world(origin), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
+	var definition: Dictionary = BuildManager.building_types.get(BuildManager.selected_building_type, {})
+	var rotation_y := float(BuildManager.placement_rotation_quarters) * PI * 0.5
+	ghost.show_at_world_origin(origin, footprint, BuildManager.can_place_at_world(origin), definition, rotation_y)
 	if ghost.has_method("set_smart_guides"):
 		ghost.call("set_smart_guides", snap_data)
 

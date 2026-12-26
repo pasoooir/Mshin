@@ -76,6 +76,7 @@ func _ready() -> void:
 	print("[GameplaySmokeTrace] ENTER _ready")
 	_test_building_placement_geometry_profile()
 	_test_smart_building_alignment_contract()
+	_test_professional_drag_preview_contract()
 	_test_building_placement_transform_contract()
 	_test_straight_road_stroke_lock()
 	_test_straight_road_bulldoze_run()
@@ -514,7 +515,7 @@ func _test_building_placement_transform_contract() -> void:
 	_check(input_source.contains("world_to_footprint_origin(world_position, footprint)") and input_source.contains("show_at_world_origin(origin, footprint") and input_source.contains("BuildManager.place_building_at_world_origin(origin)"), "Touch placement and ghost updates must use the same continuous world-space footprint origin.")
 	_check(input_source.contains("_placement_screen_position(screen_position, touch_input)") and input_source.contains("_update_move_from_screen(event.position, true)"), "Touch placement and existing-building moves must share the same finger-offset world mapping.")
 	_check(input_source.contains("_smart_snap_data(target_origin, size, BuildManager.moving_building)") and is_equal_approx(geometry.WORLD_POSITION_PRECISION, 0.001) and input_source.contains("BuildManager.get_building_footprint_size(BuildManager.moving_building)"), "Existing-building moves must use millimeter-precision smart alignment, exclude self-snapping and retain rotated footprints.")
-	_check(input_source.contains("world_to_footprint_anchor(ghost.global_position, previous_size)") and ghost_source.contains("PlacementGeometry.footprint_center_world") and ghost_source.contains("func show_at_world_origin("), "Rotation of existing buildings and continuous placement previews must retain their matching footprint transforms.")
+	_check(input_source.contains("world_to_footprint_anchor(ghost.global_position, previous_size)") and ghost_source.contains("PlacementGeometry.world_to_footprint_origin") and ghost_source.contains("func show_at_world_origin("), "Rotation of existing buildings and continuous placement previews must retain their matching footprint transforms.")
 
 
 
@@ -8747,6 +8748,20 @@ func _test_smart_building_alignment_contract() -> void:
 	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
 	_check(road_source.contains("func get_road_surface_rects_for_placement()") and road_source.contains("return _road_surface_rects.duplicate()"), "Road alignment must use the authoritative rendered road-surface rectangles rather than guessed grid widths.")
 	_check(input_source.contains("get_road_surface_rects_for_placement") and input_source.contains("road_placed.connect(_on_placement_snap_cache_invalidated)") and input_source.contains("road_removed.connect(_on_placement_snap_cache_invalidated)"), "The placement snap cache must include road envelopes and refresh after road edits.")
+
+
+func _test_professional_drag_preview_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_professional_drag_preview_contract")
+	var ghost_source := FileAccess.get_file_as_string("res://scripts/systems/GhostPreview.gd")
+	var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
+	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+	_check(ghost_source.contains("const BuildingScene = preload") and ghost_source.contains("func set_building_definition") and ghost_source.contains('call("_create_visual")'), "The placement ghost must render the selected building's authored visual model instead of a generic box.")
+	_check(ghost_source.contains("func _build_footprint()") and ghost_source.contains("FootprintSurface") and ghost_source.contains("FootprintEdge") and ghost_source.contains("FootprintCorner"), "The placement ghost must render a filled, outlined footprint with corner highlights.")
+	_check(ghost_source.contains("func _set_validity(valid: bool)") and ghost_source.contains("set_shader_parameter(\"tint\", tint)") and ghost_source.contains("FOLLOW_SPEED"), "Placement validity and smooth target following must be driven by the live preview state.")
+	_check(ghost_source.contains("FLOAT_AMPLITUDE") and ghost_source.contains("func play_placement_confirmation()") and ghost_source.contains("func hide_ghost()"), "The placement ghost must include restrained floating and confirmation/cancellation transitions.")
+	_check(building_source.contains("func set_move_preview(active: bool, valid: bool)") and building_source.contains("FootprintFill") and building_source.contains("FootprintCorner") and building_source.contains("_move_preview_tween"), "Moving existing buildings must use the same refined ground footprint and lift animation.")
+	_check(input_source.contains("ghost.call(\"set_placement_valid\", false)") and input_source.contains("BuildManager.can_place_at_world(origin)") and input_source.contains("play_placement_confirmation"), "CityInput must reject off-map green states and use the authoritative BuildManager validation before confirming placement.")
+	print("[GameplaySmokeTrace] PASS _test_professional_drag_preview_contract")
 
 
 func _finish(exit_code: int = 0) -> void:

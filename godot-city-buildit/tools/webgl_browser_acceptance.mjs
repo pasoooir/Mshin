@@ -430,6 +430,24 @@ if (missingLoadingLabels.length || loadingProgress.some((value, index) => index 
   throw new Error('Web startup did not report every real loading phase in monotonic order: ' + JSON.stringify({ missingLoadingLabels, loadingHistory }));
 }
 console.log('[acceptance stage] staged loading verified: ' + JSON.stringify(loadingHistory));
+
+// Request a real in-game placement preview only after authentication and all
+// startup phases are complete. CityInput finds a genuinely valid residential
+// plot through BuildManager's production placement rules.
+await page.evaluate(() => {
+  window.__mshin_drag_preview_ready = false;
+  window.__mshin_drag_preview_valid = false;
+  window.__mshin_drag_preview_acceptance = true;
+});
+await page.waitForFunction(() => window.__mshin_drag_preview_ready === true, null, { timeout: 30000, polling: 100 });
+const dragPreviewDiagnostics = await page.evaluate(() => ({
+  ready: window.__mshin_drag_preview_ready === true,
+  valid: window.__mshin_drag_preview_valid === true
+}));
+if (!dragPreviewDiagnostics.ready || !dragPreviewDiagnostics.valid) {
+  throw new Error('The WebGL drag-preview fixture could not find a genuinely valid placement plot: ' + JSON.stringify(dragPreviewDiagnostics));
+}
+console.log('[acceptance stage] real building placement ghost prepared on a valid plot');
 const canvasBounds = await mobileCanvas.boundingBox();
 if (!canvasBounds || canvasBounds.width < 320 || canvasBounds.height < 180) {
   throw new Error('Mobile landscape canvas bounds are unavailable or too small for touch acceptance');
@@ -550,6 +568,33 @@ touchSession = await page.context().newCDPSession(page);
 const centerX = canvasBounds.x + canvasBounds.width * 0.5;
 const centerY = canvasBounds.y + canvasBounds.height * 0.52;
 const touch = (id, x, y) => ({ id, x: Math.round(x), y: Math.round(y), radiusX: 8, radiusY: 8, force: 1 });
+
+// Capture the real authored building ghost, then drive it with one physical
+// CDP touch pointer. The last move deliberately leaves the buildable land so
+// the production raycast must turn the footprint red instead of retaining green.
+await page.waitForTimeout(900);
+await capture('artifacts/visual-acceptance/drag-preview-valid.png');
+await touchSession.send('Input.dispatchTouchEvent', {
+  type: 'touchStart',
+  touchPoints: [touch(21, centerX, centerY)]
+});
+await touchSession.send('Input.dispatchTouchEvent', {
+  type: 'touchMove',
+  touchPoints: [touch(21, centerX + 24, centerY + 12)]
+});
+await page.waitForTimeout(280);
+await capture('artifacts/visual-acceptance/drag-preview-moving.png');
+await touchSession.send('Input.dispatchTouchEvent', {
+  type: 'touchMove',
+  touchPoints: [touch(21, canvasBounds.x + canvasBounds.width * 0.82, canvasBounds.y + canvasBounds.height * 0.10)]
+});
+await page.waitForTimeout(220);
+await capture('artifacts/visual-acceptance/drag-preview-invalid.png');
+await touchSession.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+await mobileCanvas.evaluate(canvas => canvas.focus());
+await page.keyboard.press('x');
+await page.waitForTimeout(260);
+console.log('[acceptance stage] valid, moving and invalid building drag-preview frames captured');
 
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchStart',
@@ -1308,7 +1353,7 @@ await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
   canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
   captures,
-  interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'right-side menu geometry and vertical scrolling contract verified by Godot visual presentation smoke tests', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle', 'north/south tunnel portal close-ups and live vehicle entry into north bore', 'locked-land foliage captures at normal, medium and close gameplay zoom plus three live vertex-wind frames'],
+  interactions: ['mobile landscape Godot WebGL Compatibility launch', 'real building placement ghost on a validated plot', 'one-finger building drag with valid, moving and invalid footprint captures', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'right-side menu geometry and vertical scrolling contract verified by Godot visual presentation smoke tests', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle', 'north/south tunnel portal close-ups and live vehicle entry into north bore', 'locked-land foliage captures at normal, medium and close gameplay zoom plus three live vertex-wind frames'],
   rightMenuLayout: { verification: 'Godot visual_presentation_smoke.gd; bounded above bottom dock with vertical scrolling' },
   skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
   skyVisualMetrics,
