@@ -198,6 +198,13 @@ jobs:
           if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-residential-material-drag-drop.log; then exit 1; fi
           grep -F "[ResidentialMaterialDragDropSmoke] PASS" /tmp/godot-residential-material-drag-drop.log
 
+      - name: Residential helmet marker size and readiness check smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/ResidentialHelmetMarkerSmoke.gd 2>&1 | tee /tmp/godot-residential-helmet-marker.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-residential-helmet-marker.log; then exit 1; fi
+          grep -F "[ResidentialHelmetMarkerSmoke] PASS" /tmp/godot-residential-helmet-marker.log
+
       - name: Notification settings persistence and live behavior smoke test
         run: |
           set -o pipefail

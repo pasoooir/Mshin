@@ -173,6 +173,9 @@ func _sync_notifications() -> void:
 				button.tooltip_text = str(data.get("missing_text", "Missing materials — tap to view requirements"))
 			"idle":
 				button.tooltip_text = "Building is idle — tap to open production"
+			"upgrade":
+				button.tooltip_text = "Upgrade materials are ready — tap to view requirements" if bool(data.get("stock_ready", false)) else "Tap to view upgrade requirements"
+				_set_upgrade_ready_badge(button, bool(data.get("stock_ready", false)))
 		var count_label := button.get_node_or_null("Count")
 		if count_label is Label:
 			count_label.text = "×%d" % data.slots.size()
@@ -320,25 +323,64 @@ func _create_button(data: Dictionary) -> BaseButton:
 	var button: BaseButton
 	var is_upgrade := kind == "upgrade"
 	if is_upgrade:
-		# TextureButton has no Button StyleBox, so no theme, hover or focus state
-		# can paint a card behind the transparent hard-hat PNG.
+		# Keep a generous 42px touch target while rendering the helmet artwork
+		# at exactly half its former 42px on-screen size.
 		var marker := TextureButton.new()
-		marker.texture_normal = load("res://assets/icons/hard_hat_3d.png") as Texture2D
-		marker.texture_hover = marker.texture_normal
-		marker.texture_pressed = marker.texture_normal
-		marker.texture_disabled = marker.texture_normal
+		marker.texture_normal = null
+		marker.texture_hover = null
+		marker.texture_pressed = null
+		marker.texture_disabled = null
 		marker.ignore_texture_size = true
 		marker.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 		button = marker
 	else:
 		button = NotificationVisualScript.new() as Button
 	button.name = "BuildingNotice_%s_%s" % [str(data.building.building_id), kind]
-	var button_size := Vector2(56.0, 56.0) if is_upgrade else PRODUCT_BUTTON_SIZE
+	var button_size := Vector2(42.0, 42.0) if is_upgrade else PRODUCT_BUTTON_SIZE
 	button.custom_minimum_size = button_size
 	button.size = button_size
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.z_index = 40
+	if is_upgrade:
+		var helmet := TextureRect.new()
+		helmet.name = "UpgradeHelmetArtwork"
+		helmet.texture = load("res://assets/icons/hard_hat_3d.png") as Texture2D
+		helmet.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		helmet.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		helmet.size = Vector2(21.0, 21.0)
+		helmet.position = (button_size - helmet.size) * 0.5
+		helmet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(helmet)
+		var ready_badge := Panel.new()
+		ready_badge.name = "UpgradeReadyBadge"
+		ready_badge.position = Vector2(24.0, 2.0)
+		ready_badge.size = Vector2(17.0, 17.0)
+		ready_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var badge_style := StyleBoxFlat.new()
+		badge_style.bg_color = Color("#20B86B")
+		badge_style.border_color = Color("#F3FFF7")
+		badge_style.set_border_width_all(2)
+		badge_style.set_corner_radius_all(9)
+		badge_style.shadow_color = Color(0.02, 0.12, 0.07, 0.58)
+		badge_style.shadow_size = 5
+		badge_style.shadow_offset = Vector2(0.0, 2.0)
+		ready_badge.add_theme_stylebox_override("panel", badge_style)
+		var checkmark := Label.new()
+		checkmark.name = "Checkmark"
+		checkmark.text = "✓"
+		checkmark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		checkmark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		checkmark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		checkmark.add_theme_font_size_override("font_size", 12)
+		checkmark.add_theme_color_override("font_color", Color.WHITE)
+		checkmark.add_theme_color_override("font_shadow_color", Color("#145B39"))
+		checkmark.add_theme_constant_override("shadow_offset_x", 1)
+		checkmark.add_theme_constant_override("shadow_offset_y", 1)
+		checkmark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ready_badge.add_child(checkmark)
+		button.add_child(ready_badge)
+		_set_upgrade_ready_badge(button, bool(data.get("stock_ready", false)))
 	if not is_upgrade:
 		var style := StyleBoxFlat.new()
 		match kind:
@@ -410,6 +452,14 @@ func _create_button(data: Dictionary) -> BaseButton:
 			button.tooltip_text = "Building is idle — tap to open production"
 			button.pressed.connect(_on_building_attention_pressed.bind(str(data.building.building_id)))
 	return button
+
+func _set_upgrade_ready_badge(button: Control, ready: bool) -> void:
+	if not is_instance_valid(button):
+		return
+	var badge := button.get_node_or_null("UpgradeReadyBadge") as Control
+	if is_instance_valid(badge):
+		badge.visible = ready
+
 
 func _update_positions() -> void:
 	if _residential_focus_mode:
