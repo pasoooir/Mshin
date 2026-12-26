@@ -5478,8 +5478,9 @@ func open_residential_panel(building: Building) -> void:
 	# This is a primary navigation control, not a decorative icon. Keep its
 	# touch target at a fixed physical UI size instead of shrinking it with the
 	# compact HUD scale used by world-anchored labels.
-	close_floating.custom_minimum_size = Vector2(116, 52)
-	close_floating.add_theme_font_size_override("font_size", maxi(18, _popup_font_size(18)))
+	var residential_exit_scale := maxf(_ui_scale, 0.62)
+	close_floating.custom_minimum_size = Vector2(116, 52) / residential_exit_scale
+	close_floating.add_theme_font_size_override("font_size", roundi(float(maxi(18, _popup_font_size(18))) / residential_exit_scale))
 	close_floating.add_theme_color_override("font_color", Color("#FFFFFF"))
 	close_floating.add_theme_stylebox_override("normal", _toolbar_style(Color("#B83E4A"), Color("#FFD8DC")))
 	close_floating.add_theme_stylebox_override("hover", _toolbar_style(Color("#D65360"), Color("#FFFFFF")))
