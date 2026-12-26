@@ -76,24 +76,49 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !CORE_ASSET_PATTERN.test(url.pathname)) return;
 
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const cached = await cache.match(request, { ignoreSearch: true });
-    if (cached) return taggedResponse(cached, "HIT");
+  // Register the lifetime promise synchronously during event dispatch.
+  // CacheStorage can then finish in the background while Godot consumes the
+  // response stream, without delaying the fetch response or buffering WASM.
+  let resolveCacheLifetime;
+  let cacheLifetimeSettled = false;
+  const cacheWriteLifetime = new Promise(resolve => {
+    resolveCacheLifetime = resolve;
+  });
+  const completeCacheLifetime = (promise = Promise.resolve()) => {
+    if (cacheLifetimeSettled) return;
+    cacheLifetimeSettled = true;
+    resolveCacheLifetime(promise);
+  };
+  event.waitUntil(cacheWriteLifetime);
 
-    const response = await fetchCoreAsset(request, url);
-    if (response.ok && response.status === 200) {
-      // Do not hold the game behind a full CacheStorage write. Streaming the
-      // response to Godot and the cache concurrently avoids buffering the
-      // decompressed 35 MB WASM while the cache branch finishes first.
-      try {
-        const cacheWrite = cache.put(request, taggedResponse(response.clone(), "MISS"))
-          .catch(error => console.warn("[MshinCache] Unable to persist asset; serving network response.", error));
-        event.waitUntil(cacheWrite);
-      } catch (error) {
-        console.warn("[MshinCache] Unable to schedule asset caching; serving network response.", error);
+  event.respondWith((async () => {
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request, { ignoreSearch: true });
+      if (cached) {
+        completeCacheLifetime();
+        return taggedResponse(cached, "HIT");
       }
+
+      const response = await fetchCoreAsset(request, url);
+      if (response.ok && response.status === 200) {
+        // Do not hold the game behind a full CacheStorage write. Both consumers
+        // read the decompressed stream concurrently, avoiding a large tee buffer.
+        try {
+          const cacheWrite = cache.put(request, taggedResponse(response.clone(), "MISS"))
+            .catch(error => console.warn("[MshinCache] Unable to persist asset; serving network response.", error));
+          completeCacheLifetime(cacheWrite);
+        } catch (error) {
+          console.warn("[MshinCache] Unable to schedule asset caching; serving network response.", error);
+          completeCacheLifetime();
+        }
+      } else {
+        completeCacheLifetime();
+      }
+      return taggedResponse(response, "MISS");
+    } catch (error) {
+      completeCacheLifetime();
+      throw error;
     }
-    return taggedResponse(response, "MISS");
   })());
 });
