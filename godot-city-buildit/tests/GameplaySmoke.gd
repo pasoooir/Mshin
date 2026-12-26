@@ -1266,6 +1266,12 @@ func _test_hud_touch_session_ownership() -> void:
 	_check(HUDScript.escape_tool_action(escape, false, true, true) == "close_build_menu", "Escape must close the build menu before cancelling its tool.")
 	_check(HUDScript.escape_tool_action(escape, false, false, true) == "cancel_tool", "Escape must cancel an active city tool.")
 	_check(HUDScript.escape_tool_action(escape, false, false, false).is_empty(), "Escape must not trigger a destructive action when no panel or tool is active.")
+	_check(HUDScript.should_close_residential_panel(escape, true), "Escape must close the residential requirements state when it owns the UI.")
+	_check(not HUDScript.should_close_residential_panel(escape, false), "Escape must not close a residential panel that is not open.")
+	var backspace := InputEventKey.new()
+	backspace.pressed = true
+	backspace.keycode = KEY_BACKSPACE
+	_check(HUDScript.should_close_residential_panel(backspace, true), "Backspace must provide a keyboard exit from residential requirements.")
 	var other_key := InputEventKey.new()
 	other_key.pressed = true
 	other_key.keycode = KEY_ENTER
@@ -7383,6 +7389,13 @@ func _run_gameplay_test() -> void:
 	_check(needs_hud.find_child("ResidentialUpgradePanel", true, false) != null, "Selecting a residential building must open its detailed upgrade plan.")
 	_check(needs_hud.find_child("ResidentialUpgradeButton", true, false) is Button, "Residential plan must expose an explicit upgrade action.")
 	_check(needs_hud.find_child("ResidentialPlanStatus", true, false) is Label, "Residential plan must clearly show whether materials are missing or the home is ready.")
+	var residential_close_button := needs_hud.find_child("ResidentialZoneClose", true, false) as Button
+	_check(is_instance_valid(residential_close_button), "Residential requirements must expose a dedicated, visible close control.")
+	if is_instance_valid(residential_close_button):
+		_check(residential_close_button.text.contains("CLOSE") and residential_close_button.text.contains("×"), "Residential exit must use a clear icon plus an explicit CLOSE label, not an unexplained tiny X.")
+		var close_canvas_scale: Vector2 = needs_hud.get_final_transform().get_scale().abs()
+		_check(residential_close_button.custom_minimum_size.x * close_canvas_scale.x >= 110.0 and residential_close_button.custom_minimum_size.y * close_canvas_scale.y >= 50.0, "Residential exit must retain at least a 110×50 rendered touch target after the actual CanvasLayer viewport transform.")
+		_check(residential_close_button.get_theme_stylebox("normal") is StyleBoxFlat and residential_close_button.get_theme_stylebox("hover") is StyleBoxFlat, "Residential exit must have a high-contrast visible button surface and hover feedback.")
 	var utility_load_preview := needs_hud.find_child("ResidentialUtilityLoadSummary", true, false) as Label
 	_check(utility_load_preview != null and utility_load_preview.text.contains("UTILITY LOAD (CURRENT → AFTER)") and utility_load_preview.text.contains("remains constant"), "The selected-home upgrade plan must disclose the current per-home utility load and avoid implying an unsupported level-based increase.")
 	var home_material_tokens: Array = []
@@ -7535,7 +7548,13 @@ func _run_gameplay_test() -> void:
 		residential_supplier_factory.production_component.from_save_array(saved_home_supplier_slots)
 		StorageManager.from_save_dict(saved_home_material_storage)
 	StorageManager.from_save_dict(saved_home_material_storage)
-	needs_hud._close_residential_panel()
+	needs_hud.open_residential_panel(home)
+	var final_residential_exit := needs_hud.find_child("ResidentialZoneClose", true, false) as Button
+	_check(is_instance_valid(final_residential_exit), "The residential exit button must still be present after supplier navigation returns to the city.")
+	if is_instance_valid(final_residential_exit):
+		final_residential_exit.emit_signal("pressed")
+	await get_tree().process_frame
+	_check(not is_instance_valid(needs_hud.residential_overlay) and not needs_hud._residential_focus_mode, "Pressing CLOSE must exit requirements mode, restore city focus, and remove the blocking overlay.")
 	var factory = residential_supplier_factory
 	_check(home != null and home.status == "completed", "House construction did not finish.")
 	_check(factory != null and factory.status == "completed", "Factory construction did not finish.")
