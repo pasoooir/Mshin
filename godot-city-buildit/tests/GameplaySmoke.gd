@@ -7388,6 +7388,16 @@ func _run_gameplay_test() -> void:
 	needs_hud.open_residential_panel(home)
 	_check(needs_hud.find_child("ResidentialUpgradePanel", true, false) != null, "Selecting a residential building must open its detailed upgrade plan.")
 	_check(needs_hud.find_child("ResidentialUpgradeButton", true, false) is Button, "Residential plan must expose an explicit upgrade action.")
+	var residential_navigation := needs_hud.find_child("ResidentialHomeNavigation", true, false) as HBoxContainer
+	_check(is_instance_valid(residential_navigation), "Residential requirements must expose in-panel previous/next home navigation.")
+	var residential_previous := needs_hud.find_child("ResidentialPreviousHome", true, false) as Button
+	var residential_next := needs_hud.find_child("ResidentialNextHome", true, false) as Button
+	var residential_counter := needs_hud.find_child("ResidentialHomeNavigationCounter", true, false) as Label
+	_check(is_instance_valid(residential_previous) and is_instance_valid(residential_next) and is_instance_valid(residential_counter), "Residential navigation must expose two clear arrow buttons and a position counter.")
+	_check(needs_hud._get_residential_navigation_target_index(0, -1, 3) == 2 and needs_hud._get_residential_navigation_target_index(2, 1, 3) == 0, "Residential home navigation must wrap in both directions at the first and last homes.")
+	_check(needs_hud._get_residential_navigation_target_index(1, 1, 1) == 0, "Residential navigation index calculation must remain safe with a single home.")
+	if is_instance_valid(residential_counter):
+		_check(residential_counter.text.ends_with("/ %d" % needs_hud._get_residential_navigation_buildings().size()), "Residential navigation counter must report the live completed-home count.")
 	_check(needs_hud.find_child("ResidentialPlanStatus", true, false) is Label, "Residential plan must clearly show whether materials are missing or the home is ready.")
 	var residential_close_button := needs_hud.find_child("ResidentialZoneClose", true, false) as Button
 	_check(is_instance_valid(residential_close_button), "Residential requirements must expose a dedicated, visible close control.")
