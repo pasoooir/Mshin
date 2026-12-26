@@ -40,7 +40,7 @@ async function fetchCoreAsset(request, url) {
   // sidecar and decode it in the service worker so the first controlled visit
   // transfers ~8 MB instead of the 35 MB raw module. Browsers without
   // DecompressionStream, or deployments missing the sidecar, safely fall back.
-  if (/\\.wasm$/i.test(url.pathname) && typeof DecompressionStream !== "undefined") {
+  if (/\.wasm$/i.test(url.pathname) && typeof DecompressionStream !== "undefined") {
     const compressedUrl = new URL(url.href);
     compressedUrl.pathname += ".gz";
     try {
@@ -50,7 +50,7 @@ async function fetchCoreAsset(request, url) {
         cache: "force-cache"
       }));
       if (compressed.ok && compressed.status === 200) {
-        const responseIsHttpEncoded = /\\bgzip\\b/i.test(compressed.headers.get("Content-Encoding") || "");
+        const responseIsHttpEncoded = /\bgzip\b/i.test(compressed.headers.get("Content-Encoding") || "");
         const body = responseIsHttpEncoded
           ? compressed.body
           : compressed.body.pipeThrough(new DecompressionStream("gzip"));
