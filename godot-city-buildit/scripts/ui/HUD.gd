@@ -5159,6 +5159,8 @@ func open_residential_panel(building: Building) -> void:
 		var material_icon_type := "raw" if ProductionManager.raw_materials.has(item_id) else "crafted"
 		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(76, 76) * _ui_scale)
 		material_icon.name = "ResidentialMaterialArtwork"
+		# Pixel-art materials must remain crisp when projected above a home.
+		material_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		material_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		# Keep unavailable resources fully colored. Shortage is communicated by
 		# the stock text, never by washing out the artwork or reducing its alpha.
@@ -5172,14 +5174,14 @@ func open_residential_panel(building: Building) -> void:
 		material_icon_shadow.name = "ResidentialMaterialIconShadow"
 		material_icon_shadow.texture = material_icon.texture
 		material_icon_shadow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		material_icon_shadow.offset_left = 2.5 * _ui_scale
-		material_icon_shadow.offset_top = 3.5 * _ui_scale
-		material_icon_shadow.offset_right = 2.5 * _ui_scale
-		material_icon_shadow.offset_bottom = 3.5 * _ui_scale
+		material_icon_shadow.offset_left = 3.5
+		material_icon_shadow.offset_top = 4.5
+		material_icon_shadow.offset_right = 3.5
+		material_icon_shadow.offset_bottom = 4.5
 		material_icon_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		material_icon_shadow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		material_icon_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		material_icon_shadow.modulate = Color(0.015, 0.025, 0.04, 0.88)
+		material_icon_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		material_icon_shadow.modulate = Color(0.005, 0.008, 0.015, 0.98)
 		material_icon_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material_icon_frame.add_child(material_icon_shadow)
 		material_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -5195,6 +5197,9 @@ func open_residential_panel(building: Building) -> void:
 		material_name.add_theme_color_override("font_color", Color("#FFFFFF") if owned >= amount else Color("#FFF0D0"))
 		material_name.add_theme_color_override("font_outline_color", Color("#101923"))
 		material_name.add_theme_constant_override("outline_size", 3)
+		material_name.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.98))
+		material_name.add_theme_constant_override("shadow_offset_x", 1)
+		material_name.add_theme_constant_override("shadow_offset_y", 2)
 		material_content.add_child(material_name)
 		var material_stock := Label.new()
 		material_stock.text = "%d / %d" % [owned, amount]
@@ -5202,7 +5207,10 @@ func open_residential_panel(building: Building) -> void:
 		material_stock.add_theme_font_size_override("font_size", maxi(16, _popup_font_size(13)))
 		material_stock.add_theme_color_override("font_color", Color("#9FF0B4") if owned >= amount else Color("#FFD27A"))
 		material_stock.add_theme_color_override("font_outline_color", Color("#101923"))
-		material_stock.add_theme_constant_override("outline_size", 2)
+		material_stock.add_theme_constant_override("outline_size", 3)
+		material_stock.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.98))
+		material_stock.add_theme_constant_override("shadow_offset_x", 1)
+		material_stock.add_theme_constant_override("shadow_offset_y", 2)
 		material_content.add_child(material_stock)
 
 		# Material artwork stays visually clean: no diamond, border, or backing box.
