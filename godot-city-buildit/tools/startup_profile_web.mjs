@@ -128,6 +128,30 @@ const completeSyntheticAuthGate = async page => {
     const coldPage = await context.newPage();
     const coldCacheResponses = attachDiagnostics(coldPage);
     const coldResult = await visit('cold', coldPage, coldCacheResponses);
+    // CacheStorage writes run in the background so the game can consume the
+    // decompressed stream immediately. Wait for those writes only in this
+    // benchmark, before measuring the separate warm-cache navigation.
+    const coldCacheWriteVerified = await coldPage.evaluate(async () => {
+      const cacheName = (await caches.keys()).find(name => name.startsWith('mshin-game-'));
+      if (!cacheName) return false;
+      const cache = await caches.open(cacheName);
+      const wasmUrl = new URL('index.wasm', window.location.href);
+      const pckUrl = new URL('index.pck', window.location.href);
+      const deadline = Date.now() + 20000;
+      while (Date.now() < deadline) {
+        const [wasmEntry, pckEntry] = await Promise.all([
+          cache.match(wasmUrl.toString(), { ignoreSearch: true }),
+          cache.match(pckUrl.toString(), { ignoreSearch: true })
+        ]);
+        if (wasmEntry && pckEntry) return true;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      return false;
+    });
+    console.log('[StartupBenchmark] CACHE_WRITE ' + JSON.stringify({ run, coldCacheWriteVerified }));
+    if (!coldCacheWriteVerified) {
+      throw new Error('Background CacheStorage writes did not finish for both cold PCK and WASM assets.');
+    }
     // Stop the cold game before launching the warm copy. Keeping two live
     // WebGL games in one browser context serializes GPU work and invalidates
     // the warm-start timing, while closing a page preserves the context cache.
