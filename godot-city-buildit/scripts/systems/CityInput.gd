@@ -175,7 +175,7 @@ func _prepare_drag_preview_acceptance() -> void:
 		return
 	_drag_preview_acceptance_active = true
 	_publish_drag_preview_acceptance_state(ghost, valid)
-	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_ready = true;")
+	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_touch_events = []; window.parent.__mshin_drag_preview_ready = true;")
 
 	if _drag_preview_test_road_added:
 		get_tree().create_timer(12.0).timeout.connect(_cleanup_drag_preview_acceptance)
@@ -469,6 +469,12 @@ func _has_building_detail_modal_open() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# CI-only event telemetry distinguishes browser delivery from preview/raycast failures.
+	if _drag_preview_acceptance_active and OS.has_feature("web") and (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		var touch_kind := "drag" if event is InputEventScreenDrag else "start" if event.pressed else "end"
+		var touch_position: Vector2 = event.position
+		var touch_index: int = event.index
+		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_touch_events.push({kind:'%s',index:%d,x:%f,y:%f,pointers:%d,placing:%s});" % [touch_kind, touch_index, touch_position.x, touch_position.y, pointer_start.size(), "true" if BuildManager.is_placing else "false"])
 	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventMouseMotion:
 		_refresh_camera_reference()
 	# Factory, store and residential detail views own the whole input layer.
