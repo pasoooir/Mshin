@@ -192,7 +192,8 @@ func _publish_drag_preview_acceptance_state(ghost: Node, valid: bool) -> void:
 	var visual_ready: bool = ghost.visible and is_instance_valid(model) and model.visible and is_instance_valid(model_root) and model_root.get_child_count() > 0 and is_instance_valid(footprint) and footprint.visible
 	var valid_js := "true" if valid else "false"
 	var visual_js := "true" if visual_ready else "false"
-	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = %s; window.parent.__mshin_drag_preview_visual_ready = %s; window.parent.__mshin_drag_preview_screen = {x:%f,y:%f};" % [valid_js, visual_js, screen_position.x, screen_position.y])
+	var viewport_size := get_viewport().get_visible_rect().size
+	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = %s; window.parent.__mshin_drag_preview_visual_ready = %s; window.parent.__mshin_drag_preview_screen = {x:%f,y:%f}; window.parent.__mshin_drag_preview_viewport = {x:%f,y:%f};" % [valid_js, visual_js, screen_position.x, screen_position.y, viewport_size.x, viewport_size.y])
 
 
 func _cleanup_drag_preview_acceptance() -> void:
