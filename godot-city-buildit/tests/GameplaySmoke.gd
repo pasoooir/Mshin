@@ -6297,6 +6297,8 @@ func _test_settings_panel_contract() -> void:
 	var original_master := AudioManager.master_volume
 	var original_sfx_enabled := AudioManager.sfx_enabled
 	var original_sfx := AudioManager.sfx_volume
+	var original_music_enabled := AudioManager.music_enabled
+	var original_music_volume := AudioManager.music_volume
 	var original_city_name := GameManager.city_name
 	hud._show_settings_panel()
 	await get_tree().process_frame
@@ -6328,7 +6330,7 @@ func _test_settings_panel_contract() -> void:
 	_check(hud.find_child("SettingsMainActions", true, false) is GridContainer, "City settings must use the reference-style two-column action grid.")
 	_check(hud.find_child("SettingsMoreActions", true, false) is GridContainer, "More settings must expose useful account-independent actions.")
 	_check(hud.find_child("SettingsNotificationsButton", true, false) is Button and hud.find_child("SettingsWalletButton", true, false) is Button, "More tab must expose working notification and wallet destinations.")
-	_check(hud.find_child("SettingsMasterVolume", true, false) is HSlider and hud.find_child("SettingsSfxVolume", true, false) is HSlider, "Sound tab must expose independent live volume controls, not only On/Off toggles.")
+	_check(hud.find_child("SettingsMasterVolume", true, false) is HSlider and hud.find_child("SettingsSfxVolume", true, false) is HSlider and hud.find_child("SettingsMusicVolume", true, false) is HSlider, "Sound tab must expose independent live volume controls for master, music and sound effects.")
 	var settings_title := hud.find_child("SettingsTitle", true, false) as Label
 	var about_button := hud.find_child("SettingsAboutButton", true, false) as Button
 	var account_status := hud.find_child("SettingsAccountStatus", true, false) as Label
@@ -6346,17 +6348,27 @@ func _test_settings_panel_contract() -> void:
 	var gmail_content := hud.find_child("GmailButtonContent", true, false) as HBoxContainer
 	_check(gmail_content != null and google_action.text.is_empty() and gmail_content.visible, "Guest sign-in must show the custom Gmail-branded content without duplicate Button text.")
 	var sounds_label := hud.find_child("SfxToggleRow", true, false)
-	_check(hud.find_child("MusicToggle", true, false) == null and sounds_label != null, "Background music controls must be absent; sound effects keep one labeled On/Off control.")
+	_check(hud.find_child("MusicToggle", true, false) is Button and sounds_label != null, "Sound settings must expose independent background-music and sound-effects switches.")
 	for node_name in ["SettingsAboutButton", "SettingsChangeCityNameButton", "SettingsHelpButton", "SettingsNotificationsButton", "SettingsWalletButton", "SettingsGoogleAccountAction", "SettingsClose"]:
 		_check(hud.find_child(node_name, true, false) is Button, "%s must be available from the Settings dialog." % node_name)
 	for node_name in ["SettingsAboutButton", "SettingsChangeCityNameButton", "SettingsHelpButton", "SettingsNotificationsButton", "SettingsWalletButton"]:
 		var action_button := hud.find_child(node_name, true, false) as Button
 		_check(action_button != null and action_button.icon != null, "%s must have a meaningful local icon, not a text-only generic tile." % node_name)
-	for node_name in ["SfxToggle"]:
-		_check(hud.find_child(node_name, true, false) is Button, "%s must provide the Canva-style independent On/Off button." % node_name)
+	for node_name in ["MusicToggle", "SfxToggle"]:
+		_check(hud.find_child(node_name, true, false) is Button, "%s must provide an independent On/Off button." % node_name)
 	_check(hud.find_child("Facebook", true, false) == null, "Settings must not show an unrequested Facebook login action.")
 	_check(get_tree().current_scene.find_child("PlayerAccountPanel", true, false) == null, "The duplicate floating guest/account panel must not compete with Settings.")
 	_check(get_tree().current_scene.find_child("ReopenTutorial", true, false) == null, "The redundant floating Help shortcut must be removed from the first screen.")
+	var music_toggle := hud.find_child("MusicToggle", true, false) as Button
+	if music_toggle != null:
+		music_toggle.button_pressed = not original_music_enabled
+		_check(AudioManager.music_enabled == (not original_music_enabled), "Background music switch must update the audio service immediately.")
+		music_toggle.button_pressed = original_music_enabled
+	var music_slider := hud.find_child("SettingsMusicVolume", true, false) as HSlider
+	if music_slider != null:
+		music_slider.value = 64.0
+		_check(is_equal_approx(AudioManager.music_volume, 0.64), "Background music slider must update the music volume immediately.")
+		AudioManager.set_music_volume(original_music_volume)
 	var sfx_toggle := hud.find_child("SfxToggle", true, false) as Button
 	if sfx_toggle != null:
 		sfx_toggle.button_pressed = not original_sfx_enabled
@@ -6509,6 +6521,8 @@ func _test_settings_panel_contract() -> void:
 	AudioManager.set_master_volume(original_master)
 	AudioManager.set_sfx_enabled(original_sfx_enabled)
 	AudioManager.set_sfx_volume(original_sfx)
+	AudioManager.set_music_enabled(original_music_enabled)
+	AudioManager.set_music_volume(original_music_volume)
 	hud._close_settings_panel()
 
 
@@ -6536,16 +6550,18 @@ func _test_audio_manager_contract() -> void:
 	_check(AudioManager.is_audio_ready(), "AudioManager must become ready without generating background audio.")
 	var audio_status: Dictionary = AudioManager.get_audio_status()
 	_check(bool(audio_status.get("ready", false)), "Audio status must report a ready sound-effects service.")
-	_check(not bool(audio_status.get("background_music_enabled", true)), "Background music must be completely disabled.")
-	_check(not bool(audio_status.get("background_ambience_enabled", true)), "Looping background ambience must be completely disabled.")
-	_check(not audio_status.has("music_stream") and not audio_status.has("ambient_stream"), "Audio status must not expose any background music or ambience streams.")
-	_check(int(audio_status.get("effect_player_count", 0)) == 4, "AudioManager must create only the short sound-effect player pool at startup.")
+	_check(bool(audio_status.get("background_music_enabled", false)) == AudioManager.music_enabled, "Audio status must expose the saved background-music preference.")
+	_check(not bool(audio_status.get("background_ambience_enabled", true)), "Unrequested background ambience must remain disabled.")
+	_check(int(audio_status.get("music_track_count", -1)) >= 0 and int(audio_status.get("music_track_count", 0)) <= 2, "Background music loader must expose a bounded two-track cache.")
+	_check(is_instance_valid(AudioManager._music_player), "AudioManager must own one dedicated background-music player.")
+	_check(int(audio_status.get("effect_player_count", 0)) == 4, "AudioManager must preserve the short sound-effect player pool.")
 	_check(int(audio_status.get("effect_count", 0)) <= 6, "Effect cache must never exceed the six supported short cues.")
 	var audio_source := FileAccess.get_file_as_string("res://scripts/autoload/AudioManager.gd")
 	var ready_index := audio_source.find("audio_ready = true")
 	var warm_index := audio_source.find('call_deferred("_warm_effect_streams")')
 	_check(ready_index >= 0 and warm_index > ready_index, "Audio service must become ready before deferred sound-effect preparation starts.")
-	_check(not audio_source.contains("_music_player") and not audio_source.contains("_ambient_player") and not audio_source.contains("func set_music_enabled"), "AudioManager must contain no background music or ambience player path.")
+	_check(audio_source.contains("func start_background_music()") and audio_source.contains("func set_music_enabled") and audio_source.contains("func set_music_volume"), "AudioManager must expose deferred music startup and independent music controls.")
+	_check(audio_source.contains("res://assets/music/01.mp3") and audio_source.contains("res://assets/music/02.mp3") and audio_source.contains("_music_track_index = (_music_track_index + 1) % _music_streams.size()"), "Background music must play 01 then 02 and repeat the two-track sequence.")
 	AudioManager._play_effect("ui_click")
 	_check(AudioManager._effect_streams.has("ui_click"), "A short UI effect must be generated on demand when first requested.")
 	if DisplayServer.get_name() == "headless":

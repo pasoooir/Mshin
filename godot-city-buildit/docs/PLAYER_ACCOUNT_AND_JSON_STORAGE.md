@@ -51,7 +51,7 @@
 - رابط Settings جریان Google Identity Services را از طریق nonce و callback به API احراز هویت متصل می‌کند؛ آزمون ورود واقعی باید با حساب Google و origin مجاز انجام شود.
 - آدرس API و Auth Worker در `project.godot` تنظیم شده‌اند؛ پیش از تغییر endpointها باید health و مسیر auth/profile بررسی شوند.
 - این مرحله فایل save را ذخیره می‌کند اما قواعد بازی هنوز client-authoritative هستند؛ این ضدتقلب کامل نیست. پیش از بازار واقعی، رزرو کالا، کیف پول، خرید، فروش و ledger باید عملیات سمت سرور اتمیک و idempotent داشته باشند.
-- تنظیمات صدا/گرافیک/haptics و پیشرفت Tutorial در payload پروفایل JSON ثبت می‌شوند و فایل‌های cache محلی با شناسه بازیکن جدا می‌شوند.
+- تنظیمات موسیقی/افکت/حجم صدا، گرافیک/haptics و پیشرفت Tutorial در payload پروفایل JSON ثبت می‌شوند و فایل‌های cache محلی با شناسه بازیکن جدا می‌شوند.
 - تعارض چند دستگاه رد می‌شود؛ auto-merge انجام نمی‌شود.
 
 ## تست پذیرش
@@ -65,7 +65,8 @@
 | کنترل / فرم | رویداد و مسیر اجرا | اثر واقعی | محل ذخیره |
 |---|---|---|---|
 | Sound effects | `Button.toggled → AudioManager.set_sfx_enabled` | روشن/خاموش‌کردن افکت‌های کوتاه | `preferences.audio.sfx_enabled` در JSON؛ فایل CFG فقط cache محلی حساب‌محور |
-| Volume | `HSlider.value_changed → AudioManager.set_master_volume / set_sfx_volume` | تغییر فوری حجم Master و افکت‌ها | `preferences.audio.*`؛ نوشتن دیسک و JSON با debounce؛ موسیقی/صدای پس‌زمینه ذخیره نمی‌شوند |
+| Music | `MusicToggle.toggled → AudioManager.set_music_enabled`; `SettingsMusicVolume.value_changed → AudioManager.set_music_volume` | بارگذاری پس از آماده‌شدن شهر؛ پخش ترتیبی `01.mp3 → 02.mp3 → تکرار` و کنترل مستقل روشن/خاموش و حجم | `preferences.audio.music_enabled` و `music_volume` در JSON حساب؛ cache محلی حساب‌محور و ذخیره debounce |
+| Volume | `HSlider.value_changed → AudioManager.set_master_volume / set_sfx_volume` | تغییر فوری حجم Master و افکت‌ها | `preferences.audio.*`؛ نوشتن دیسک و JSON با debounce |
 | Graphics quality | `OptionButton.item_selected → GraphicsSettingsManager.set_quality` | اعمال Low / Balanced / High روی 3D viewport | `preferences.graphics.quality` |
 | Device benchmark | `Button.pressed → PerformanceMonitor.start_benchmark` | اجرای سنجش ۳۰ ثانیه‌ای و گزارش نتیجه در HUD | گزارش runtime؛ داده حسابی/مالی تولید نمی‌کند |
 | Change City Name | `Button.pressed → GameManager.set_city_name → SaveManager.save_game` | اعتبارسنجی و تغییر نام شهر | `game.city_name`؛ برای حساب واردشده sync فوری پروفایل |

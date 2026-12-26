@@ -1,9 +1,9 @@
 extends Node
 
-## Lightweight local sound-effects service.
-## Background music and looping ambience are intentionally not part of the game.
+## Shared audio service for sequenced background music and short gameplay effects.
 ## Short effects are prepared after startup, one per frame, and generated on demand
 ## if the player triggers one before the warm-up reaches it.
+const MUSIC_TRACK_PATHS := ["res://assets/music/01.mp3", "res://assets/music/02.mp3"]
 const SAMPLE_RATE := 22050
 const EFFECT_POOL_SIZE := 4
 const EFFECT_DURATIONS := {
@@ -19,6 +19,13 @@ var settings_path := "user://audio_settings.cfg"
 var sfx_enabled := true
 var master_volume := 0.8
 var sfx_volume := 0.72
+var music_enabled := true
+var music_volume := 0.35
+var music_loading_started := false
+var music_ready := false
+var _music_player: AudioStreamPlayer
+var _music_streams: Array[AudioStream] = []
+var _music_track_index := 0
 var audio_ready := false
 var _settings_save_timer: Timer
 var _effect_players: Array[AudioStreamPlayer] = []
@@ -40,6 +47,10 @@ func _exit_tree() -> void:
 			player.stream = null
 	_effect_players.clear()
 	_effect_streams.clear()
+	if is_instance_valid(_music_player):
+		_music_player.stop()
+		_music_player.stream = null
+	_music_streams.clear()
 
 
 func _ready() -> void:
@@ -51,6 +62,7 @@ func _ready() -> void:
 	add_child(_settings_save_timer)
 	_load_settings()
 	_build_players()
+	_build_music_player()
 	_connect_game_events()
 	get_tree().node_added.connect(_on_node_added)
 	_apply_volumes()
@@ -58,6 +70,68 @@ func _ready() -> void:
 	# excluded from startup and spread over subsequent frames.
 	audio_ready = true
 	call_deferred("_warm_effect_streams")
+
+
+func _build_music_player() -> void:
+	_music_player = AudioStreamPlayer.new()
+	_music_player.name = "BackgroundMusicPlayer"
+	_music_player.bus = "Master"
+	_music_player.finished.connect(_on_music_track_finished)
+	add_child(_music_player)
+
+
+func start_background_music() -> void:
+	# The road-rendering acceptance scene is not an audio test. Keeping its
+	# dummy-device renderer free of active MP3 playback also avoids retaining
+	# a native audio playback resource while that visual-only process exits.
+	if OS.get_environment("MSHIN_DISABLE_BACKGROUND_MUSIC") == "1":
+		return
+	# Called only after the city and its presentation have finished loading.
+	if music_loading_started:
+		return
+	music_loading_started = true
+	call_deferred("_load_background_music")
+
+
+func _load_background_music() -> void:
+	# Queue both tracks together so resource decoding does not block the main thread.
+	for track_path in MUSIC_TRACK_PATHS:
+		var request_error := ResourceLoader.load_threaded_request(str(track_path), "AudioStream", true)
+		if request_error != OK:
+			push_warning("Could not queue background music %s: %s" % [track_path, error_string(request_error)])
+			return
+	for track_path in MUSIC_TRACK_PATHS:
+		var path := str(track_path)
+		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_LOADED:
+			push_warning("Background music failed to load: %s" % path)
+			return
+		var stream := ResourceLoader.load_threaded_get(path) as AudioStream
+		if stream == null:
+			push_warning("Background music resource is not an AudioStream: %s" % path)
+			return
+		_music_streams.append(stream)
+	music_ready = _music_streams.size() == MUSIC_TRACK_PATHS.size()
+	if music_ready and music_enabled:
+		_play_current_music_track()
+
+
+func _play_current_music_track() -> void:
+	if not music_ready or not music_enabled or _music_streams.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	_music_track_index = posmod(_music_track_index, _music_streams.size())
+	_music_player.stop()
+	_music_player.stream = _music_streams[_music_track_index]
+	_music_player.volume_db = linear_to_db(maxf(music_volume, 0.001))
+	_music_player.play()
+
+
+func _on_music_track_finished() -> void:
+	if not music_enabled or not music_ready:
+		return
+	_music_track_index = (_music_track_index + 1) % _music_streams.size()
+	_play_current_music_track()
 
 
 func _build_players() -> void:
@@ -146,6 +220,12 @@ func _apply_volumes() -> void:
 		AudioServer.set_bus_volume_db(master_bus, linear_to_db(maxf(master_volume, 0.001)))
 	for player in _effect_players:
 		player.volume_db = linear_to_db(maxf(sfx_volume, 0.001))
+	if is_instance_valid(_music_player):
+		_music_player.volume_db = linear_to_db(maxf(music_volume, 0.001))
+		if not music_enabled:
+			_music_player.stop()
+		elif music_ready and not _music_player.playing:
+			_play_current_music_track()
 
 
 func set_master_volume(value: float) -> void:
@@ -162,6 +242,22 @@ func set_sfx_volume(value: float) -> void:
 
 func set_sfx_enabled(enabled: bool) -> void:
 	sfx_enabled = enabled
+	_save_settings()
+
+
+func set_music_enabled(enabled: bool) -> void:
+	music_enabled = enabled
+	if not music_enabled and is_instance_valid(_music_player):
+		_music_player.stop()
+	elif music_enabled and music_ready and (not is_instance_valid(_music_player) or not _music_player.playing):
+		_play_current_music_track()
+	_save_settings()
+
+
+func set_music_volume(value: float) -> void:
+	music_volume = clampf(value, 0.0, 1.0)
+	if is_instance_valid(_music_player):
+		_music_player.volume_db = linear_to_db(maxf(music_volume, 0.001))
 	_save_settings()
 
 
@@ -222,7 +318,11 @@ func is_audio_ready() -> bool:
 func get_audio_status() -> Dictionary:
 	return {
 		"ready": is_audio_ready(),
-		"background_music_enabled": false,
+		"background_music_enabled": music_enabled,
+		"music_loading_started": music_loading_started,
+		"music_ready": music_ready,
+		"music_track_count": _music_streams.size(),
+		"music_track_index": _music_track_index,
 		"background_ambience_enabled": false,
 		"sfx_enabled": sfx_enabled,
 		"effect_count": _effect_streams.size(),
@@ -236,6 +336,8 @@ func set_player_scope(path: String) -> void:
 	sfx_enabled = true
 	master_volume = 0.8
 	sfx_volume = 0.72
+	music_enabled = true
+	music_volume = 0.35
 	_load_settings()
 	if audio_ready:
 		_apply_volumes()
@@ -245,17 +347,20 @@ func to_save_dict() -> Dictionary:
 	return {
 		"sfx_enabled": sfx_enabled,
 		"master_volume": master_volume,
-		"sfx_volume": sfx_volume
+		"sfx_volume": sfx_volume,
+		"music_enabled": music_enabled,
+		"music_volume": music_volume
 	}
 
 
 func from_save_dict(data: Dictionary) -> void:
 	if data.is_empty():
 		return
-	# Legacy music/ambience preferences are intentionally ignored.
 	sfx_enabled = bool(data.get("sfx_enabled", true))
 	master_volume = clampf(float(data.get("master_volume", 0.8)), 0.0, 1.0)
 	sfx_volume = clampf(float(data.get("sfx_volume", 0.72)), 0.0, 1.0)
+	music_enabled = bool(data.get("music_enabled", true))
+	music_volume = clampf(float(data.get("music_volume", 0.35)), 0.0, 1.0)
 	if audio_ready:
 		_apply_volumes()
 
@@ -267,6 +372,8 @@ func _load_settings() -> void:
 	sfx_enabled = bool(config.get_value("audio", "sfx_enabled", sfx_enabled))
 	master_volume = clampf(float(config.get_value("audio", "master_volume", master_volume)), 0.0, 1.0)
 	sfx_volume = clampf(float(config.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
+	music_enabled = bool(config.get_value("audio", "music_enabled", music_enabled))
+	music_volume = clampf(float(config.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
 
 
 func _save_settings() -> void:
@@ -282,6 +389,8 @@ func _flush_settings_to_disk() -> void:
 	config.set_value("audio", "sfx_enabled", sfx_enabled)
 	config.set_value("audio", "master_volume", master_volume)
 	config.set_value("audio", "sfx_volume", sfx_volume)
+	config.set_value("audio", "music_enabled", music_enabled)
+	config.set_value("audio", "music_volume", music_volume)
 	var directory := ProjectSettings.globalize_path(settings_path.get_base_dir())
 	DirAccess.make_dir_recursive_absolute(directory)
 	var error := config.save(settings_path)

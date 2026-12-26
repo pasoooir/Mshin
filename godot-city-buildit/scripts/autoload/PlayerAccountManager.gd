@@ -838,6 +838,8 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		# Reveal the authenticated game surface, then require a unique city name
 		# only for a first-time account without a registered name.
 		_notify_web_login_gate(true)
+		# On Web, start music only after the authenticated player profile and city are restored.
+		AudioManager.start_background_music()
 		if OS.has_feature("web"):
 			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
 		_update_google_identity_from_token(id_token)

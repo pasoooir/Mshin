@@ -171,6 +171,7 @@ jobs:
         timeout-minutes: 5
         env:
           MSHIN_DISABLE_FOLIAGE: "1"
+          MSHIN_DISABLE_BACKGROUND_MUSIC: "1"
         run: |
           set -o pipefail
           command -v xvfb-run
