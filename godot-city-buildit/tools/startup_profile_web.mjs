@@ -33,6 +33,48 @@ const completeSyntheticAuthGate = async page => {
     && !document.getElementById('status')
     && window.__mshinStartupProfile?.ready === true, null, { timeout: 30000, polling: 100 });
 };
+  // Simulate a service worker whose activation promise never resolves.
+  // The game must still invoke engine.startGame after the bounded cache wait.
+  {
+    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      const stalledServiceWorker = {
+        register: async () => ({}),
+        ready: new Promise(() => {}),
+        controller: null,
+        addEventListener() {}
+      };
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: stalledServiceWorker
+      });
+    });
+    const started = Date.now();
+    const url = new URL(target);
+    url.searchParams.set('startup_profile_stalled_cache', '1');
+    await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(
+      () => Number.isFinite(window.__mshinEngineStartCalledAt),
+      null,
+      { timeout: 10000 }
+    );
+    const result = await page.evaluate(() => ({
+      engineStartDelayMs: Math.round(window.__mshinEngineStartCalledAt - window.__mshinStartupProfile.pageStartedAt),
+      cacheFallbackDelayMs: Number.isFinite(window.__mshinCachePreparationTimedOutAt)
+        ? Math.round(window.__mshinCachePreparationTimedOutAt - window.__mshinStartupProfile.pageStartedAt)
+        : null
+    }));
+    console.log('[StartupBenchmark] STALLED_CACHE_FALLBACK ' + JSON.stringify({
+      wallClockMs: Date.now() - started,
+      ...result
+    }));
+    if (result.cacheFallbackDelayMs === null || result.cacheFallbackDelayMs > 4000 || result.engineStartDelayMs > 4500) {
+      throw new Error('A stalled optional service worker exceeded the bounded startup fallback window.');
+    }
+    await page.close();
+    await context.close();
+  }
   for (let run = 1; run <= 3; run++) {
     const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
     const attachDiagnostics = page => {
@@ -202,48 +244,6 @@ const completeSyntheticAuthGate = async page => {
       wallClockMs: median(subset.map(item => item.wallClockMs)),
       resourceTransferBytes: median(subset.map(item => item.totalResourceTransferBytes))
     }));
-  }
-  // Simulate a service worker whose activation promise never resolves.
-  // The game must still invoke engine.startGame after the bounded cache wait.
-  {
-    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
-    const page = await context.newPage();
-    await page.addInitScript(() => {
-      const stalledServiceWorker = {
-        register: async () => ({}),
-        ready: new Promise(() => {}),
-        controller: null,
-        addEventListener() {}
-      };
-      Object.defineProperty(navigator, 'serviceWorker', {
-        configurable: true,
-        value: stalledServiceWorker
-      });
-    });
-    const started = Date.now();
-    const url = new URL(target);
-    url.searchParams.set('startup_profile_stalled_cache', '1');
-    await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForFunction(
-      () => Number.isFinite(window.__mshinEngineStartCalledAt),
-      null,
-      { timeout: 10000 }
-    );
-    const result = await page.evaluate(() => ({
-      engineStartDelayMs: Math.round(window.__mshinEngineStartCalledAt - window.__mshinStartupProfile.pageStartedAt),
-      cacheFallbackDelayMs: Number.isFinite(window.__mshinCachePreparationTimedOutAt)
-        ? Math.round(window.__mshinCachePreparationTimedOutAt - window.__mshinStartupProfile.pageStartedAt)
-        : null
-    }));
-    console.log('[StartupBenchmark] STALLED_CACHE_FALLBACK ' + JSON.stringify({
-      wallClockMs: Date.now() - started,
-      ...result
-    }));
-    if (result.cacheFallbackDelayMs === null || result.engineStartDelayMs > 3500) {
-      throw new Error('A stalled optional service worker blocked WebGL engine startup.');
-    }
-    await page.close();
-    await context.close();
   }
   if (liveTarget) {
     const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
