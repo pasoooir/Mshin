@@ -23,7 +23,8 @@ func _initialize() -> void:
 	var required_hud_contracts := [
 		"ResidentialMaterialArtwork",
 		"ResidentialMaterialIconShadow",
-		"material_icon_shadow.modulate = Color(0.015, 0.025, 0.04, 0.88)",
+		"material_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST",
+		"material_icon_shadow.modulate = Color(0.005, 0.008, 0.015, 0.98)",
 		"ResidentialMaterialDragPreview",
 		"card.modulate.a = 0.0",
 				"pointer - Vector2(_residential_drag_preview.size.x * 0.5, _residential_drag_preview.size.y + 28.0 * _ui_scale)",
