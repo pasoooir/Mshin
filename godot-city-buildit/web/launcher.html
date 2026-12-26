@@ -67,6 +67,12 @@
       const GOOGLE_CLIENT_ID = '437590540762-utd1hbi5pcgvhl7p5u36ivmj9il7q9sm.apps.googleusercontent.com';
       const GOOGLE_AUTH_BASE_URL = 'https://mshin-player-auth.pasoooir-erp.workers.dev';
       let googleIdentityPromise = null;
+      const startupTraceStartedAt = performance.now();
+      const startupTrace = (stage, details = {}) => console.info('[MshinStartupTrace] ' + JSON.stringify({
+        stage,
+        elapsedMs: Math.round(performance.now() - startupTraceStartedAt),
+        ...details
+      }));
       let activeGoogleNonce = '';
       let playStarted = false;
       let pendingGoogleChooser = false;
@@ -108,14 +114,28 @@
       const loadGoogleIdentity = () => {
         if (window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve();
         if (googleIdentityPromise) return googleIdentityPromise;
+        startupTrace('google_identity_load_start');
         googleIdentityPromise = new Promise((resolve, reject) => {
+          const timeoutId = window.setTimeout(() => {
+            startupTrace('google_identity_load_timeout', { timeoutMs: 15000 });
+            reject(new Error('Google Identity Services load timed out'));
+          }, 15000);
           let script = document.getElementById('mshin-google-identity-script');
           if (script && script.dataset.mshinState !== 'loading') { script.remove(); script = null; }
           const loaded = () => {
-            if (window.google && window.google.accounts && window.google.accounts.id) resolve();
-            else reject(new Error('Google Identity Services did not initialize'));
+            window.clearTimeout(timeoutId);
+            if (window.google && window.google.accounts && window.google.accounts.id) {
+              startupTrace('google_identity_load_complete');
+              resolve();
+            } else {
+              reject(new Error('Google Identity Services did not initialize'));
+            }
           };
-          const failed = () => reject(new Error('Google Identity Services failed to load'));
+          const failed = () => {
+            window.clearTimeout(timeoutId);
+            startupTrace('google_identity_load_failed');
+            reject(new Error('Google Identity Services failed to load'));
+          };
           if (!script) {
             script = document.createElement('script');
             script.id = 'mshin-google-identity-script';
@@ -186,6 +206,7 @@
 
       const startGame = () => {
         if (playStarted || !frame) return;
+        startupTrace('play_started');
         playStarted = true;
         const landing = document.getElementById('landing');
         if (landing) landing.style.display = 'none';
@@ -205,6 +226,7 @@
 
       const finishGoogleSignIn = (frame, nonce, credential) => {
         if (activeGoogleNonce !== nonce) return;
+        startupTrace('google_credential_forwarded', { credentialPresent: typeof credential === 'string' && credential.length > 0 });
         activeGoogleNonce = '';
         const overlay = document.getElementById('mshin-google-signin-overlay');
         if (overlay) overlay.remove();
@@ -226,6 +248,8 @@
           const requestId = typeof request.requestId === 'string' ? request.requestId : '';
           if (!/^[0-9]+_[0-9]+$/.test(requestId)) return;
           const controller = new AbortController();
+          const nonceStartedAt = performance.now();
+          startupTrace('nonce_fetch_start');
           const timeoutId = window.setTimeout(() => controller.abort(), 12000);
           try {
             // Keep the cross-origin nonce fetch in the top-level launcher,
@@ -238,6 +262,7 @@
             if (!response.ok) throw new Error(String(payload.error || 'HTTP ' + response.status));
             const nonce = typeof payload.nonce === 'string' ? payload.nonce : '';
             if (!/^[A-Za-z0-9_-]{40,60}$/.test(nonce)) throw new Error('invalid_nonce_response');
+            startupTrace('nonce_fetch_complete', { elapsedMs: Math.round(performance.now() - nonceStartedAt), status: response.status });
             frame.contentWindow.postMessage({
               type: 'mshin-google-nonce-response', requestId, nonce
             }, location.origin);
@@ -245,6 +270,7 @@
             const reason = error && error.name === 'AbortError'
               ? 'nonce_request_timeout'
               : String(error && error.message || 'nonce_request_failed').slice(0, 120);
+            startupTrace('nonce_fetch_failed', { elapsedMs: Math.round(performance.now() - nonceStartedAt), reason });
             console.error('[Mshin secure nonce]', reason);
             frame.contentWindow.postMessage({
               type: 'mshin-google-nonce-response', requestId, error: reason
@@ -277,6 +303,7 @@
           return;
         }
         if (request.type === 'mshin-authenticated') {
+          startupTrace('authenticated_game_revealed');
           // Do not let Godot enter the browser's fullscreen top layer before
           // the parent-owned Google chooser has completed authentication.
           frame.allow = "fullscreen 'src'; autoplay; gamepad; identity-credentials-get";
@@ -299,6 +326,7 @@
           return;
         }
         if (request.type !== 'mshin-google-auth-request') return;
+        startupTrace('google_auth_request_received', { autoSelect: request.autoSelect === true });
         if (request.clientId !== GOOGLE_CLIENT_ID || typeof request.nonce !== 'string' || !/^[A-Za-z0-9_-]{40,60}$/.test(request.nonce)) return;
         if (activeGoogleNonce) finishGoogleSignIn(frame, activeGoogleNonce, null);
         const nonce = request.nonce;
@@ -312,7 +340,10 @@
             auto_select: request.autoSelect === true,
             use_fedcm_for_button: true,
             cancel_on_tap_outside: true,
-            callback: response => finishGoogleSignIn(frame, nonce, response && response.credential ? response.credential : null)
+            callback: response => {
+              startupTrace('google_credential_callback', { credentialPresent: Boolean(response && response.credential) });
+              finishGoogleSignIn(frame, nonce, response && response.credential ? response.credential : null);
+            }
           });
           if (request.autoSelect === true) {
             window.google.accounts.id.prompt(moment => {
