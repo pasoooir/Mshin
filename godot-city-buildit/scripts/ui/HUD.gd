@@ -5204,6 +5204,8 @@ func open_residential_panel(building: Building) -> void:
 	content_row.add_child(rewards_panel)
 	var progress_column := VBoxContainer.new()
 	progress_column.name = "ResidentialUpgradeActions"
+	progress_column.custom_minimum_size.x = maxf(120.0, residential_panel_width - 24.0 * _ui_scale)
+	progress_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	progress_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	progress_column.add_theme_constant_override("separation", 2)
 	rewards_panel.add_child(progress_column)
@@ -5221,6 +5223,7 @@ func open_residential_panel(building: Building) -> void:
 	rewards_subtitle.name = "ResidentialBenefitsSubtitle"
 	rewards_subtitle.text = "Next level gains"
 	rewards_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rewards_subtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rewards_subtitle.add_theme_font_size_override("font_size", _popup_font_size(10))
 	rewards_subtitle.add_theme_color_override("font_color", Color("#D6E6EF"))
 	progress_column.add_child(rewards_subtitle)
@@ -5429,6 +5432,8 @@ func open_residential_panel(building: Building) -> void:
 	service_panel.z_index = 32
 	service_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var service_column := VBoxContainer.new()
+	service_column.custom_minimum_size.x = maxf(120.0, residential_panel_width - 24.0 * _ui_scale)
+	service_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	service_column.add_theme_constant_override("separation", 4)
 	service_panel.add_child(service_column)
 	var service_heading := Label.new()
@@ -5441,6 +5446,7 @@ func open_residential_panel(building: Building) -> void:
 	service_subtitle.name = "ResidentialServiceSubtitle"
 	service_subtitle.text = "City services needed as this home grows"
 	service_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	service_subtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	service_subtitle.add_theme_font_size_override("font_size", _popup_font_size(10))
 	service_subtitle.add_theme_color_override("font_color", Color("#D6E6EF"))
 	service_column.add_child(service_subtitle)
