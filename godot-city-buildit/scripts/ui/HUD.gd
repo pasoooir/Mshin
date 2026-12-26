@@ -159,6 +159,7 @@ var _residential_dragging: bool = false
 var _residential_drag_start_position: Vector2 = Vector2.ZERO
 var _residential_drag_pointer: Vector2 = Vector2.ZERO
 var _residential_drag_preview: TextureRect = null
+var _residential_drag_source_card: Button = null
 var _residential_drag_trail: Line2D = null
 var _residential_touch_drag_active := false
 var _residential_touch_drag_index := -1
@@ -5136,7 +5137,7 @@ func open_residential_panel(building: Building) -> void:
 
 		var material_button := Button.new()
 		material_button.name = "ResidentialNeed_%s" % item_id
-		material_button.custom_minimum_size = Vector2(112.0, 116.0) * _ui_scale
+		material_button.custom_minimum_size = Vector2(132.0, 126.0) * _ui_scale
 		material_button.size = material_button.custom_minimum_size
 		material_button.mouse_filter = Control.MOUSE_FILTER_STOP
 		material_button.flat = true
@@ -5154,43 +5155,37 @@ func open_residential_panel(building: Building) -> void:
 		material_content.z_index = 2
 		material_button.add_child(material_content)
 		var material_icon_type := "raw" if ProductionManager.raw_materials.has(item_id) else "crafted"
-		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(70, 70) * _ui_scale)
+		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(76, 76) * _ui_scale)
 		material_icon.name = "ResidentialMaterialArtwork"
 		material_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if shortage > 0:
+			var grayscale := Shader.new()
+			grayscale.code = "shader_type canvas_item;\nvoid fragment() {\n vec4 source = texture(TEXTURE, UV) * COLOR;\n float gray = dot(source.rgb, vec3(0.299, 0.587, 0.114));\n COLOR = vec4(vec3(gray) * 0.72, source.a * 0.62);\n}"
+			var grayscale_material := ShaderMaterial.new()
+			grayscale_material.shader = grayscale
+			material_icon.material = grayscale_material
 		material_content.add_child(material_icon)
 		var material_name := Label.new()
 		material_name.text = CityDemandManager.get_item_name(item_id)
 		material_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		material_name.add_theme_font_size_override("font_size", _popup_font_size(10))
-		material_name.add_theme_color_override("font_color", Color("#183B50"))
+		material_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		material_name.custom_minimum_size.x = 128.0 * _ui_scale
+		material_name.add_theme_font_size_override("font_size", _popup_font_size(12))
+		material_name.add_theme_color_override("font_color", Color("#F4F8FC") if owned >= amount else Color("#AAB5BD"))
 		material_content.add_child(material_name)
 		var material_stock := Label.new()
 		material_stock.text = "%d / %d" % [owned, amount]
 		material_stock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		material_stock.add_theme_font_size_override("font_size", _popup_font_size(10))
-		material_stock.add_theme_color_override("font_color", Color("#287A49") if owned >= amount else Color("#B34B43"))
+		material_stock.add_theme_font_size_override("font_size", _popup_font_size(11))
+		material_stock.add_theme_color_override("font_color", Color("#8FE0A5") if owned >= amount else Color("#AAB5BD"))
 		material_content.add_child(material_stock)
 
-		# Draw a true rhombus behind the upright material artwork and quantity.
-		var diamond := Polygon2D.new()
-		diamond.name = "ResidentialMaterialDiamond"
-		diamond.polygon = PackedVector2Array([Vector2(56, 0) * _ui_scale, Vector2(112, 58) * _ui_scale, Vector2(56, 116) * _ui_scale, Vector2(0, 58) * _ui_scale])
-		diamond.color = Color("#E7F1F7") if owned < amount else Color("#E4F4E8")
-		diamond.z_index = -1
-		material_button.add_child(diamond)
-		var diamond_outline := Line2D.new()
-		diamond_outline.name = "ResidentialMaterialDiamondGlow"
-		diamond_outline.points = PackedVector2Array([Vector2(56, 0) * _ui_scale, Vector2(112, 58) * _ui_scale, Vector2(56, 116) * _ui_scale, Vector2(0, 58) * _ui_scale, Vector2(56, 0) * _ui_scale])
-		diamond_outline.width = 3.0 * _ui_scale
-		diamond_outline.default_color = Color("#80B9D2") if owned < amount else Color("#73C98D")
-		diamond_outline.antialiased = true
-		diamond_outline.z_index = -1
-		material_button.add_child(diamond_outline)
+		# Material artwork stays visually clean: no diamond, border, or backing box.
 
 		material_button.disabled = false
 		material_button.set_meta("residential_item_id", item_id)
 		material_button.set_meta("residential_required_amount", amount)
-		material_button.tooltip_text = "Drag toward the home, or tap to open the supplier."
+		material_button.tooltip_text = "Drag the available material onto the home. Tap unavailable materials to open their supplier."
 		material_button.pressed.connect(_on_residential_material_card_pressed.bind(building, item_id, amount))
 		material_button.gui_input.connect(_on_residential_material_drag_input.bind(building, item_id, amount, material_button))
 		materials_row.add_child(material_button)
@@ -5618,8 +5613,12 @@ func _on_residential_material_drag_input(event: InputEvent, home: Building, item
 func _start_residential_drag_preview(card: Button, item_id: String) -> void:
 	if not is_instance_valid(residential_overlay):
 		return
+	if not is_instance_valid(card) or StorageManager.get_count(item_id) <= 0:
+		return
 	_residential_dragging = true
 	_residential_drag_item_id = item_id
+	_residential_drag_source_card = card
+	card.modulate.a = 0.12
 	var source_icon: TextureRect = card.find_child("ResidentialMaterialArtwork", true, false) as TextureRect
 	if not is_instance_valid(source_icon):
 		return
@@ -5633,27 +5632,17 @@ func _start_residential_drag_preview(card: Button, item_id: String) -> void:
 	_residential_drag_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_residential_drag_preview.z_index = 40
 	_residential_drag_preview.rotation = -0.10
-	_residential_drag_preview.scale = Vector2(1.18, 1.18)
+	_residential_drag_preview.scale = Vector2(1.08, 1.08)
 	residential_overlay.add_child(_residential_drag_preview)
-	_residential_drag_trail = Line2D.new()
-	_residential_drag_trail.name = "ResidentialMaterialDragTrail"
-	_residential_drag_trail.width = 5.0
-	_residential_drag_trail.default_color = Color(1.0, 0.78, 0.25, 0.72)
-	_residential_drag_trail.antialiased = true
-	_residential_drag_trail.z_index = 29
-	residential_overlay.add_child(_residential_drag_trail)
 	_update_residential_drag_preview(_residential_drag_pointer)
 
 
 func _update_residential_drag_preview(pointer: Vector2) -> void:
 	if not is_instance_valid(_residential_drag_preview):
 		return
-	_residential_drag_preview.position = pointer - _residential_drag_preview.size * 0.5
+	# Keep the artwork above the finger so the drop target remains visible.
+	_residential_drag_preview.position = pointer - Vector2(_residential_drag_preview.size.x * 0.5, _residential_drag_preview.size.y + 28.0 * _ui_scale)
 	_update_residential_drop_feedback(pointer)
-	if is_instance_valid(_residential_drag_trail):
-		if _residential_drag_trail.points.is_empty():
-			_residential_drag_trail.add_point(_residential_drag_start_position)
-		_residential_drag_trail.add_point(pointer)
 
 
 func _clear_residential_drag_preview() -> void:
@@ -5665,6 +5654,9 @@ func _clear_residential_drag_preview() -> void:
 	_residential_drag_trail = null
 	_residential_dragging = false
 	_residential_drag_item_id = ""
+	if is_instance_valid(_residential_drag_source_card):
+		_residential_drag_source_card.modulate.a = 1.0
+	_residential_drag_source_card = null
 	if is_instance_valid(_residential_drop_highlight):
 		_residential_drop_highlight.visible = false
 
@@ -5684,17 +5676,40 @@ func _complete_residential_material_drop(home: Building, item_id: String, requir
 		_clear_residential_drag_preview()
 		_on_residential_material_pressed(home, item_id)
 		return
-	if is_instance_valid(_residential_drop_highlight):
-		_residential_drop_highlight.visible = true
-		_residential_drop_highlight.scale = Vector2(1.25, 1.25)
-	if is_instance_valid(status_label):
-		status_label.text = "%s ×%d delivered visually. Materials stay in storage until you confirm the upgrade." % [CityDemandManager.get_item_name(item_id), required_amount]
+	# A material can be delivered only once to this home's current upgrade plan.
+	var delivered: Dictionary = home.get_meta("residential_delivered_materials", {}).duplicate(true)
+	if bool(delivered.get(item_id, false)):
+		_clear_residential_drag_preview()
+		return
+	delivered[item_id] = true
+	home.set_meta("residential_delivered_materials", delivered)
+	if is_instance_valid(_residential_drag_source_card):
+		_residential_drag_source_card.visible = false
 	if is_instance_valid(_residential_drag_preview):
 		var tween := create_tween()
-		tween.tween_property(_residential_drag_preview, "position", home_point - _residential_drag_preview.size * 0.5, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_property(_residential_drag_preview, "position", home_point - _residential_drag_preview.size * 0.5, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tween.tween_callback(_clear_residential_drag_preview)
 	else:
 		_clear_residential_drag_preview()
+	var requirements: Array = ProductionManager.get_upgrade_requirements(int(home.upgrade_stage), home.building_type)
+	var all_delivered := not requirements.is_empty()
+	for requirement in requirements:
+		var required_id := str(requirement.get("item", ""))
+		if required_id.is_empty() or not bool(delivered.get(required_id, false)):
+			all_delivered = false
+			break
+	if all_delivered:
+		# Building.try_upgrade performs the complete bill-of-materials removal as
+		# one inventory transaction. No stock is consumed by an incomplete drag.
+		if home.try_upgrade():
+			home.set_meta("residential_delivered_materials", {})
+			_close_residential_panel()
+			return
+		home.set_meta("residential_delivered_materials", {})
+		open_residential_panel(home)
+		return
+	if is_instance_valid(status_label):
+		status_label.text = "%s delivered. Drop the remaining available materials onto this home." % CityDemandManager.get_item_name(item_id)
 
 
 func _residential_rewards_style() -> StyleBoxFlat:
