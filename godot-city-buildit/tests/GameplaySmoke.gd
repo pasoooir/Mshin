@@ -7389,6 +7389,14 @@ func _run_gameplay_test() -> void:
 	_check(needs_hud.find_child("ResidentialUpgradePanel", true, false) != null, "Selecting a residential building must open its detailed upgrade plan.")
 	_check(needs_hud.find_child("ResidentialUpgradeButton", true, false) is Button, "Residential plan must expose an explicit upgrade action.")
 	_check(needs_hud.find_child("ResidentialPlanStatus", true, false) is Label, "Residential plan must clearly show whether materials are missing or the home is ready.")
+	_check(HUDScript.wrapped_residential_index(0, -1, 3) == 2 and HUDScript.wrapped_residential_index(2, 1, 3) == 0, "Residential home navigation must wrap in both directions at the first and last homes.")
+	_check(HUDScript.wrapped_residential_index(0, 1, 0) == -1, "Residential home navigation must safely handle an empty city.")
+	var residential_home_navigator := needs_hud.find_child("ResidentialHomeNavigator", true, false) as HBoxContainer
+	var residential_previous_home := needs_hud.find_child("ResidentialPreviousHome", true, false) as Button
+	var residential_next_home := needs_hud.find_child("ResidentialNextHome", true, false) as Button
+	var residential_home_counter := needs_hud.find_child("ResidentialHomeCounter", true, false) as Label
+	_check(is_instance_valid(residential_home_navigator) and is_instance_valid(residential_previous_home) and is_instance_valid(residential_next_home) and is_instance_valid(residential_home_counter), "Residential requirements must expose clear previous/next navigation controls above the material carousel.")
+	_check(is_instance_valid(residential_home_counter) and residential_home_counter.text.ends_with("/ 1"), "Residential navigation must show the current home position and total completed homes.")
 	var residential_close_button := needs_hud.find_child("ResidentialZoneClose", true, false) as Button
 	_check(is_instance_valid(residential_close_button), "Residential requirements must expose a dedicated, visible close control.")
 	if is_instance_valid(residential_close_button):
@@ -7546,6 +7554,34 @@ func _run_gameplay_test() -> void:
 		residential_supplier_factory.production_component.from_save_array(saved_home_supplier_slots)
 		StorageManager.from_save_dict(saved_home_material_storage)
 	StorageManager.from_save_dict(saved_home_material_storage)
+	# Add a temporary second completed home to exercise real forward/back navigation,
+	# including a complete content rebuild and the fade transition.
+	var nav_fixture := Building.new()
+	nav_fixture.name = "ResidentialNavigationFixture"
+	nav_fixture.building_id = "zz_test_residential_navigation"
+	nav_fixture.building_type = "residential_1"
+	nav_fixture.definition = BuildManager.building_types.get("residential_1", {}).duplicate(true)
+	nav_fixture.status = "completed"
+	nav_fixture.upgrade_stage = 1
+	nav_fixture.max_stage = 6
+	nav_fixture.current_population = home.current_population
+	nav_fixture.global_position = home.global_position + Vector3(3.0, 0.0, 0.0)
+	get_tree().current_scene.add_child(nav_fixture)
+	BuildManager.buildings[nav_fixture.building_id] = nav_fixture
+	needs_hud.open_residential_panel(home)
+	var forward_home_button := needs_hud.find_child("ResidentialNextHome", true, false) as Button
+	_check(is_instance_valid(forward_home_button) and not forward_home_button.disabled, "Next-home navigation must activate when the city has more than one completed residential building.")
+	if is_instance_valid(forward_home_button):
+		forward_home_button.emit_signal("pressed")
+	await get_tree().create_timer(0.55).timeout
+	_check(needs_hud._residential_building == nav_fixture, "Next-home navigation must select the next completed residential building and rebuild its complete requirements view.")
+	var backward_home_button := needs_hud.find_child("ResidentialPreviousHome", true, false) as Button
+	if is_instance_valid(backward_home_button):
+		backward_home_button.emit_signal("pressed")
+	await get_tree().create_timer(0.55).timeout
+	_check(needs_hud._residential_building == home, "Previous-home navigation must return to the previous home without leaving requirements mode.")
+	BuildManager.buildings.erase(nav_fixture.building_id)
+	nav_fixture.queue_free()
 	needs_hud.open_residential_panel(home)
 	var final_residential_exit := needs_hud.find_child("ResidentialZoneClose", true, false) as Button
 	_check(is_instance_valid(final_residential_exit), "The residential exit button must still be present after supplier navigation returns to the city.")
