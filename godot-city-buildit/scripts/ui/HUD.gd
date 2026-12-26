@@ -5160,26 +5160,49 @@ func open_residential_panel(building: Building) -> void:
 		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(76, 76) * _ui_scale)
 		material_icon.name = "ResidentialMaterialArtwork"
 		material_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if shortage > 0:
-			var grayscale := Shader.new()
-			grayscale.code = "shader_type canvas_item;\nvoid fragment() {\n vec4 source = texture(TEXTURE, UV) * COLOR;\n float gray = dot(source.rgb, vec3(0.299, 0.587, 0.114));\n COLOR = vec4(vec3(gray) * 0.72, source.a * 0.62);\n}"
-			var grayscale_material := ShaderMaterial.new()
-			grayscale_material.shader = grayscale
-			material_icon.material = grayscale_material
-		material_content.add_child(material_icon)
+		# Keep unavailable resources fully colored. Shortage is communicated by
+		# the stock text, never by washing out the artwork or reducing its alpha.
+		# A dedicated offset copy supplies a crisp, readable shadow on bright grass
+		# and on the darkened residential-focus backdrop.
+		var material_icon_frame := Control.new()
+		material_icon_frame.name = "ResidentialMaterialIconFrame"
+		material_icon_frame.custom_minimum_size = Vector2(76, 76) * _ui_scale
+		material_icon_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var material_icon_shadow := TextureRect.new()
+		material_icon_shadow.name = "ResidentialMaterialIconShadow"
+		material_icon_shadow.texture = material_icon.texture
+		material_icon_shadow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		material_icon_shadow.offset_left = 2.5 * _ui_scale
+		material_icon_shadow.offset_top = 3.5 * _ui_scale
+		material_icon_shadow.offset_right = 2.5 * _ui_scale
+		material_icon_shadow.offset_bottom = 3.5 * _ui_scale
+		material_icon_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		material_icon_shadow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		material_icon_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		material_icon_shadow.modulate = Color(0.015, 0.025, 0.04, 0.88)
+		material_icon_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		material_icon_frame.add_child(material_icon_shadow)
+		material_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		material_icon.z_index = 1
+		material_icon_frame.add_child(material_icon)
+		material_content.add_child(material_icon_frame)
 		var material_name := Label.new()
 		material_name.text = CityDemandManager.get_item_name(item_id)
 		material_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		material_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		material_name.custom_minimum_size.x = 128.0 * _ui_scale
-		material_name.add_theme_font_size_override("font_size", _popup_font_size(12))
-		material_name.add_theme_color_override("font_color", Color("#F4F8FC") if owned >= amount else Color("#AAB5BD"))
+		material_name.add_theme_font_size_override("font_size", maxi(16, _popup_font_size(14)))
+		material_name.add_theme_color_override("font_color", Color("#FFFFFF") if owned >= amount else Color("#FFF0D0"))
+		material_name.add_theme_color_override("font_outline_color", Color("#101923"))
+		material_name.add_theme_constant_override("outline_size", 3)
 		material_content.add_child(material_name)
 		var material_stock := Label.new()
 		material_stock.text = "%d / %d" % [owned, amount]
 		material_stock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		material_stock.add_theme_font_size_override("font_size", _popup_font_size(11))
-		material_stock.add_theme_color_override("font_color", Color("#8FE0A5") if owned >= amount else Color("#AAB5BD"))
+		material_stock.add_theme_font_size_override("font_size", maxi(16, _popup_font_size(13)))
+		material_stock.add_theme_color_override("font_color", Color("#9FF0B4") if owned >= amount else Color("#FFD27A"))
+		material_stock.add_theme_color_override("font_outline_color", Color("#101923"))
+		material_stock.add_theme_constant_override("outline_size", 2)
 		material_content.add_child(material_stock)
 
 		# Material artwork stays visually clean: no diamond, border, or backing box.
@@ -5421,8 +5444,16 @@ func open_residential_panel(building: Building) -> void:
 	var zone_title := Label.new()
 	zone_title.name = "ResidentialZoneLevel"
 	zone_title.text = "Residential Zone – Lvl. %d/6" % stage
-	zone_title.add_theme_font_size_override("font_size", _popup_font_size(13))
-	zone_title.add_theme_color_override("font_color", Color("#F3F8FC"))
+	# The world tag sits over a detailed, high-contrast 3D scene. Keep a
+	# genuinely readable mobile minimum instead of scaling this key identifier
+	# down with the compact HUD multiplier.
+	zone_title.add_theme_font_size_override("font_size", maxi(20, _popup_font_size(26)))
+	zone_title.add_theme_color_override("font_color", Color("#FFFFFF"))
+	zone_title.add_theme_color_override("font_outline_color", Color("#07111B"))
+	zone_title.add_theme_constant_override("outline_size", 4)
+	zone_title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
+	zone_title.add_theme_constant_override("shadow_offset_x", 2)
+	zone_title.add_theme_constant_override("shadow_offset_y", 3)
 	title_row.add_child(zone_title)
 	var close_floating := Button.new()
 	close_floating.name = "ResidentialZoneClose"

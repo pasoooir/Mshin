@@ -7404,8 +7404,11 @@ func _run_gameplay_test() -> void:
 		var material_diamond_glow := home_token_button.find_child("ResidentialMaterialDiamondGlow", true, false) as Line2D
 		_check(material_diamond == null and material_diamond_glow == null, "Residential material cards must not render the retired diamond frame or outline.")
 		var unavailable_icon := home_token_button.find_child("ResidentialMaterialArtwork", true, false) as TextureRect
-		_check(is_instance_valid(unavailable_icon) and unavailable_icon.material is ShaderMaterial, "An understocked residential material must use a real grayscale shader.")
-		var material_name_label := home_token_button.find_child("ResidentialMaterialArtwork", true, false).get_parent().get_child(1) as Label
+		var unavailable_icon_shadow := home_token_button.find_child("ResidentialMaterialIconShadow", true, false) as TextureRect
+		_check(is_instance_valid(unavailable_icon) and unavailable_icon.material == null and unavailable_icon.modulate == Color.WHITE, "An understocked residential material must retain its original full-color, full-opacity artwork.")
+		_check(is_instance_valid(unavailable_icon_shadow) and unavailable_icon_shadow.modulate.a >= 0.85, "Every residential material icon must have a distinct high-contrast shadow.")
+		var material_content := unavailable_icon.get_parent().get_parent() as VBoxContainer if is_instance_valid(unavailable_icon) else null
+		var material_name_label := material_content.get_child(1) as Label if is_instance_valid(material_content) and material_content.get_child_count() > 1 else null
 		_check(is_instance_valid(material_name_label) and material_name_label.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART, "Residential product names must wrap cleanly instead of being clipped.")
 		var residential_rewards := needs_hud.find_child("ResidentialRewardsPanel", true, false) as PanelContainer
 		_check(is_instance_valid(residential_rewards) and residential_rewards.get_parent() == needs_hud.residential_overlay, "Residential upgrade must show a distinct floating rewards panel beside the resource carousel.")
@@ -7468,8 +7471,8 @@ func _run_gameplay_test() -> void:
 			_check(drag_card.modulate.a > 0.99, "Canceling or rejecting a residential drag must restore the source product card.")
 			StorageManager.from_save_dict(residential_drag_storage_snapshot)
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
-		var home_token_icon := home_token_content.get_child(0) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
-		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 68.0, "Residential material artwork must remain large enough to read inside the compact diamond.")
+		var home_token_icon := home_token_content.get_child(0).find_child("ResidentialMaterialArtwork", true, false) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
+		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 68.0, "Residential material artwork must remain large enough to read inside the compact card.")
 	if OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1":
 		# Remove unrelated transient tutorial/reward overlays so the screenshot audits
 		# the real residential tray without test-generated popups obscuring it.
