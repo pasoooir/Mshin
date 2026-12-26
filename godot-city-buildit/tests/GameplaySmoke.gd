@@ -8277,10 +8277,16 @@ func _run_gameplay_test() -> void:
 	_check(not marker_layer._residential_focus_mode, "Closing residential focus mode must clear the suppression state.")
 	if DisplayServer.get_name() != "headless":
 		_check(marker_button.visible, "Closing residential focus mode must restore the hardhat marker when a camera is available.")
-	_check(marker_button is TextureButton, "Residential upgrade markers must use a texture-only TextureButton, never a styled Button card.")
-	_check(marker_button is TextureButton and marker_button.texture_normal != null and marker_button.texture_hover == marker_button.texture_normal and marker_button.texture_pressed == marker_button.texture_normal, "Every marker interaction state must render only the same transparent hard-hat PNG.")
-	_check(marker_button is TextureButton and marker_button.texture_normal.resource_path.ends_with("hard_hat_3d.png"), "The marker must use the dedicated transparent helmet-only artwork, not the legacy icon with a drop shadow.")
-	_check(marker_button is TextureButton and marker_button.size == Vector2(56.0, 56.0), "The hard-hat marker must use a medium 56 px transparent touch target.")
+	_check(marker_button is TextureButton, "Residential upgrade markers must retain a transparent TextureButton touch target.")
+	var marker_helmet := marker_button.get_node_or_null("UpgradeHelmetArtwork") as TextureRect if marker_button != null else null
+	var marker_ready_badge := marker_button.get_node_or_null("UpgradeReadyBadge") as Panel if marker_button != null else null
+	var marker_checkmark := marker_button.find_child("Checkmark", true, false) as Label if marker_button != null else null
+	_check(marker_button != null and marker_button.size == Vector2(42.0, 42.0), "The residential hard-hat touch target must remain 42 px while the artwork is reduced.")
+	_check(marker_helmet != null and marker_helmet.texture != null and marker_helmet.texture.resource_path.ends_with("hard_hat_3d.png") and marker_helmet.size == Vector2(21.0, 21.0), "The helmet artwork must use the dedicated transparent PNG at exactly 50% of its former size.")
+	_check(marker_button != null and marker_button.texture_normal == null and marker_button.texture_hover == null and marker_button.texture_pressed == null, "The TextureButton must not stretch or duplicate the helmet artwork across interaction states.")
+	_check(marker_ready_badge != null and not marker_ready_badge.visible and marker_checkmark != null and marker_checkmark.text == "✓", "An underfunded home must keep its polished green readiness check hidden.")
+	var marker_badge_style := marker_ready_badge.get_theme_stylebox("panel") as StyleBoxFlat if marker_ready_badge != null else null
+	_check(marker_badge_style != null and marker_badge_style.shadow_size >= 1 and marker_badge_style.border_color.a > 0.0, "The readiness check must have a crisp border and soft shadow.")
 	_check(marker_entry.get("roof_anchor", null) is Vector3, "The residential marker must cache its roof projection anchor outside the per-frame UI update.")
 	_check(marker_layer._entries.has(independent_home_key), "A second residential home at a different upgrade stage must receive its own independent hardhat marker.")
 	_check(not marker_layer._world_anchors.has(str(home.building_id)), "Residential hardhat must render once as a single marker, not duplicate in both 2D and 3D layers.")
@@ -8288,26 +8294,30 @@ func _run_gameplay_test() -> void:
 	marker_layer.set_building_alerts_enabled(false)
 	_check(marker_layer._entries.has(home_upgrade_key), "Disabling optional building alerts must not hide essential residential upgrade helmets.")
 	marker_layer.set_building_alerts_enabled(true)
-	_check(marker_button == null or marker_button.find_child("UpgradeStockCheck", true, false) == null, "The hard-hat-only marker must never add a stock badge or secondary overlay.")
+	_check(marker_button != null and marker_button.find_child("UpgradeReadyBadge", true, false) is Panel and not (marker_button.find_child("UpgradeReadyBadge", true, false) as Panel).visible, "An underfunded home must keep its readiness check hidden.")
 	_check(StorageManager.add_items({"metal": 1, "nails": 1}), "Could not seed the exact starter BOM for the residential marker state test.")
 	await get_tree().process_frame
 	marker_entry = marker_layer._entries.get(home_upgrade_key, {})
 	marker_button = marker_entry.get("button") as BaseButton
 	_check(home != null and home.has_residential_upgrade_materials() and home.upgrade_ready, "A home must report ready only when every exact upgrade ingredient is in City Storage, refreshed by the inventory event without manual polling.")
-	_check(marker_button != null and marker_button.find_child("UpgradeStockCheck", true, false) == null, "Adding the complete BOM must not add a background, border, green check or other overlay to the hard-hat-only marker.")
+	marker_ready_badge = marker_button.get_node_or_null("UpgradeReadyBadge") as Panel if marker_button != null else null
+	_check(marker_ready_badge != null and marker_ready_badge.visible, "Adding the complete BOM must reveal the green readiness check beside the helmet.")
 	var independent_entry: Dictionary = marker_layer._entries.get(independent_home_key, {})
 	var independent_button: BaseButton = independent_entry.get("button") as BaseButton
 	_check(not independent_home.has_residential_upgrade_materials() and not independent_home.upgrade_ready, "Stocking stage 1 ingredients must not mark a separate stage 2 home as ready.")
-	_check(independent_button != null and independent_button.find_child("UpgradeStockCheck", true, false) == null, "A second home must not inherit another home’s green stock check when its own BOM is absent.")
+	var independent_ready_badge := independent_button.get_node_or_null("UpgradeReadyBadge") as Panel if independent_button != null else null
+	_check(independent_ready_badge != null and not independent_ready_badge.visible, "A second home must not inherit another home’s green readiness check when its own BOM is absent.")
 	_check(StorageManager.remove_item("nails", 1), "Could not remove one required item to test live check-icon invalidation.")
 	await get_tree().process_frame
 	marker_entry = marker_layer._entries.get(home_upgrade_key, {})
 	marker_button = marker_entry.get("button") as BaseButton
 	_check(home != null and home.has_residential_upgrade_path() and not home.has_residential_upgrade_materials(), "Removing one required warehouse item must immediately invalidate residential upgrade readiness.")
-	_check(marker_button != null and marker_button.find_child("UpgradeStockCheck", true, false) == null, "The texture-only hard-hat marker must remain unchanged when a required warehouse item is missing; no stock-check overlay is rendered in any inventory state.")
+	marker_ready_badge = marker_button.get_node_or_null("UpgradeReadyBadge") as Panel if marker_button != null else null
+	_check(marker_ready_badge != null and not marker_ready_badge.visible, "Removing a required warehouse item must immediately hide the readiness check.")
 	independent_entry = marker_layer._entries.get(independent_home_key, {})
 	independent_button = independent_entry.get("button") as BaseButton
-	_check(independent_button != null and independent_button.find_child("UpgradeStockCheck", true, false) == null, "Removing a required item must keep the second home independently unready.")
+	independent_ready_badge = independent_button.get_node_or_null("UpgradeReadyBadge") as Panel if independent_button != null else null
+	_check(independent_ready_badge != null and not independent_ready_badge.visible, "Removing a required item must keep the second home's readiness check hidden.")
 	_check(StorageManager.add_item("nails", 1), "Could not restore the missing nail for the residential check-icon test.")
 	StorageManager.from_save_dict(indicator_storage_snapshot)
 	await get_tree().process_frame
@@ -8361,7 +8371,8 @@ func _run_gameplay_test() -> void:
 	var next_stage_marker: Dictionary = marker_layer._entries.get(home_upgrade_key, {})
 	var next_stage_button: BaseButton = next_stage_marker.get("button") as BaseButton
 	_check(home != null and home.has_residential_upgrade_path() and is_instance_valid(next_stage_button), "After construction, a non-maximum home must show its next-stage hardhat again.")
-	_check(next_stage_button == null or next_stage_button.find_child("UpgradeStockCheck", true, false) == null, "The next-stage marker must remain the hard-hat PNG alone regardless of inventory readiness.")
+	var next_stage_ready_badge := next_stage_button.get_node_or_null("UpgradeReadyBadge") as Panel if next_stage_button != null else null
+	_check(next_stage_ready_badge != null and next_stage_ready_badge.visible == home.upgrade_ready, "The next-stage marker's check must reflect the new stage's exact warehouse requirements.")
 	BuildManager.buildings.erase(independent_home_id)
 	marker_layer._sync_notifications()
 	independent_home.queue_free()
