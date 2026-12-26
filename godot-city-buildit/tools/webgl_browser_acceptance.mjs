@@ -594,10 +594,13 @@ await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchStart',
   touchPoints: [touch(21, dragStartX, dragStartY)]
 });
+await page.waitForFunction(() => (window.__mshin_drag_preview_touch_events || []).some(event => event.kind === 'start'), null, { timeout: 5000, polling: 50 });
+await page.waitForTimeout(100);
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchMove',
   touchPoints: [touch(21, dragStartX + 24, dragStartY + 12)]
 });
+await page.waitForFunction(() => (window.__mshin_drag_preview_touch_events || []).some(event => event.kind === 'drag'), null, { timeout: 5000, polling: 50 });
 await page.waitForFunction(({ x, y }) => {
   const point = window.__mshin_drag_preview_screen;
   return !!point && (Math.abs(point.x - x) > 2 || Math.abs(point.y - y) > 2);
