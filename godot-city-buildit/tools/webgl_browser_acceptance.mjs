@@ -178,11 +178,7 @@ const reloadGameFrameWithSyntheticAuth = async url => {
     const frame = document.getElementById('game-frame');
     frame.contentWindow.mshinCompleteAuthenticatedLoading();
     document.getElementById('mshin-google-signin-overlay')?.remove();
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'mshin-authenticated' },
-      origin: location.origin,
-      source: frame.contentWindow
-    }));
+    frame.contentWindow.eval("window.parent.postMessage({ type: 'mshin-authenticated' }, location.origin);");
   });
   await page.waitForFunction(() => {
     const frame = document.getElementById('game-frame');
@@ -345,15 +341,13 @@ await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
   frame.contentWindow.mshinCompleteAuthenticatedLoading?.();
   document.getElementById('mshin-google-signin-overlay')?.remove();
-  window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'mshin-authenticated' },
-    origin: location.origin,
-    source: frame.contentWindow
-  }));
+  frame.contentWindow.eval("window.parent.postMessage({ type: 'mshin-authenticated' }, location.origin);");
 });
+await page.waitForFunction(() => document.getElementById('game-frame')?.style.pointerEvents === 'auto', null, { timeout: 5000, polling: 50 });
 const completedLoading = await gameFrame.evaluate(frame => ({
   complete: frame.contentWindow?.__mshinAuthenticatedLoadingComplete === true,
-  splashRemoved: !frame.contentDocument?.getElementById('status')
+  splashRemoved: !frame.contentDocument?.getElementById('status'),
+  pointerEvents: frame.style.pointerEvents
 }));
 if (!completedLoading.complete || !completedLoading.splashRemoved) {
   throw new Error('Authenticated login must complete the loading bar to 100% and remove the splash: ' + JSON.stringify(completedLoading));
@@ -442,12 +436,21 @@ await page.evaluate(() => {
 await page.waitForFunction(() => window.__mshin_drag_preview_ready === true, null, { timeout: 30000, polling: 100 });
 const dragPreviewDiagnostics = await page.evaluate(() => ({
   ready: window.__mshin_drag_preview_ready === true,
-  valid: window.__mshin_drag_preview_valid === true
+  valid: window.__mshin_drag_preview_valid === true,
+  visualReady: window.__mshin_drag_preview_visual_ready === true,
+  screen: window.__mshin_drag_preview_screen || null,
+  viewport: window.__mshin_drag_preview_viewport || null,
+  touchOffsetY: window.__mshin_drag_preview_touch_offset_y,
+  error: window.__mshin_drag_preview_error || null
 }));
-if (!dragPreviewDiagnostics.ready || !dragPreviewDiagnostics.valid) {
-  throw new Error('The WebGL drag-preview fixture could not find a genuinely valid placement plot: ' + JSON.stringify(dragPreviewDiagnostics));
+if (!dragPreviewDiagnostics.ready || !dragPreviewDiagnostics.valid || !dragPreviewDiagnostics.visualReady
+    || !dragPreviewDiagnostics.screen || !dragPreviewDiagnostics.viewport
+    || !Number.isFinite(dragPreviewDiagnostics.screen.x) || !Number.isFinite(dragPreviewDiagnostics.screen.y)
+    || !(dragPreviewDiagnostics.viewport.x > 0) || !(dragPreviewDiagnostics.viewport.y > 0)
+    || !(dragPreviewDiagnostics.touchOffsetY >= 0)) {
+  throw new Error('The WebGL drag-preview fixture did not produce an on-screen visible building ghost: ' + JSON.stringify(dragPreviewDiagnostics));
 }
-console.log('[acceptance stage] real building placement ghost prepared on a valid plot');
+console.log('[acceptance stage] visible authored building ghost prepared on a valid on-screen plot: ' + JSON.stringify(dragPreviewDiagnostics));
 const canvasBounds = await mobileCanvas.boundingBox();
 if (!canvasBounds || canvasBounds.width < 320 || canvasBounds.height < 180) {
   throw new Error('Mobile landscape canvas bounds are unavailable or too small for touch acceptance');
@@ -568,33 +571,77 @@ touchSession = await page.context().newCDPSession(page);
 const centerX = canvasBounds.x + canvasBounds.width * 0.5;
 const centerY = canvasBounds.y + canvasBounds.height * 0.52;
 const touch = (id, x, y) => ({ id, x: Math.round(x), y: Math.round(y), radiusX: 8, radiusY: 8, force: 1 });
+// Godot reports coordinates in internal viewport pixels, while Chromium CDP
+// dispatches touch coordinates in CSS pixels. Convert both axes before adding
+// the exact production touch-preview lift (which varies with viewport height).
+const viewportScaleX = canvasBounds.width / dragPreviewDiagnostics.viewport.x;
+const viewportScaleY = canvasBounds.height / dragPreviewDiagnostics.viewport.y;
+const dragStartX = canvasBounds.x + dragPreviewDiagnostics.screen.x * viewportScaleX;
+const dragStartY = canvasBounds.y + (dragPreviewDiagnostics.screen.y + dragPreviewDiagnostics.touchOffsetY) * viewportScaleY;
 
-// Capture the real authored building ghost, then drive it with one physical
-// CDP touch pointer. The last move deliberately leaves the buildable land so
-// the production raycast must turn the footprint red instead of retaining green.
+// Drive the actual preview at its projected world position, not an arbitrary
+// viewport point. Require the preview position to follow the finger and the
+// authoritative raycast to invalidate it after the pointer reaches the ocean.
 await page.waitForTimeout(900);
 await capture('artifacts/visual-acceptance/drag-preview-valid.png');
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchStart',
-  touchPoints: [touch(21, centerX, centerY)]
+  touchPoints: [touch(21, dragStartX, dragStartY)]
 });
+const waitForTouchEvent = async kind => {
+  try {
+    await page.waitForFunction(expected => (window.__mshin_drag_preview_touch_events || []).some(event => event.kind === expected), kind, { timeout: 5000, polling: 50 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(({ x, y }) => {
+      const frame = document.getElementById('game-frame');
+      const rect = frame?.getBoundingClientRect();
+      const outerTarget = document.elementFromPoint(x, y);
+      const innerTarget = frame?.contentDocument?.elementFromPoint(x - (rect?.left || 0), y - (rect?.top || 0));
+      const describe = element => element ? { tag: element.tagName, id: element.id, className: String(element.className || ''), pointerEvents: getComputedStyle(element).pointerEvents, touchAction: getComputedStyle(element).touchAction } : null;
+      return {
+        events: window.__mshin_drag_preview_touch_events || null,
+        preview: window.__mshin_drag_preview_screen || null,
+        valid: window.__mshin_drag_preview_valid,
+        placing: window.__mshin_drag_preview_ready,
+        frameRect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
+        outerTarget: describe(outerTarget),
+        innerTarget: describe(innerTarget),
+        canvasRect: (() => { const canvas = frame?.contentDocument?.querySelector('canvas'); const r = canvas?.getBoundingClientRect(); return r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null; })()
+      };
+    }, { x: dragStartX, y: dragStartY });
+    throw new Error('Godot did not receive expected ' + kind + ' touch event: ' + JSON.stringify(diagnostic) + '; ' + error.message);
+  }
+};
+await waitForTouchEvent('start');
+await page.waitForTimeout(100);
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchMove',
-  touchPoints: [touch(21, centerX + 24, centerY + 12)]
+  touchPoints: [touch(21, dragStartX + 8, dragStartY - 6)]
 });
+await waitForTouchEvent('drag');
+try {
+  await page.waitForFunction(({ x, y }) => {
+    const point = window.__mshin_drag_preview_screen;
+    return !!point && (Math.abs(point.x - x) > 2 || Math.abs(point.y - y) > 2);
+  }, { x: dragPreviewDiagnostics.screen.x, y: dragPreviewDiagnostics.screen.y }, { timeout: 5000, polling: 50 });
+} catch (error) {
+  const diagnostic = await page.evaluate(() => ({ events: window.__mshin_drag_preview_touch_events || null, preview: window.__mshin_drag_preview_screen || null, valid: window.__mshin_drag_preview_valid }));
+  throw new Error('Godot received touch events but drag preview did not move: ' + JSON.stringify(diagnostic) + '; ' + error.message);
+}
 await page.waitForTimeout(280);
 await capture('artifacts/visual-acceptance/drag-preview-moving.png');
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchMove',
-  touchPoints: [touch(21, canvasBounds.x + canvasBounds.width * 0.82, canvasBounds.y + canvasBounds.height * 0.10)]
+  touchPoints: [touch(21, canvasBounds.x + canvasBounds.width * 0.52, canvasBounds.y + canvasBounds.height * 0.035)]
 });
+await page.waitForFunction(() => window.__mshin_drag_preview_valid === false, null, { timeout: 5000, polling: 50 });
 await page.waitForTimeout(220);
 await capture('artifacts/visual-acceptance/drag-preview-invalid.png');
 await touchSession.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
-await mobileCanvas.evaluate(canvas => canvas.focus());
-await page.keyboard.press('x');
-await page.waitForTimeout(260);
-console.log('[acceptance stage] valid, moving and invalid building drag-preview frames captured');
+await page.evaluate(() => { window.__mshin_drag_preview_cleanup = true; });
+await page.waitForFunction(() => window.__mshin_drag_preview_cleaned === true, null, { timeout: 5000, polling: 50 });
+await page.waitForTimeout(320);
+console.log('[acceptance stage] valid, finger-following and invalid building drag-preview states verified, captured and cleaned up');
 
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchStart',
