@@ -442,12 +442,17 @@ await page.evaluate(() => {
 await page.waitForFunction(() => window.__mshin_drag_preview_ready === true, null, { timeout: 30000, polling: 100 });
 const dragPreviewDiagnostics = await page.evaluate(() => ({
   ready: window.__mshin_drag_preview_ready === true,
-  valid: window.__mshin_drag_preview_valid === true
+  valid: window.__mshin_drag_preview_valid === true,
+  visualReady: window.__mshin_drag_preview_visual_ready === true,
+  screen: window.__mshin_drag_preview_screen || null,
+  error: window.__mshin_drag_preview_error || null
 }));
-if (!dragPreviewDiagnostics.ready || !dragPreviewDiagnostics.valid) {
-  throw new Error('The WebGL drag-preview fixture could not find a genuinely valid placement plot: ' + JSON.stringify(dragPreviewDiagnostics));
+if (!dragPreviewDiagnostics.ready || !dragPreviewDiagnostics.valid || !dragPreviewDiagnostics.visualReady
+    || !dragPreviewDiagnostics.screen
+    || !Number.isFinite(dragPreviewDiagnostics.screen.x) || !Number.isFinite(dragPreviewDiagnostics.screen.y)) {
+  throw new Error('The WebGL drag-preview fixture did not produce an on-screen visible building ghost: ' + JSON.stringify(dragPreviewDiagnostics));
 }
-console.log('[acceptance stage] real building placement ghost prepared on a valid plot');
+console.log('[acceptance stage] visible authored building ghost prepared on a valid on-screen plot: ' + JSON.stringify(dragPreviewDiagnostics));
 const canvasBounds = await mobileCanvas.boundingBox();
 if (!canvasBounds || canvasBounds.width < 320 || canvasBounds.height < 180) {
   throw new Error('Mobile landscape canvas bounds are unavailable or too small for touch acceptance');
@@ -568,33 +573,40 @@ touchSession = await page.context().newCDPSession(page);
 const centerX = canvasBounds.x + canvasBounds.width * 0.5;
 const centerY = canvasBounds.y + canvasBounds.height * 0.52;
 const touch = (id, x, y) => ({ id, x: Math.round(x), y: Math.round(y), radiusX: 8, radiusY: 8, force: 1 });
+const dragStartX = canvasBounds.x + dragPreviewDiagnostics.screen.x;
+const dragStartY = canvasBounds.y + dragPreviewDiagnostics.screen.y;
 
-// Capture the real authored building ghost, then drive it with one physical
-// CDP touch pointer. The last move deliberately leaves the buildable land so
-// the production raycast must turn the footprint red instead of retaining green.
+// Drive the actual preview at its projected world position, not an arbitrary
+// viewport point. Require the preview position to follow the finger and the
+// authoritative raycast to invalidate it after the pointer reaches the ocean.
 await page.waitForTimeout(900);
 await capture('artifacts/visual-acceptance/drag-preview-valid.png');
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchStart',
-  touchPoints: [touch(21, centerX, centerY)]
+  touchPoints: [touch(21, dragStartX, dragStartY)]
 });
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchMove',
-  touchPoints: [touch(21, centerX + 24, centerY + 12)]
+  touchPoints: [touch(21, dragStartX + 24, dragStartY + 12)]
 });
+await page.waitForFunction(({ x, y }) => {
+  const point = window.__mshin_drag_preview_screen;
+  return !!point && (Math.abs(point.x - x) > 2 || Math.abs(point.y - y) > 2);
+}, { x: dragPreviewDiagnostics.screen.x, y: dragPreviewDiagnostics.screen.y }, { timeout: 5000, polling: 50 });
 await page.waitForTimeout(280);
 await capture('artifacts/visual-acceptance/drag-preview-moving.png');
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchMove',
-  touchPoints: [touch(21, canvasBounds.x + canvasBounds.width * 0.82, canvasBounds.y + canvasBounds.height * 0.10)]
+  touchPoints: [touch(21, canvasBounds.x + canvasBounds.width * 0.52, canvasBounds.y + canvasBounds.height * 0.035)]
 });
+await page.waitForFunction(() => window.__mshin_drag_preview_valid === false, null, { timeout: 5000, polling: 50 });
 await page.waitForTimeout(220);
 await capture('artifacts/visual-acceptance/drag-preview-invalid.png');
 await touchSession.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
 await mobileCanvas.evaluate(canvas => canvas.focus());
 await page.keyboard.press('x');
 await page.waitForTimeout(260);
-console.log('[acceptance stage] valid, moving and invalid building drag-preview frames captured');
+console.log('[acceptance stage] valid, finger-following and invalid building drag-preview states verified and captured');
 
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchStart',
