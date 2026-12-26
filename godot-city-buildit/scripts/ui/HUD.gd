@@ -5159,6 +5159,8 @@ func open_residential_panel(building: Building) -> void:
 		var material_icon_type := "raw" if ProductionManager.raw_materials.has(item_id) else "crafted"
 		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(100, 100) * _ui_scale)
 		material_icon.name = "ResidentialMaterialArtwork"
+		# Preserve crisp pixel-art edges at the larger projected mobile size.
+		material_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		material_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		# Keep unavailable resources fully colored. Shortage is communicated by
 		# the stock text, never by washing out the artwork or reducing its alpha.
@@ -5178,7 +5180,7 @@ func open_residential_panel(building: Building) -> void:
 		material_icon_shadow.offset_bottom = 5.0 * _ui_scale
 		material_icon_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		material_icon_shadow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		material_icon_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		material_icon_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		material_icon_shadow.modulate = Color(0.005, 0.012, 0.022, 0.96)
 		material_icon_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material_icon_frame.add_child(material_icon_shadow)

@@ -23,6 +23,8 @@ func _initialize() -> void:
 	var required_hud_contracts := [
 		"ResidentialMaterialArtwork",
 		"ResidentialMaterialIconShadow",
+		"material_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST",
+		"material_icon_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST",
 		"material_icon_shadow.modulate = Color(0.005, 0.012, 0.022, 0.96)",
 		"material_button.custom_minimum_size = Vector2(160.0, 152.0) * _ui_scale",
 		"Vector2(100, 100) * _ui_scale",
