@@ -574,7 +574,8 @@ const centerX = canvasBounds.x + canvasBounds.width * 0.5;
 const centerY = canvasBounds.y + canvasBounds.height * 0.52;
 const touch = (id, x, y) => ({ id, x: Math.round(x), y: Math.round(y), radiusX: 8, radiusY: 8, force: 1 });
 const dragStartX = canvasBounds.x + dragPreviewDiagnostics.screen.x;
-const dragStartY = canvasBounds.y + dragPreviewDiagnostics.screen.y;
+// The production touch mapper lifts the preview 64 px above the finger at this viewport size.
+const dragStartY = canvasBounds.y + dragPreviewDiagnostics.screen.y + 64;
 
 // Drive the actual preview at its projected world position, not an arbitrary
 // viewport point. Require the preview position to follow the finger and the
