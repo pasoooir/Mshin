@@ -5387,7 +5387,7 @@ func open_residential_panel(building: Building) -> void:
 			_residential_orbit_buttons.append(card)
 			card.set_meta("orbit_base_position", Vector2.ZERO)
 		if is_instance_valid(card):
-			card.custom_minimum_size = Vector2(112.0, 116.0) * _ui_scale
+			card.custom_minimum_size = Vector2(132.0, 126.0) * _ui_scale
 			card.size = card.custom_minimum_size
 	if is_instance_valid(materials_scroll):
 		content_row.remove_child(materials_scroll)
@@ -5708,8 +5708,13 @@ func _complete_residential_material_drop(home: Building, item_id: String, requir
 		home.set_meta("residential_delivered_materials", {})
 		open_residential_panel(home)
 		return
+	var delivery_status := residential_overlay.find_child("ResidentialPlanStatus", true, false) as Label
+	if is_instance_valid(delivery_status):
+		var delivered_count := delivered.size()
+		delivery_status.text = "MATERIALS DELIVERED  %d / %d" % [delivered_count, requirements.size()]
+		delivery_status.add_theme_color_override("font_color", Color("#8FE0A5"))
 	if is_instance_valid(status_label):
-		status_label.text = "%s delivered. Drop the remaining available materials onto this home." % CityDemandManager.get_item_name(item_id)
+		status_label.text = "%s delivered. Continue with the remaining materials." % CityDemandManager.get_item_name(item_id)
 
 
 func _residential_rewards_style() -> StyleBoxFlat:
