@@ -605,10 +605,10 @@ const waitForTouchEvent = async kind => {
       const innerTarget = frame?.contentDocument?.elementFromPoint(x - (rect?.left || 0), y - (rect?.top || 0));
       const describe = element => element ? { tag: element.tagName, id: element.id, className: String(element.className || ''), pointerEvents: getComputedStyle(element).pointerEvents, touchAction: getComputedStyle(element).touchAction } : null;
       return {
-        events: frame?.contentWindow?.__mshin_drag_preview_touch_events || null,
-        preview: frame?.contentWindow?.__mshin_drag_preview_screen || null,
-        valid: frame?.contentWindow?.__mshin_drag_preview_valid,
-        placing: frame?.contentWindow?.__mshin_drag_preview_ready,
+        events: window.__mshin_drag_preview_touch_events || null,
+        preview: window.__mshin_drag_preview_screen || null,
+        valid: window.__mshin_drag_preview_valid,
+        placing: window.__mshin_drag_preview_ready,
         frameRect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
         outerTarget: describe(outerTarget),
         innerTarget: describe(innerTarget),
