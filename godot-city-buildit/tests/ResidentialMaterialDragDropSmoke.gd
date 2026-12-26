@@ -22,7 +22,8 @@ func _initialize() -> void:
 
 	var required_hud_contracts := [
 		"ResidentialMaterialArtwork",
-		"grayscale.code",
+		"ResidentialMaterialIconShadow",
+		"material_icon_shadow.modulate = Color(0.015, 0.025, 0.04, 0.88)",
 		"ResidentialMaterialDragPreview",
 		"card.modulate.a = 0.0",
 				"pointer - Vector2(_residential_drag_preview.size.x * 0.5, _residential_drag_preview.size.y + 28.0 * _ui_scale)",
@@ -39,6 +40,10 @@ func _initialize() -> void:
 			push_error("[ResidentialMaterialDragDropSmoke] Missing HUD contract: " + contract)
 			quit(1)
 			return
+	if hud.contains("source.a * 0.62") or hud.contains("vec3(gray) * 0.72"):
+		push_error("[ResidentialMaterialDragDropSmoke] Missing upgrade materials must retain full color and opacity.")
+		quit(1)
+		return
 
 	var forbidden_hud_contracts := [
 		"ResidentialMaterialDragTrail",
