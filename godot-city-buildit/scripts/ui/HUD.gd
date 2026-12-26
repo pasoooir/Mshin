@@ -168,7 +168,7 @@ var _residential_touch_drag_item_id := ""
 var _residential_touch_drag_required_amount := 0
 var _residential_drop_highlight: Node2D = null
 var _residential_drop_ring: Line2D = null
-var _residential_rewards_panel: PanelContainer = null
+var _residential_rewards_panel: Control = null
 var _residential_service_panel: PanelContainer = null
 var _residential_title_panel: PanelContainer = null
 var _residential_spotlight: ColorRect = null
@@ -5197,7 +5197,7 @@ func open_residential_panel(building: Building) -> void:
 		_residential_material_cards.append(material_button)
 
 	var residential_panel_width := maxf(178.0 * _ui_scale, 236.0)
-	var rewards_panel := PanelContainer.new()
+	var rewards_panel := Panel.new()
 	rewards_panel.name = "ResidentialRewardsPanel"
 	_residential_rewards_panel = rewards_panel
 	rewards_panel.custom_minimum_size = Vector2(residential_panel_width, 108.0 * _ui_scale)
@@ -5205,8 +5205,11 @@ func open_residential_panel(building: Building) -> void:
 	content_row.add_child(rewards_panel)
 	var progress_column := VBoxContainer.new()
 	progress_column.name = "ResidentialUpgradeActions"
-	progress_column.custom_minimum_size.x = maxf(120.0, residential_panel_width - 24.0 * _ui_scale)
-	progress_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	progress_column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	progress_column.offset_left = 12.0 * _ui_scale
+	progress_column.offset_top = 8.0 * _ui_scale
+	progress_column.offset_right = -12.0 * _ui_scale
+	progress_column.offset_bottom = -8.0 * _ui_scale
 	progress_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	progress_column.add_theme_constant_override("separation", 2)
 	rewards_panel.add_child(progress_column)
