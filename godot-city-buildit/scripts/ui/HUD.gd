@@ -160,7 +160,6 @@ var _residential_drag_start_position: Vector2 = Vector2.ZERO
 var _residential_drag_pointer: Vector2 = Vector2.ZERO
 var _residential_drag_preview: TextureRect = null
 var _residential_drag_source_card: Button = null
-var _residential_drag_trail: Line2D = null
 var _residential_touch_drag_active := false
 var _residential_touch_drag_index := -1
 var _residential_touch_drag_card: Button = null
@@ -5120,6 +5119,7 @@ func open_residential_panel(building: Building) -> void:
 
 	var missing_item_id := ""
 	var ready_count := 0
+	var delivered_materials: Dictionary = building.get_meta("residential_delivered_materials", {})
 	for requirement_index in range(requirements.size()):
 		var requirement: Dictionary = requirements[requirement_index]
 		var item_id := str(requirement.get("item", ""))
@@ -5143,6 +5143,7 @@ func open_residential_panel(building: Building) -> void:
 		material_button.flat = true
 		material_button.focus_mode = Control.FOCUS_NONE
 		material_button.z_index = 30
+		material_button.visible = not bool(delivered_materials.get(item_id, false))
 		material_button.add_theme_stylebox_override("normal", _residential_diamond_hit_style())
 		material_button.add_theme_stylebox_override("hover", _residential_diamond_hit_style())
 		material_button.add_theme_stylebox_override("pressed", _residential_diamond_hit_style())
@@ -5613,7 +5614,7 @@ func _on_residential_material_drag_input(event: InputEvent, home: Building, item
 func _start_residential_drag_preview(card: Button, item_id: String) -> void:
 	if not is_instance_valid(residential_overlay):
 		return
-	if not is_instance_valid(card) or StorageManager.get_count(item_id) <= 0:
+	if not is_instance_valid(card) or StorageManager.get_count(item_id) < int(card.get_meta("residential_required_amount", 1)):
 		return
 	_residential_dragging = true
 	_residential_drag_item_id = item_id
@@ -5649,9 +5650,6 @@ func _clear_residential_drag_preview() -> void:
 	if is_instance_valid(_residential_drag_preview):
 		_residential_drag_preview.queue_free()
 	_residential_drag_preview = null
-	if is_instance_valid(_residential_drag_trail):
-		_residential_drag_trail.queue_free()
-	_residential_drag_trail = null
 	_residential_dragging = false
 	_residential_drag_item_id = ""
 	if is_instance_valid(_residential_drag_source_card):
