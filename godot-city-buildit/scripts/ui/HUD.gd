@@ -5627,7 +5627,8 @@ func _start_residential_drag_preview(card: Button, item_id: String) -> void:
 	_residential_dragging = true
 	_residential_drag_item_id = item_id
 	_residential_drag_source_card = card
-	card.visible = false
+	# Keep the Control alive for desktop gui_input while making its product artwork disappear.
+	card.modulate.a = 0.0
 	var source_icon: TextureRect = card.find_child("ResidentialMaterialArtwork", true, false) as TextureRect
 	if not is_instance_valid(source_icon):
 		return
