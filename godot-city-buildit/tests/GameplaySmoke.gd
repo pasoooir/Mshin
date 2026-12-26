@@ -8323,10 +8323,24 @@ func _run_gameplay_test() -> void:
 	await get_tree().process_frame
 	var funded_upgrade_button := production_hud.residential_overlay.find_child("ResidentialUpgradeButton", true, false) as Button
 	_check(funded_upgrade_button != null and funded_upgrade_button.disabled and funded_upgrade_button.text == "DRAG MATERIALS TO HOME", "A fully funded home must still require the player to drag every material onto the home before upgrading.")
-	production_hud._close_residential_panel()
 	var population_before_upgrade: int = int(home.current_population) if home != null else 0
 	var city_population_before_upgrade := GameManager.population
-	_check(home != null and home.try_upgrade(), "House upgrade failed despite having Nails and Metal.")
+	var residential_drop_camera := get_viewport().get_camera_3d()
+	var residential_drop_point := residential_drop_camera.unproject_position(home.global_position + Vector3.UP * 0.8) if is_instance_valid(residential_drop_camera) else Vector2.ZERO
+	for material_card_variant in production_hud._residential_orbit_buttons.duplicate():
+		var material_card := material_card_variant as Button
+		if not is_instance_valid(material_card):
+			continue
+		var delivered_item_id := str(material_card.get_meta("residential_item_id", ""))
+		var delivered_amount := int(material_card.get_meta("residential_required_amount", 0))
+		production_hud._start_residential_drag_preview(material_card, delivered_item_id)
+		_check(production_hud._residential_dragging and is_instance_valid(production_hud._residential_drag_preview), "A fully stocked residential material must create its drag preview.")
+		production_hud._complete_residential_material_drop(home, delivered_item_id, delivered_amount, residential_drop_point)
+		if production_hud._residential_dragging:
+			await get_tree().create_timer(0.25).timeout
+	await get_tree().create_timer(0.25).timeout
+	_check(home != null and home.upgrade_in_progress, "Delivering every required material to the home must start its upgrade automatically.")
+	_check(StorageManager.get_count("metal") == 0 and StorageManager.get_count("nails") == 0, "The complete residential bill of materials must be consumed exactly once when the final material is delivered.")
 	_check(home != null and home.upgrade_in_progress and home.upgrade_stage == 1, "House upgrade must enter a short scaffold phase before changing its level.")
 	_check(home != null and home.current_population == population_before_upgrade and GameManager.population == city_population_before_upgrade, "Residential population must not change before the upgrade animation completes.")
 	_check(home != null and home.get_upgrade_remaining_seconds() > 0, "Residential upgrade must expose a persisted remaining-time value.")
