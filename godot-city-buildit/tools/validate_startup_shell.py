@@ -40,6 +40,8 @@ def main() -> int:
         errors.append("WebAssembly sidecar delivery must decode gzip in the service worker and preserve a raw-asset fallback.")
     if 'headers.set("X-Mshin-Asset-Compression", "gzip")' not in worker:
         errors.append("Compressed WebAssembly responses must expose verifiable compression diagnostics.")
+    if "await cache.put(" in worker or "event.waitUntil(cacheWrite)" not in worker:
+        errors.append("Core asset caching must run in the background without delaying the game response.")
 
     if "return cacheResponses;" not in profiler or "visit = async (kind, page, cacheResponses)" not in profiler:
         errors.append("WebGL cache response diagnostics must be passed into each measured visit.")
@@ -47,6 +49,8 @@ def main() -> int:
         errors.append("Cold and warm PCK/WASM cache evidence must be verified explicitly.")
     if "wasmCompressionVerified" not in profiler:
         errors.append("Cold WebAssembly startup must prove that the compressed sidecar was actually used.")
+    if "coldCacheWriteVerified" not in profiler:
+        errors.append("The startup benchmark must wait for background cache writes before measuring warm navigation.")
 
     if errors:
         for error in errors:
