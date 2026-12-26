@@ -7556,7 +7556,7 @@ func _run_gameplay_test() -> void:
 	StorageManager.from_save_dict(saved_home_material_storage)
 	# Add a temporary second completed home to exercise real forward/back navigation,
 	# including a complete content rebuild and the fade transition.
-	var nav_fixture := Building.new()
+	var nav_fixture := BuildingScene.instantiate() as Building
 	nav_fixture.name = "ResidentialNavigationFixture"
 	nav_fixture.building_id = "zz_test_residential_navigation"
 	nav_fixture.building_type = "residential_1"
