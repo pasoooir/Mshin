@@ -4454,7 +4454,7 @@ func _update_residential_orbit_projection() -> void:
 		base.y = clampf(base.y, 52.0, viewport_size.y - button_size.y - 8.0)
 		button.set_meta("orbit_base_position", base)
 		button.position = base
-		button.visible = true
+		button.visible = not bool(button.get_meta("residential_material_delivered", false))
 	if is_instance_valid(_residential_title_panel):
 		var title_size := _residential_title_panel.size
 		_residential_title_panel.position = Vector2(
@@ -5144,6 +5144,7 @@ func open_residential_panel(building: Building) -> void:
 		material_button.focus_mode = Control.FOCUS_NONE
 		material_button.z_index = 30
 		material_button.visible = not bool(delivered_materials.get(item_id, false))
+		material_button.set_meta("residential_material_delivered", bool(delivered_materials.get(item_id, false)))
 		material_button.add_theme_stylebox_override("normal", _residential_diamond_hit_style())
 		material_button.add_theme_stylebox_override("hover", _residential_diamond_hit_style())
 		material_button.add_theme_stylebox_override("pressed", _residential_diamond_hit_style())
@@ -5682,6 +5683,7 @@ func _complete_residential_material_drop(home: Building, item_id: String, requir
 	delivered[item_id] = true
 	home.set_meta("residential_delivered_materials", delivered)
 	if is_instance_valid(_residential_drag_source_card):
+		_residential_drag_source_card.set_meta("residential_material_delivered", true)
 		_residential_drag_source_card.visible = false
 	if is_instance_valid(_residential_drag_preview):
 		var tween := create_tween()
