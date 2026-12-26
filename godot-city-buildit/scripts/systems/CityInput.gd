@@ -127,7 +127,9 @@ func _prepare_drag_preview_acceptance() -> void:
 		search_origin = PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(ray_position, footprint))
 	var chosen_origin := Vector2(float(_drag_preview_test_road_cell.x) * BuildManager.GRID_SIZE, float(_drag_preview_test_road_cell.y + 1) * BuildManager.GRID_SIZE) if _drag_preview_test_road_added else search_origin
 	var found_valid_plot := false
-	var visible_view_rect := get_viewport().get_visible_rect().grow(-36.0)
+	var viewport_size := get_viewport().get_visible_rect().size
+	# Leave room below the preview for the physical finger offset used by touch placement.
+	var visible_view_rect := Rect2(Vector2(36.0, 36.0), Vector2(viewport_size.x - 72.0, viewport_size.y - 112.0))
 	for ring in range(0, 21):
 		for dx in range(-ring, ring + 1):
 			for dz in range(-ring, ring + 1):
