@@ -5213,12 +5213,13 @@ func open_residential_panel(building: Building) -> void:
 	var rewards_heading := Label.new()
 	rewards_heading.name = "ResidentialBenefitsHeading"
 	rewards_heading.text = "UPGRADE BENEFITS"
-	rewards_heading.add_theme_font_size_override("font_size", _popup_font_size(14))
+	rewards_heading.autowrap_mode = TextServer.AUTOWRAP_OFF
+	rewards_heading.add_theme_font_size_override("font_size", _popup_font_size(12))
 	rewards_heading.add_theme_color_override("font_color", Color("#F7D77B"))
 	progress_column.add_child(rewards_heading)
 	var rewards_subtitle := Label.new()
 	rewards_subtitle.name = "ResidentialBenefitsSubtitle"
-	rewards_subtitle.text = "What this home gains at the next level"
+	rewards_subtitle.text = "Next level gains"
 	rewards_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rewards_subtitle.add_theme_font_size_override("font_size", _popup_font_size(10))
 	rewards_subtitle.add_theme_color_override("font_color", Color("#D6E6EF"))
@@ -5229,7 +5230,7 @@ func open_residential_panel(building: Building) -> void:
 	progress_column.add_child(reward_divider)
 	var reward_values_row := VBoxContainer.new()
 	reward_values_row.name = "ResidentialRewardValues"
-	reward_values_row.add_theme_constant_override("separation", 3)
+	reward_values_row.add_theme_constant_override("separation", 1)
 	reward_values_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	progress_column.add_child(reward_values_row)
 	for reward_entry in [
@@ -5239,10 +5240,12 @@ func open_residential_panel(building: Building) -> void:
 	]:
 		var reward_line := HBoxContainer.new()
 		reward_line.name = str(reward_entry.node) + "Row"
-		reward_line.add_theme_constant_override("separation", 8)
+		reward_line.add_theme_constant_override("separation", 6)
+		reward_line.custom_minimum_size.y = 20.0 * _ui_scale
 		reward_values_row.add_child(reward_line)
 		var reward_name := Label.new()
 		reward_name.text = str(reward_entry.name)
+		reward_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 		reward_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		reward_name.add_theme_font_size_override("font_size", _popup_font_size(12))
 		reward_name.add_theme_color_override("font_color", Color("#EAF3F8"))
@@ -5250,6 +5253,7 @@ func open_residential_panel(building: Building) -> void:
 		var reward_value := Label.new()
 		reward_value.name = str(reward_entry.node)
 		reward_value.text = str(reward_entry.value)
+		reward_value.autowrap_mode = TextServer.AUTOWRAP_OFF
 		reward_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		reward_value.add_theme_font_size_override("font_size", _popup_font_size(12))
 		reward_value.add_theme_color_override("font_color", Color("#FFFFFF"))
@@ -5465,7 +5469,7 @@ func open_residential_panel(building: Building) -> void:
 	# Keep Rewards genuinely compact: only the three reward values stay in the
 	# upper card. Move the live upgrade/progress actions into Service Demand.
 	for child in progress_column.get_children():
-		if child == rewards_heading or child == reward_values_row:
+		if child == rewards_heading or child == rewards_subtitle or child == reward_divider or child == reward_values_row:
 			continue
 		if child.name == "ResidentialMaterialProgress":
 			progress_column.remove_child(child)
@@ -5485,10 +5489,10 @@ func open_residential_panel(building: Building) -> void:
 	service_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var service_minimum := service_panel.get_combined_minimum_size()
 	service_panel.size = Vector2(maxf(residential_panel_width, service_minimum.x), service_minimum.y)
-	rewards_panel.custom_minimum_size = Vector2(residential_panel_width, 154.0 * _ui_scale)
+	rewards_panel.custom_minimum_size = Vector2(residential_panel_width, 128.0 * _ui_scale)
 	rewards_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	rewards_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	rewards_panel.size = Vector2(residential_panel_width, 154.0 * _ui_scale)
+	rewards_panel.size = Vector2(residential_panel_width, 128.0 * _ui_scale)
 	rewards_panel.clip_contents = false
 
 	for animated_panel in [title_panel, rewards_panel, service_panel]:
