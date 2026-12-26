@@ -4468,24 +4468,32 @@ func _update_residential_orbit_projection() -> void:
 		var t := 0.0 if count <= 1 else (float(index) / float(count - 1) - 0.5) * 2.0
 		var base := home_screen + Vector2(t * radius_x, -154.0 * _ui_scale - (1.0 - absf(t)) * 14.0 * _ui_scale) - button_size * 0.5
 		base.x = clampf(base.x, 6.0, viewport_size.x - button_size.x - 6.0)
-		base.y = clampf(base.y, 52.0, viewport_size.y - button_size.y - 8.0)
+		base.y = clampf(base.y, maxf(52.0, _residential_title_panel.size.y + _residential_navigation_container.get_combined_minimum_size().y + 24.0 * _ui_scale), viewport_size.y - button_size.y - 8.0)
 		button.set_meta("orbit_base_position", base)
 		button.position = base
 		button.visible = not bool(button.get_meta("residential_material_delivered", false))
+	var material_top := viewport_size.y
+	for material_button_variant in _residential_orbit_buttons:
+		var material_button := material_button_variant as Control
+		if is_instance_valid(material_button):
+			material_top = minf(material_top, material_button.position.y)
+	if count <= 0:
+		material_top = maxf(52.0, _residential_title_panel.size.y + _residential_navigation_container.get_combined_minimum_size().y + 24.0 * _ui_scale)
+	var navigation_size := _residential_navigation_container.get_combined_minimum_size()
+	var navigation_y := material_top - navigation_size.y - 8.0 * _ui_scale
 	if is_instance_valid(_residential_title_panel):
 		var title_size := _residential_title_panel.size
 		_residential_title_panel.position = Vector2(
 			clampf(home_screen.x - title_size.x * 0.5, 8.0, viewport_size.x - title_size.x - 8.0),
-			clampf(home_screen.y - 330.0 * _ui_scale, 8.0, viewport_size.y - title_size.y - 8.0) + float(_residential_title_panel.get_meta("entrance_offset_y", 0.0))
+			clampf(navigation_y - title_size.y - 8.0 * _ui_scale, 8.0, viewport_size.y - title_size.y - 8.0) + float(_residential_title_panel.get_meta("entrance_offset_y", 0.0))
 		)
 		_residential_title_panel.pivot_offset = title_size * 0.5
 		_residential_title_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.7))
 	if is_instance_valid(_residential_navigation_container):
-		var navigation_size := _residential_navigation_container.get_combined_minimum_size()
 		_residential_navigation_container.size = navigation_size
 		_residential_navigation_container.position = Vector2(
 			clampf(home_screen.x - navigation_size.x * 0.5, 8.0, viewport_size.x - navigation_size.x - 8.0),
-			clampf(home_screen.y - 270.0 * _ui_scale, 8.0, viewport_size.y - navigation_size.y - 8.0)
+			clampf(navigation_y, 8.0, viewport_size.y - navigation_size.y - 8.0)
 		)
 	var rewards_height := _residential_rewards_panel.size.y if is_instance_valid(_residential_rewards_panel) else 96.0 * _ui_scale
 	var services_height := _residential_service_panel.size.y if is_instance_valid(_residential_service_panel) else 80.0 * _ui_scale
