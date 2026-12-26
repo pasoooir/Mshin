@@ -17,10 +17,12 @@ def main() -> int:
 
     if "await navigator.serviceWorker.ready" not in shell:
         errors.append("Service-worker activation must remain observable.")
-    if "new Promise(resolve => {\n              timeoutId = window.setTimeout(() => resolve(null), 1500);" not in shell:
-        errors.append("Optional service-worker preparation must have a bounded 1500 ms wait.")
-    if "Mshin cache preparation exceeded 1500 ms" not in shell:
-        errors.append("The cache-timeout fallback must be diagnosable.")
+    if "const cacheWaitMs = typeof DecompressionStream === 'function' ? 3500 : 1500;" not in shell:
+        errors.append("Compressed WebAssembly support may extend service-worker activation only to a bounded 3500 ms wait.")
+    if "timeoutId = window.setTimeout(() => resolve(null), cacheWaitMs);" not in shell:
+        errors.append("Optional service-worker preparation must retain its bounded adaptive timeout.")
+    if "Mshin cache preparation exceeded ' + cacheWaitMs" not in shell:
+        errors.append("The adaptive cache-timeout fallback must be diagnosable.")
     if "prepareGameCache().then(() => {" not in shell or "window.__mshinEngineStartCalledAt = performance.now();" not in shell:
         errors.append("Engine start must be invoked after bounded cache preparation and timestamped.")
     if "window.__mshinCachePreparationTimedOutAt = performance.now();" not in shell:
@@ -34,11 +36,17 @@ def main() -> int:
         errors.append("Network core resources must expose an explicit cache MISS.")
     if "headers.delete(\"Content-Encoding\")" not in worker:
         errors.append("Rebuilt cached responses must not retain stale wire-encoding metadata.")
+    if "fetchCoreAsset(request, url)" not in worker or 'new DecompressionStream("gzip")' not in worker:
+        errors.append("WebAssembly sidecar delivery must decode gzip in the service worker and preserve a raw-asset fallback.")
+    if 'headers.set("X-Mshin-Asset-Compression", "gzip")' not in worker:
+        errors.append("Compressed WebAssembly responses must expose verifiable compression diagnostics.")
 
     if "return cacheResponses;" not in profiler or "visit = async (kind, page, cacheResponses)" not in profiler:
         errors.append("WebGL cache response diagnostics must be passed into each measured visit.")
     if "warmHitsVerified" not in profiler or "coldMissesVerified" not in profiler:
         errors.append("Cold and warm PCK/WASM cache evidence must be verified explicitly.")
+    if "wasmCompressionVerified" not in profiler:
+        errors.append("Cold WebAssembly startup must prove that the compressed sidecar was actually used.")
 
     if errors:
         for error in errors:
