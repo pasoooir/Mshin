@@ -40,6 +40,7 @@ var _drag_preview_test_road_cell := Vector2i(2, 0)
 var _drag_preview_test_road_system: Node
 var _drag_preview_test_tutorial: Node
 var _drag_preview_test_previous_road_milestone := false
+var _drag_preview_acceptance_active := false
 
 func _ready() -> void:
 	_refresh_camera_reference()
@@ -85,6 +86,7 @@ func _prepare_drag_preview_acceptance() -> void:
 		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = false; window.parent.__mshin_drag_preview_ready = true;")
 		return
 	var footprint: Vector2i = BuildManager.get_building_size(preview_type, 0)
+	_refresh_camera_reference()
 	var scene := get_tree().current_scene
 	var tutorial_guide = scene.get_node_or_null("TutorialGuide") if is_instance_valid(scene) else null
 	# The first-run tutorial blocks building placement until a player road is
@@ -125,12 +127,18 @@ func _prepare_drag_preview_acceptance() -> void:
 		search_origin = PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(ray_position, footprint))
 	var chosen_origin := Vector2(float(_drag_preview_test_road_cell.x) * BuildManager.GRID_SIZE, float(_drag_preview_test_road_cell.y + 1) * BuildManager.GRID_SIZE) if _drag_preview_test_road_added else search_origin
 	var found_valid_plot := false
-	for ring in range(0, 51):
+	var visible_view_rect := get_viewport().get_visible_rect().grow(-36.0)
+	for ring in range(0, 21):
 		for dx in range(-ring, ring + 1):
 			for dz in range(-ring, ring + 1):
 				if ring > 0 and maxi(absi(dx), absi(dz)) != ring:
 					continue
 				var candidate := search_origin + Vector2(float(dx) * BuildManager.GRID_SIZE, float(dz) * BuildManager.GRID_SIZE)
+				if not is_instance_valid(camera):
+					continue
+				var candidate_center := Vector3(candidate.x + float(footprint.x) * BuildManager.GRID_SIZE * 0.5, 0.2, candidate.y + float(footprint.y) * BuildManager.GRID_SIZE * 0.5)
+				if camera.is_position_behind(candidate_center) or not visible_view_rect.has_point(camera.unproject_position(candidate_center)):
+					continue
 				if BuildManager.can_place_at_world(candidate, preview_type, 0):
 					chosen_origin = candidate
 					found_valid_plot = true
@@ -139,6 +147,9 @@ func _prepare_drag_preview_acceptance() -> void:
 				break
 		if found_valid_plot:
 			break
+	if not found_valid_plot:
+		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = false; window.parent.__mshin_drag_preview_ready = true; window.parent.__mshin_drag_preview_error = 'No valid residential plot was visible in the current camera view.';")
+		return
 	BuildManager.selected_building_type = preview_type
 	BuildManager.placement_rotation_quarters = 0
 	BuildManager.is_placing = true
@@ -150,10 +161,33 @@ func _prepare_drag_preview_acceptance() -> void:
 	var definition: Dictionary = BuildManager.building_types[preview_type]
 	var valid := found_valid_plot and BuildManager.can_place_at_world(chosen_origin, preview_type, 0)
 	ghost.show_at_world_origin(chosen_origin, footprint, valid, definition, 0.0)
-	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = %s; window.parent.__mshin_drag_preview_ready = true;" % ("true" if valid else "false"))
+	var preview_model := ghost.get("preview_building") as Node3D
+	var preview_mesh_root: Node = preview_model.get_node_or_null("MeshRoot") if is_instance_valid(preview_model) else null
+	var preview_footprint := ghost.get("footprint_root") as Node3D
+	var visual_ready := ghost.visible and is_instance_valid(preview_model) and preview_model.visible and is_instance_valid(preview_mesh_root) and preview_mesh_root.get_child_count() > 0 and is_instance_valid(preview_footprint) and preview_footprint.visible
+	if not visual_ready:
+		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = false; window.parent.__mshin_drag_preview_ready = true; window.parent.__mshin_drag_preview_error = 'Ghost model or footprint nodes are not visibly initialized.';")
+		return
+	_drag_preview_acceptance_active = true
+	_publish_drag_preview_acceptance_state(ghost, valid)
+	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_ready = true;")
 
 	if _drag_preview_test_road_added:
 		get_tree().create_timer(12.0).timeout.connect(_cleanup_drag_preview_acceptance)
+
+
+
+func _publish_drag_preview_acceptance_state(ghost: Node, valid: bool) -> void:
+	if not _drag_preview_acceptance_active or not is_instance_valid(ghost) or not is_instance_valid(camera):
+		return
+	var screen_position := camera.unproject_position(ghost.global_position + Vector3(0.0, 0.8, 0.0))
+	var model := ghost.get("preview_building") as Node3D
+	var model_root: Node = model.get_node_or_null("MeshRoot") if is_instance_valid(model) else null
+	var footprint := ghost.get("footprint_root") as Node3D
+	var visual_ready := ghost.visible and is_instance_valid(model) and model.visible and is_instance_valid(model_root) and model_root.get_child_count() > 0 and is_instance_valid(footprint) and footprint.visible
+	var valid_js := "true" if valid else "false"
+	var visual_js := "true" if visual_ready else "false"
+	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = %s; window.parent.__mshin_drag_preview_visual_ready = %s; window.parent.__mshin_drag_preview_screen = {x:%f,y:%f};" % [valid_js, visual_js, screen_position.x, screen_position.y])
 
 
 func _cleanup_drag_preview_acceptance() -> void:
@@ -164,6 +198,7 @@ func _cleanup_drag_preview_acceptance() -> void:
 		_placement_snap_cache_dirty = true
 	if is_instance_valid(_drag_preview_test_tutorial):
 		_drag_preview_test_tutorial.milestones["road"] = _drag_preview_test_previous_road_milestone
+	_drag_preview_acceptance_active = false
 	_drag_preview_test_road_added = false
 	_drag_preview_test_road_system = null
 	_drag_preview_test_tutorial = null
@@ -1146,6 +1181,7 @@ func _update_ghost(screen_position: Vector2, touch_input: bool = false) -> void:
 		# Never leave a stale green preview visible when the pointer leaves valid terrain.
 		if ghost.has_method("set_placement_valid"):
 			ghost.call("set_placement_valid", false)
+		_publish_drag_preview_acceptance_state(ghost, false)
 		return
 	var footprint := BuildManager.get_selected_size()
 	var raw_origin := PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(world_position, footprint))
@@ -1153,7 +1189,9 @@ func _update_ghost(screen_position: Vector2, touch_input: bool = false) -> void:
 	var origin: Vector2 = snap_data.get("origin", raw_origin)
 	var definition: Dictionary = BuildManager.building_types.get(BuildManager.selected_building_type, {})
 	var rotation_y := float(BuildManager.placement_rotation_quarters) * PI * 0.5
-	ghost.show_at_world_origin(origin, footprint, BuildManager.can_place_at_world(origin), definition, rotation_y)
+	var placement_valid := BuildManager.can_place_at_world(origin)
+	ghost.show_at_world_origin(origin, footprint, placement_valid, definition, rotation_y)
+	_publish_drag_preview_acceptance_state(ghost, placement_valid)
 	if ghost.has_method("set_smart_guides"):
 		ghost.call("set_smart_guides", snap_data)
 
