@@ -324,7 +324,7 @@ func _create_button(data: Dictionary) -> BaseButton:
 	var is_upgrade := kind == "upgrade"
 	if is_upgrade:
 		# Keep a generous 42px touch target while rendering the helmet artwork
-		# at exactly half its former 42px on-screen size.
+		# at 62.5% of its former 42px on-screen size.
 		var marker := TextureButton.new()
 		marker.texture_normal = null
 		marker.texture_hover = null
@@ -348,7 +348,7 @@ func _create_button(data: Dictionary) -> BaseButton:
 		helmet.texture = load("res://assets/icons/hard_hat_3d.png") as Texture2D
 		helmet.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		helmet.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		helmet.size = Vector2(21.0, 21.0)
+		helmet.size = Vector2(26.25, 26.25)
 		helmet.position = (button_size - helmet.size) * 0.5
 		helmet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(helmet)
