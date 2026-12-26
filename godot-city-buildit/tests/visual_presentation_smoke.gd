@@ -111,7 +111,7 @@ func _ready() -> void:
 		"ResidentialRewardValues",
 		"_residential_touch_drag_active",
 		"func _residential_floating_style()",
-		"Vector2(112.0, 116.0) * _ui_scale"
+		"Vector2(132.0, 126.0) * _ui_scale"
 	]:
 		if not hud_source.contains(residential_contract):
 			push_error("[VisualPresentationSmoke] Focused residential upgrade composition is missing: " + residential_contract)
