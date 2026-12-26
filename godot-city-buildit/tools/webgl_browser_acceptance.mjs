@@ -445,11 +445,13 @@ const dragPreviewDiagnostics = await page.evaluate(() => ({
   valid: window.__mshin_drag_preview_valid === true,
   visualReady: window.__mshin_drag_preview_visual_ready === true,
   screen: window.__mshin_drag_preview_screen || null,
+  viewport: window.__mshin_drag_preview_viewport || null,
   error: window.__mshin_drag_preview_error || null
 }));
 if (!dragPreviewDiagnostics.ready || !dragPreviewDiagnostics.valid || !dragPreviewDiagnostics.visualReady
-    || !dragPreviewDiagnostics.screen
-    || !Number.isFinite(dragPreviewDiagnostics.screen.x) || !Number.isFinite(dragPreviewDiagnostics.screen.y)) {
+    || !dragPreviewDiagnostics.screen || !dragPreviewDiagnostics.viewport
+    || !Number.isFinite(dragPreviewDiagnostics.screen.x) || !Number.isFinite(dragPreviewDiagnostics.screen.y)
+    || !(dragPreviewDiagnostics.viewport.x > 0) || !(dragPreviewDiagnostics.viewport.y > 0)) {
   throw new Error('The WebGL drag-preview fixture did not produce an on-screen visible building ghost: ' + JSON.stringify(dragPreviewDiagnostics));
 }
 console.log('[acceptance stage] visible authored building ghost prepared on a valid on-screen plot: ' + JSON.stringify(dragPreviewDiagnostics));
@@ -573,9 +575,13 @@ touchSession = await page.context().newCDPSession(page);
 const centerX = canvasBounds.x + canvasBounds.width * 0.5;
 const centerY = canvasBounds.y + canvasBounds.height * 0.52;
 const touch = (id, x, y) => ({ id, x: Math.round(x), y: Math.round(y), radiusX: 8, radiusY: 8, force: 1 });
-const dragStartX = canvasBounds.x + dragPreviewDiagnostics.screen.x;
-// The production touch mapper lifts the preview 64 px above the finger at this viewport size.
-const dragStartY = canvasBounds.y + dragPreviewDiagnostics.screen.y + 64;
+// Godot reports coordinates in internal viewport pixels, while Chromium CDP
+// dispatches touch coordinates in CSS pixels. Convert both axes before adding
+// the production 64 px internal touch-preview lift.
+const viewportScaleX = canvasBounds.width / dragPreviewDiagnostics.viewport.x;
+const viewportScaleY = canvasBounds.height / dragPreviewDiagnostics.viewport.y;
+const dragStartX = canvasBounds.x + dragPreviewDiagnostics.screen.x * viewportScaleX;
+const dragStartY = canvasBounds.y + (dragPreviewDiagnostics.screen.y + 64) * viewportScaleY;
 
 // Drive the actual preview at its projected world position, not an arbitrary
 // viewport point. Require the preview position to follow the finger and the
