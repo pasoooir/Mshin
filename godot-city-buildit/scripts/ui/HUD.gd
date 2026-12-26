@@ -5478,9 +5478,15 @@ func open_residential_panel(building: Building) -> void:
 	# This is a primary navigation control, not a decorative icon. Keep its
 	# touch target at a fixed physical UI size instead of shrinking it with the
 	# compact HUD scale used by world-anchored labels.
-	var residential_exit_scale := maxf(_ui_scale, 0.62)
-	close_floating.custom_minimum_size = Vector2(116, 52) / residential_exit_scale
-	close_floating.add_theme_font_size_override("font_size", roundi(float(maxi(18, _popup_font_size(18))) / residential_exit_scale))
+	# CanvasLayer's final transform includes the real viewport/stretch scale.
+	# Compensate against that transform (not _ui_scale, which is only the
+	# responsive layout factor) so the hit target stays physically large.
+	var residential_exit_canvas_scale := get_final_transform().get_scale().abs()
+	var exit_scale_x := maxf(residential_exit_canvas_scale.x, 0.01)
+	var exit_scale_y := maxf(residential_exit_canvas_scale.y, 0.01)
+	var exit_font_scale := maxf(minf(exit_scale_x, exit_scale_y), 0.01)
+	close_floating.custom_minimum_size = Vector2(116.0 / exit_scale_x, 52.0 / exit_scale_y)
+	close_floating.add_theme_font_size_override("font_size", roundi(18.0 / exit_font_scale))
 	close_floating.add_theme_color_override("font_color", Color("#FFFFFF"))
 	close_floating.add_theme_stylebox_override("normal", _toolbar_style(Color("#B83E4A"), Color("#FFD8DC")))
 	close_floating.add_theme_stylebox_override("hover", _toolbar_style(Color("#D65360"), Color("#FFFFFF")))
