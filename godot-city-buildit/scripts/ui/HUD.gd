@@ -5692,12 +5692,6 @@ func _complete_residential_material_drop(home: Building, item_id: String, requir
 	if is_instance_valid(_residential_drag_source_card):
 		_residential_drag_source_card.set_meta("residential_material_delivered", true)
 		_residential_drag_source_card.visible = false
-	if is_instance_valid(_residential_drag_preview):
-		var tween := create_tween()
-		tween.tween_property(_residential_drag_preview, "position", home_point - _residential_drag_preview.size * 0.5, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tween.tween_callback(_clear_residential_drag_preview)
-	else:
-		_clear_residential_drag_preview()
 	var requirements: Array = ProductionManager.get_upgrade_requirements(int(home.upgrade_stage), home.building_type)
 	var all_delivered := not requirements.is_empty()
 	for requirement in requirements:
@@ -5706,15 +5700,23 @@ func _complete_residential_material_drop(home: Building, item_id: String, requir
 			all_delivered = false
 			break
 	if all_delivered:
-		# Building.try_upgrade performs the complete bill-of-materials removal as
-		# one inventory transaction. No stock is consumed by an incomplete drag.
-		if home.try_upgrade():
-			home.set_meta("residential_delivered_materials", {})
-			_close_residential_panel()
-			return
-		home.set_meta("residential_delivered_materials", {})
-		open_residential_panel(home)
+		# Keep the final delivery animation alive, then atomically consume the
+		# complete bill of materials through Building.try_upgrade().
+		if is_instance_valid(_residential_drag_preview):
+			var final_delivery_tween := create_tween()
+			final_delivery_tween.tween_property(_residential_drag_preview, "position", home_point - _residential_drag_preview.size * 0.5, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			final_delivery_tween.tween_callback(_clear_residential_drag_preview)
+			final_delivery_tween.tween_callback(_finish_residential_material_delivery.bind(home))
+		else:
+			_clear_residential_drag_preview()
+			_finish_residential_material_delivery(home)
 		return
+	if is_instance_valid(_residential_drag_preview):
+		var delivery_tween := create_tween()
+		delivery_tween.tween_property(_residential_drag_preview, "position", home_point - _residential_drag_preview.size * 0.5, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		delivery_tween.tween_callback(_clear_residential_drag_preview)
+	else:
+		_clear_residential_drag_preview()
 	var delivery_status := residential_overlay.find_child("ResidentialPlanStatus", true, false) as Label
 	if is_instance_valid(delivery_status):
 		var delivered_count := delivered.size()
@@ -5722,6 +5724,18 @@ func _complete_residential_material_drop(home: Building, item_id: String, requir
 		delivery_status.add_theme_color_override("font_color", Color("#8FE0A5"))
 	if is_instance_valid(status_label):
 		status_label.text = "%s delivered. Continue with the remaining materials." % CityDemandManager.get_item_name(item_id)
+
+
+func _finish_residential_material_delivery(home: Building) -> void:
+	if not is_instance_valid(home):
+		return
+	# The Building transaction validates and removes the entire BOM atomically.
+	if home.try_upgrade():
+		home.set_meta("residential_delivered_materials", {})
+		_close_residential_panel()
+		return
+	home.set_meta("residential_delivered_materials", {})
+	open_residential_panel(home)
 
 
 func _residential_rewards_style() -> StyleBoxFlat:
