@@ -111,12 +111,22 @@ func _ready() -> void:
 		"ResidentialRewardValues",
 		"_residential_touch_drag_active",
 		"func _residential_floating_style()",
-		"Vector2(132.0, 126.0) * _ui_scale"
+		"Vector2(132.0, 126.0) * _ui_scale",
+		"maxi(20, _popup_font_size(26))",
+		"font_outline_color",
+		"ResidentialMaterialIconShadow",
+		"material_icon_shadow.modulate = Color(0.015, 0.025, 0.04, 0.88)",
+		"Color(\"#FFF0D0\")",
+		"Color(\"#FFD27A\")"
 	]:
 		if not hud_source.contains(residential_contract):
 			push_error("[VisualPresentationSmoke] Focused residential upgrade composition is missing: " + residential_contract)
 			get_tree().quit(1)
 			return
+	if hud_source.contains("source.a * 0.62") or hud_source.contains("vec3(gray) * 0.72"):
+		push_error("[VisualPresentationSmoke] Missing residential materials must never be grayscale or alpha-faded")
+		get_tree().quit(1)
+		return
 	for toolbar_contract in [
 		"var width := 116.0 * scale_factor",
 		"var toolbar_width := 116.0 * _ui_scale",
