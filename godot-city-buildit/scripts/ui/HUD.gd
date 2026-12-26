@@ -168,7 +168,7 @@ var _residential_touch_drag_item_id := ""
 var _residential_touch_drag_required_amount := 0
 var _residential_drop_highlight: Node2D = null
 var _residential_drop_ring: Line2D = null
-var _residential_rewards_panel: PanelContainer = null
+var _residential_rewards_panel: Control = null
 var _residential_service_panel: PanelContainer = null
 var _residential_title_panel: PanelContainer = null
 var _residential_spotlight: ColorRect = null
@@ -4432,10 +4432,12 @@ func _update_residential_orbit_projection() -> void:
 	if is_instance_valid(first_button):
 		button_size = first_button.size
 	var count := _residential_orbit_buttons.size()
-	var panel_width := maxf(178.0 * _ui_scale, _residential_rewards_panel.size.x if is_instance_valid(_residential_rewards_panel) else 178.0 * _ui_scale)
-	var panel_gap := 14.0 * _ui_scale
-	var right_panel_x := viewport_size.x - panel_width - 10.0 * _ui_scale
-	var left_panel_x := 10.0 * _ui_scale
+	var viewport_safe_edge := maxf(18.0, 24.0 * _ui_scale)
+	var panel_width := minf(maxf(178.0 * _ui_scale, _residential_rewards_panel.size.x if is_instance_valid(_residential_rewards_panel) else 178.0 * _ui_scale), maxf(1.0, viewport_size.x - viewport_safe_edge * 2.0))
+	var panel_gap := 18.0 * _ui_scale
+	var safe_edge := viewport_safe_edge
+	var right_panel_x := clampf(viewport_size.x - panel_width - safe_edge, safe_edge, maxf(safe_edge, viewport_size.x - panel_width - safe_edge))
+	var left_panel_x := safe_edge
 	var right_clearance := right_panel_x - home_screen.x - button_size.x * 0.5 - panel_gap
 	var left_clearance := home_screen.x - (left_panel_x + panel_width) - button_size.x * 0.5 - panel_gap
 	var panel_on_right := right_clearance >= 0.0 or right_clearance >= left_clearance
@@ -4463,8 +4465,10 @@ func _update_residential_orbit_projection() -> void:
 		_residential_title_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.7))
 	var rewards_height := _residential_rewards_panel.size.y if is_instance_valid(_residential_rewards_panel) else 96.0 * _ui_scale
 	var services_height := _residential_service_panel.size.y if is_instance_valid(_residential_service_panel) else 80.0 * _ui_scale
-	var stack_height := rewards_height + services_height + 7.0 * _ui_scale
-	var reward_y := clampf(home_screen.y - stack_height * 0.5, 58.0, maxf(58.0, viewport_size.y - stack_height - 10.0))
+	var panel_stack_gap := 14.0 * _ui_scale
+	var stack_height := rewards_height + services_height + panel_stack_gap
+	var vertical_safe_margin := maxf(16.0, 22.0 * _ui_scale)
+	var reward_y := clampf(home_screen.y - stack_height * 0.5, vertical_safe_margin, maxf(vertical_safe_margin, viewport_size.y - stack_height - vertical_safe_margin))
 	if is_instance_valid(_residential_spotlight) and _residential_spotlight.material is ShaderMaterial:
 		var spotlight_material := _residential_spotlight.material as ShaderMaterial
 		var focus_center := Vector2((home_screen.x + reward_x + panel_width * 0.5) * 0.5, (home_screen.y + reward_y + stack_height * 0.5) * 0.5)
@@ -4476,7 +4480,7 @@ func _update_residential_orbit_projection() -> void:
 		_residential_rewards_panel.pivot_offset = _residential_rewards_panel.size * 0.5
 		_residential_rewards_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.6))
 	if is_instance_valid(_residential_service_panel):
-		var service_y := reward_y + rewards_height + 7.0 * _ui_scale
+		var service_y := reward_y + rewards_height + panel_stack_gap
 		_residential_service_panel.position = Vector2(reward_x, service_y + float(_residential_service_panel.get_meta("entrance_offset_y", 0.0)))
 		_residential_service_panel.pivot_offset = _residential_service_panel.size * 0.5
 		_residential_service_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.6 + 0.8))
@@ -5196,52 +5200,75 @@ func open_residential_panel(building: Building) -> void:
 	var rewards_panel := PanelContainer.new()
 	rewards_panel.name = "ResidentialRewardsPanel"
 	_residential_rewards_panel = rewards_panel
-	rewards_panel.custom_minimum_size = Vector2(residential_panel_width, 108.0 * _ui_scale)
+	rewards_panel.custom_minimum_size = Vector2(residential_panel_width, 128.0 * _ui_scale)
 	rewards_panel.add_theme_stylebox_override("panel", _residential_rewards_style())
 	content_row.add_child(rewards_panel)
+	var rewards_content_root := Control.new()
+	rewards_content_root.name = "ResidentialRewardsContentRoot"
+	rewards_content_root.custom_minimum_size = Vector2(residential_panel_width, 128.0 * _ui_scale)
+	rewards_panel.add_child(rewards_content_root)
 	var progress_column := VBoxContainer.new()
 	progress_column.name = "ResidentialUpgradeActions"
-	progress_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	progress_column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	progress_column.offset_left = 12.0 * _ui_scale
+	progress_column.offset_top = 8.0 * _ui_scale
+	progress_column.offset_right = -12.0 * _ui_scale
+	progress_column.offset_bottom = -8.0 * _ui_scale
+	progress_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	progress_column.add_theme_constant_override("separation", 2)
-	rewards_panel.add_child(progress_column)
+	rewards_content_root.add_child(progress_column)
 
 	progress_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	rewards_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var rewards_heading := Label.new()
-	rewards_heading.text = "UPGRADE REWARDS"
+	rewards_heading.name = "ResidentialBenefitsHeading"
+	rewards_heading.text = "UPGRADE BENEFITS"
 	rewards_heading.autowrap_mode = TextServer.AUTOWRAP_OFF
-	rewards_heading.add_theme_font_size_override("font_size", _popup_font_size(13))
+	rewards_heading.add_theme_font_size_override("font_size", _popup_font_size(12))
 	rewards_heading.add_theme_color_override("font_color", Color("#F7D77B"))
 	progress_column.add_child(rewards_heading)
-	var reward_values_row := HBoxContainer.new()
+	var rewards_subtitle := Label.new()
+	rewards_subtitle.name = "ResidentialBenefitsSubtitle"
+	rewards_subtitle.text = "Next level gains"
+	rewards_subtitle.autowrap_mode = TextServer.AUTOWRAP_OFF
+	rewards_subtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rewards_subtitle.add_theme_font_size_override("font_size", _popup_font_size(10))
+	rewards_subtitle.add_theme_color_override("font_color", Color("#D6E6EF"))
+	progress_column.add_child(rewards_subtitle)
+	var reward_divider := ColorRect.new()
+	reward_divider.custom_minimum_size.y = maxf(1.0, _ui_scale)
+	reward_divider.color = Color(0.78, 0.86, 0.91, 0.28)
+	progress_column.add_child(reward_divider)
+	var reward_values_row := VBoxContainer.new()
 	reward_values_row.name = "ResidentialRewardValues"
-	reward_values_row.add_theme_constant_override("separation", 8)
+	reward_values_row.add_theme_constant_override("separation", 1)
 	reward_values_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	progress_column.add_child(reward_values_row)
-	var population_reward := Label.new()
-	population_reward.name = "ResidentialPopulationReward"
-	population_reward.text = "P +%d" % int(upgrade_rewards.get("population_gain", 0))
-	population_reward.tooltip_text = "Population +%d" % int(upgrade_rewards.get("population_gain", 0))
-	population_reward.autowrap_mode = TextServer.AUTOWRAP_OFF
-	population_reward.add_theme_font_size_override("font_size", _popup_font_size(12))
-	population_reward.add_theme_color_override("font_color", Color("#F1F7FA"))
-	reward_values_row.add_child(population_reward)
-	var coins_reward := Label.new()
-	coins_reward.name = "ResidentialCoinsReward"
-	coins_reward.text = "C +%d" % int(upgrade_rewards.get("simoleons", 0))
-	coins_reward.tooltip_text = "Coins +%d" % int(upgrade_rewards.get("simoleons", 0))
-	coins_reward.autowrap_mode = TextServer.AUTOWRAP_OFF
-	coins_reward.add_theme_font_size_override("font_size", _popup_font_size(12))
-	coins_reward.add_theme_color_override("font_color", Color("#F1F7FA"))
-	reward_values_row.add_child(coins_reward)
-	var xp_reward := Label.new()
-	xp_reward.name = "ResidentialXPReward"
-	xp_reward.text = "XP +%d" % int(upgrade_rewards.get("xp", 0))
-	xp_reward.tooltip_text = "Experience +%d" % int(upgrade_rewards.get("xp", 0))
-	xp_reward.autowrap_mode = TextServer.AUTOWRAP_OFF
-	xp_reward.add_theme_font_size_override("font_size", _popup_font_size(12))
-	xp_reward.add_theme_color_override("font_color", Color("#F1F7FA"))
-	reward_values_row.add_child(xp_reward)
+	for reward_entry in [
+		{"name":"Population", "value":"+%d" % int(upgrade_rewards.get("population_gain", 0)), "node":"ResidentialPopulationReward"},
+		{"name":"Simoleons", "value":"+%d" % int(upgrade_rewards.get("simoleons", 0)), "node":"ResidentialCoinsReward"},
+		{"name":"Experience", "value":"+%d XP" % int(upgrade_rewards.get("xp", 0)), "node":"ResidentialXPReward"}
+	]:
+		var reward_line := HBoxContainer.new()
+		reward_line.name = str(reward_entry.node) + "Row"
+		reward_line.add_theme_constant_override("separation", 6)
+		reward_line.custom_minimum_size.y = 18.0 * _ui_scale
+		reward_values_row.add_child(reward_line)
+		var reward_name := Label.new()
+		reward_name.text = str(reward_entry.name)
+		reward_name.autowrap_mode = TextServer.AUTOWRAP_OFF
+		reward_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		reward_name.add_theme_font_size_override("font_size", _popup_font_size(12))
+		reward_name.add_theme_color_override("font_color", Color("#EAF3F8"))
+		reward_line.add_child(reward_name)
+		var reward_value := Label.new()
+		reward_value.name = str(reward_entry.node)
+		reward_value.text = str(reward_entry.value)
+		reward_value.autowrap_mode = TextServer.AUTOWRAP_OFF
+		reward_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		reward_value.add_theme_font_size_override("font_size", _popup_font_size(12))
+		reward_value.add_theme_color_override("font_color", Color("#FFFFFF"))
+		reward_line.add_child(reward_value)
 
 	var material_progress := Label.new()
 	material_progress.name = "ResidentialMaterialProgress"
@@ -5326,7 +5353,7 @@ func open_residential_panel(building: Building) -> void:
 		upgrade.pressed.connect(_upgrade_residential_from_panel.bind(building))
 	elif not missing_item_id.is_empty():
 		upgrade.disabled = false
-		upgrade.text = "GET ITEMS"
+		upgrade.text = "FIND MISSING ITEMS"
 		upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#78D58B"), Color("#B5F1B8")))
 		upgrade.pressed.connect(_on_residential_material_pressed.bind(building, missing_item_id))
 	else:
@@ -5413,13 +5440,29 @@ func open_residential_panel(building: Building) -> void:
 	service_panel.z_index = 32
 	service_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var service_column := VBoxContainer.new()
+	service_column.custom_minimum_size.x = maxf(120.0, residential_panel_width - 24.0 * _ui_scale)
+	service_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	service_column.add_theme_constant_override("separation", 4)
 	service_panel.add_child(service_column)
 	var service_heading := Label.new()
-	service_heading.text = "SERVICE DEMAND"
-	service_heading.add_theme_font_size_override("font_size", _popup_font_size(11))
+	service_heading.name = "ResidentialServiceHeading"
+	service_heading.text = "HOME SERVICE STATUS"
+	service_heading.autowrap_mode = TextServer.AUTOWRAP_OFF
+	service_heading.add_theme_font_size_override("font_size", maxi(12, roundi(12.0 * _ui_scale)))
 	service_heading.add_theme_color_override("font_color", Color("#F7D77B"))
 	service_column.add_child(service_heading)
+	var service_subtitle := Label.new()
+	service_subtitle.name = "ResidentialServiceSubtitle"
+	service_subtitle.text = "City services needed as this home grows"
+	service_subtitle.autowrap_mode = TextServer.AUTOWRAP_OFF
+	service_subtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	service_subtitle.add_theme_font_size_override("font_size", maxi(11, roundi(10.0 * _ui_scale)))
+	service_subtitle.add_theme_color_override("font_color", Color("#D6E6EF"))
+	service_column.add_child(service_subtitle)
+	var service_divider := ColorRect.new()
+	service_divider.custom_minimum_size.y = maxf(1.0, _ui_scale)
+	service_divider.color = Color(0.78, 0.86, 0.91, 0.28)
+	service_column.add_child(service_divider)
 	var service_statuses: Array = building.get_residential_upgrade_service_status()
 	if service_statuses.is_empty():
 		var service_note := Label.new()
@@ -5429,19 +5472,29 @@ func open_residential_panel(building: Building) -> void:
 		service_column.add_child(service_note)
 	else:
 		for service in service_statuses:
-			var service_line := Label.new()
-			service_line.name = "ResidentialService_" + str(service.get("group", "service"))
-			service_line.text = "%s  %s" % [str(service.get("label", "Service")), ("✓" if bool(service.get("served", false)) else "—")]
-			service_line.add_theme_font_size_override("font_size", _popup_font_size(10))
-			service_line.add_theme_color_override("font_color", Color("#A9E8B8") if bool(service.get("served", false)) else Color("#F1C18D"))
-			service_column.add_child(service_line)
+			var service_row := HBoxContainer.new()
+			service_row.name = "ResidentialServiceRow_" + str(service.get("group", "service"))
+			service_row.add_theme_constant_override("separation", 6)
+			var service_name := Label.new()
+			service_name.text = str(service.get("label", "Service"))
+			service_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			service_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			service_name.add_theme_font_size_override("font_size", maxi(12, roundi(11.0 * _ui_scale)))
+			service_name.add_theme_color_override("font_color", Color("#EAF3F8"))
+			service_row.add_child(service_name)
+			var service_state := Label.new()
+			service_state.text = "SUPPLIED" if bool(service.get("served", false)) else "NEEDED"
+			service_state.add_theme_font_size_override("font_size", maxi(11, roundi(10.0 * _ui_scale)))
+			service_state.add_theme_color_override("font_color", Color("#A9E8B8") if bool(service.get("served", false)) else Color("#F1C18D"))
+			service_row.add_child(service_state)
+			service_column.add_child(service_row)
 	residential_overlay.add_child(service_panel)
 	_residential_service_panel = service_panel
 
 	# Keep Rewards genuinely compact: only the three reward values stay in the
 	# upper card. Move the live upgrade/progress actions into Service Demand.
 	for child in progress_column.get_children():
-		if child == rewards_heading or child == reward_values_row:
+		if child == rewards_heading or child == rewards_subtitle or child == reward_divider or child == reward_values_row:
 			continue
 		if child.name == "ResidentialMaterialProgress":
 			progress_column.remove_child(child)
@@ -5456,16 +5509,15 @@ func open_residential_panel(building: Building) -> void:
 			continue
 		progress_column.remove_child(child)
 		service_column.add_child(child)
-	service_panel.custom_minimum_size.y = 0.0
+	service_panel.custom_minimum_size = Vector2(residential_panel_width, 0.0)
 	service_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	service_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var service_minimum := service_panel.get_combined_minimum_size()
-	service_panel.size = Vector2(maxf(residential_panel_width, service_minimum.x), service_minimum.y)
+	service_panel.size = Vector2(residential_panel_width, service_panel.get_combined_minimum_size().y)
 	rewards_panel.custom_minimum_size = Vector2(residential_panel_width, 128.0 * _ui_scale)
 	rewards_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	rewards_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	rewards_panel.size = Vector2(residential_panel_width, 128.0 * _ui_scale)
-	rewards_panel.clip_contents = true
+	rewards_panel.clip_contents = false
 
 	for animated_panel in [title_panel, rewards_panel, service_panel]:
 		animated_panel.modulate.a = 0.0
