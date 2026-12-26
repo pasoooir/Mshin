@@ -6325,7 +6325,8 @@ func _close_residential_panel() -> void:
 	_residential_navigation_buttons.clear()
 	_residential_navigation_label = null
 	_residential_navigation_buildings.clear()
-	_restore_camera_focus()
+	if not _residential_navigation_rebuilding:
+		_restore_camera_focus()
 	_residential_building = null
 	_residential_drag_item_id = ""
 	_residential_touch_drag_active = false
