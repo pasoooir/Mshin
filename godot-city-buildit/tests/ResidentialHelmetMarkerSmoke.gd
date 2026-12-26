@@ -14,7 +14,7 @@ func _initialize() -> void:
 		'var button_size := Vector2(42.0, 42.0) if is_upgrade else PRODUCT_BUTTON_SIZE',
 		'helmet.name = "UpgradeHelmetArtwork"',
 		'helmet.texture = load("res://assets/icons/hard_hat_3d.png") as Texture2D',
-		'helmet.size = Vector2(21.0, 21.0)',
+		'helmet.size = Vector2(26.25, 26.25)',
 		'ready_badge.name = "UpgradeReadyBadge"',
 		'badge_style.bg_color = Color("#20B86B")',
 		'badge_style.set_border_width_all(2)',
@@ -31,7 +31,7 @@ func _initialize() -> void:
 
 	var required_gameplay_contracts := [
 		'var marker_helmet := marker_button.get_node_or_null("UpgradeHelmetArtwork") as TextureRect',
-		'marker_helmet.size == Vector2(21.0, 21.0)',
+		'marker_helmet.size == Vector2(26.25, 26.25)',
 		'var marker_ready_badge := marker_button.get_node_or_null("UpgradeReadyBadge") as Panel',
 		'marker_ready_badge.visible',
 		'not marker_ready_badge.visible',
