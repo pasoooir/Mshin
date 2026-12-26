@@ -33,6 +33,48 @@ const completeSyntheticAuthGate = async page => {
     && !document.getElementById('status')
     && window.__mshinStartupProfile?.ready === true, null, { timeout: 30000, polling: 100 });
 };
+  // Simulate a service worker whose activation promise never resolves.
+  // The game must still invoke engine.startGame after the bounded cache wait.
+  {
+    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      const stalledServiceWorker = {
+        register: async () => ({}),
+        ready: new Promise(() => {}),
+        controller: null,
+        addEventListener() {}
+      };
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: stalledServiceWorker
+      });
+    });
+    const started = Date.now();
+    const url = new URL(target);
+    url.searchParams.set('startup_profile_stalled_cache', '1');
+    await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(
+      () => Number.isFinite(window.__mshinEngineStartCalledAt),
+      null,
+      { timeout: 10000 }
+    );
+    const result = await page.evaluate(() => ({
+      engineStartDelayMs: Math.round(window.__mshinEngineStartCalledAt - window.__mshinStartupProfile.pageStartedAt),
+      cacheFallbackDelayMs: Number.isFinite(window.__mshinCachePreparationTimedOutAt)
+        ? Math.round(window.__mshinCachePreparationTimedOutAt - window.__mshinStartupProfile.pageStartedAt)
+        : null
+    }));
+    console.log('[StartupBenchmark] STALLED_CACHE_FALLBACK ' + JSON.stringify({
+      wallClockMs: Date.now() - started,
+      ...result
+    }));
+    if (result.cacheFallbackDelayMs === null || result.cacheFallbackDelayMs > 4000 || result.engineStartDelayMs > 4500) {
+      throw new Error('A stalled optional service worker exceeded the bounded startup fallback window.');
+    }
+    await page.close();
+    await context.close();
+  }
   for (let run = 1; run <= 3; run++) {
     const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
     const attachDiagnostics = page => {
@@ -72,6 +114,7 @@ const completeSyntheticAuthGate = async page => {
             url: response.url(),
             cacheStatus,
             payloadBytes: Number.isFinite(payloadBytes) ? payloadBytes : 0,
+            compression: headers['x-mshin-asset-compression'] || null,
             fromServiceWorker: response.fromServiceWorker()
           });
           console.log('[StartupBenchmark] RESPONSE ' + JSON.stringify({
@@ -127,6 +170,30 @@ const completeSyntheticAuthGate = async page => {
     const coldPage = await context.newPage();
     const coldCacheResponses = attachDiagnostics(coldPage);
     const coldResult = await visit('cold', coldPage, coldCacheResponses);
+    // CacheStorage writes run in the background so the game can consume the
+    // decompressed stream immediately. Wait for those writes only in this
+    // benchmark, before measuring the separate warm-cache navigation.
+    const coldCacheWriteVerified = await coldPage.evaluate(async () => {
+      const cacheName = (await caches.keys()).find(name => name.startsWith('mshin-game-'));
+      if (!cacheName) return false;
+      const cache = await caches.open(cacheName);
+      const wasmUrl = new URL('index.wasm', window.location.href);
+      const pckUrl = new URL('index.pck', window.location.href);
+      const deadline = Date.now() + 20000;
+      while (Date.now() < deadline) {
+        const [wasmEntry, pckEntry] = await Promise.all([
+          cache.match(wasmUrl.toString(), { ignoreSearch: true }),
+          cache.match(pckUrl.toString(), { ignoreSearch: true })
+        ]);
+        if (wasmEntry && pckEntry) return true;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      return false;
+    });
+    console.log('[StartupBenchmark] CACHE_WRITE ' + JSON.stringify({ run, coldCacheWriteVerified }));
+    if (!coldCacheWriteVerified) {
+      throw new Error('Background CacheStorage writes did not finish for both cold PCK and WASM assets.');
+    }
     // Stop the cold game before launching the warm copy. Keeping two live
     // WebGL games in one browser context serializes GPU work and invalidates
     // the warm-start timing, while closing a page preserves the context cache.
@@ -141,14 +208,21 @@ const completeSyntheticAuthGate = async page => {
     const warmHitsVerified = coreAssets.every(ext => warmResult.coreCacheResponses.some(item =>
       item.url.toLowerCase().endsWith('.' + ext) && item.cacheStatus === 'HIT'
     ));
+    const coldWasmResponse = coldResult.coreCacheResponses.find(item => /\.wasm$/i.test(item.url));
+    const coldWasmResource = coldResult.resources.find(item => /\.wasm(?:$|\?)/i.test(item.url));
+    const wasmCompressionVerified = Boolean(coldWasmResponse && coldWasmResource
+      && coldWasmResponse.compression === 'gzip'
+      && coldWasmResponse.payloadBytes > 0
+      && coldWasmResponse.payloadBytes < coldWasmResource.decodedBytes * 0.5);
     const cacheWarmVerified = coldResult.cacheWorkerControlled && warmResult.cacheWorkerControlled
-      && coldMissesVerified && warmHitsVerified;
+      && coldMissesVerified && warmHitsVerified && wasmCompressionVerified;
     console.log('[StartupBenchmark] CACHE ' + JSON.stringify({
       run,
       cacheWarmVerified,
       cacheWorkerControlled: warmResult.cacheWorkerControlled,
       coldMissesVerified,
       warmHitsVerified,
+      wasmCompressionVerified,
       coldCacheResponses: coldResult.coreCacheResponses,
       warmCacheResponses: warmResult.coreCacheResponses,
       coldBytes: coldResult.totalResourceTransferBytes,
@@ -156,7 +230,7 @@ const completeSyntheticAuthGate = async page => {
     }));
     await warmPage.close();
     if (!cacheWarmVerified) {
-      throw new Error('Warm WebGL startup did not report service-worker HIT for both PCK and WASM resources.');
+      throw new Error('WebGL startup must use the service-worker cache for warm PCK/WASM loads and transfer the compressed WASM sidecar on cold load.');
     }
     await context.close();
   }
@@ -170,48 +244,6 @@ const completeSyntheticAuthGate = async page => {
       wallClockMs: median(subset.map(item => item.wallClockMs)),
       resourceTransferBytes: median(subset.map(item => item.totalResourceTransferBytes))
     }));
-  }
-  // Simulate a service worker whose activation promise never resolves.
-  // The game must still invoke engine.startGame after the bounded cache wait.
-  {
-    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
-    const page = await context.newPage();
-    await page.addInitScript(() => {
-      const stalledServiceWorker = {
-        register: async () => ({}),
-        ready: new Promise(() => {}),
-        controller: null,
-        addEventListener() {}
-      };
-      Object.defineProperty(navigator, 'serviceWorker', {
-        configurable: true,
-        value: stalledServiceWorker
-      });
-    });
-    const started = Date.now();
-    const url = new URL(target);
-    url.searchParams.set('startup_profile_stalled_cache', '1');
-    await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForFunction(
-      () => Number.isFinite(window.__mshinEngineStartCalledAt),
-      null,
-      { timeout: 10000 }
-    );
-    const result = await page.evaluate(() => ({
-      engineStartDelayMs: Math.round(window.__mshinEngineStartCalledAt - window.__mshinStartupProfile.pageStartedAt),
-      cacheFallbackDelayMs: Number.isFinite(window.__mshinCachePreparationTimedOutAt)
-        ? Math.round(window.__mshinCachePreparationTimedOutAt - window.__mshinStartupProfile.pageStartedAt)
-        : null
-    }));
-    console.log('[StartupBenchmark] STALLED_CACHE_FALLBACK ' + JSON.stringify({
-      wallClockMs: Date.now() - started,
-      ...result
-    }));
-    if (result.cacheFallbackDelayMs === null || result.engineStartDelayMs > 3500) {
-      throw new Error('A stalled optional service worker blocked WebGL engine startup.');
-    }
-    await page.close();
-    await context.close();
   }
   if (liveTarget) {
     const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });

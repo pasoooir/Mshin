@@ -116,11 +116,23 @@ jobs:
           VERSIONED_GAME_DIR="$GITHUB_WORKSPACE/site/game/$GITHUB_SHA"
           mkdir -p "$VERSIONED_GAME_DIR"
           godot --headless --path godot-city-buildit --export-release "Web" "$VERSIONED_GAME_DIR/index.html"
+          # GitHub Pages does not attach Content-Encoding: gzip to WebAssembly.
+          # Publish a sidecar; the version-scoped service worker streams it through
+          # DecompressionStream and caches the normal .wasm response for Godot.
+          gzip -9 -n -k "$VERSIONED_GAME_DIR/index.wasm"
+          test -s "$VERSIONED_GAME_DIR/index.wasm.gz"
+          WASM_BYTES=$(stat -c '%s' "$VERSIONED_GAME_DIR/index.wasm")
+          WASM_GZIP_BYTES=$(stat -c '%s' "$VERSIONED_GAME_DIR/index.wasm.gz")
+          if [ "$WASM_GZIP_BYTES" -ge "$((WASM_BYTES * 50 / 100))" ]; then
+            echo "Compressed WebAssembly sidecar must be less than 50% of the original payload."
+            exit 1
+          fi
+          echo "[WebGL gzip] WASM reduced from $WASM_BYTES to $WASM_GZIP_BYTES bytes."
           sed "s/__BUILD_SHA__/$GITHUB_SHA/g" godot-city-buildit/web/mshin-cache-sw.js > "$VERSIONED_GAME_DIR/mshin-cache-sw.js"
           test -s "$VERSIONED_GAME_DIR/index.html"
           test -s "$VERSIONED_GAME_DIR/mshin-cache-sw.js"
           echo "[startup payload sizes]"
-          stat -c '%n %s bytes' "$VERSIONED_GAME_DIR/index.pck" "$VERSIONED_GAME_DIR/index.wasm" "$VERSIONED_GAME_DIR/index.js"
+          stat -c '%n %s bytes' "$VERSIONED_GAME_DIR/index.pck" "$VERSIONED_GAME_DIR/index.wasm" "$VERSIONED_GAME_DIR/index.wasm.gz" "$VERSIONED_GAME_DIR/index.js"
           test -s "$VERSIONED_GAME_DIR/index.png"
           cp godot-city-buildit/Intro.jpg "$VERSIONED_GAME_DIR/Intro.jpg"
           cmp Intro.jpg "$VERSIONED_GAME_DIR/Intro.jpg"
@@ -191,7 +203,9 @@ jobs:
           python3 godot-city-buildit/tools/startup_profile_server.py --directory site --port 4174 >/tmp/mshin-startup-profile-server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" || true' EXIT
-          timeout --signal=TERM --kill-after=15s 780s node godot-city-buildit/tools/startup_profile_web.mjs "http://127.0.0.1:4174/game/$GITHUB_SHA/index.html" "https://pasoooir.github.io/Mshin/game/latest/index.html"
+          # This job runs before Pages deployment; measure only the artifact
+          # built from this commit. The deploy job verifies the live sidecar after publish.
+          timeout --signal=TERM --kill-after=15s 780s node godot-city-buildit/tools/startup_profile_web.mjs "http://127.0.0.1:4174/game/$GITHUB_SHA/index.html"
 
       - name: Upload real WebGL visual acceptance captures
         if: always()
@@ -221,3 +235,13 @@ jobs:
       - name: Deploy game to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify published WebGL compressed assets
+        run: |
+          set -euo pipefail
+          GAME_URL="${{ steps.deployment.outputs.page_url }}"
+          GAME_URL="${GAME_URL%/}/game/$GITHUB_SHA"
+          for asset in index.html index.wasm index.wasm.gz index.pck mshin-cache-sw.js; do
+            curl --fail --silent --show-error --retry 10 --retry-delay 3 --retry-connrefused "$GAME_URL/$asset" -o /dev/null
+          done
+          echo "[LiveWebGLAssets] PASS: current build, compressed WASM sidecar, PCK and service worker are published."

@@ -428,9 +428,17 @@ func _ready() -> void:
 		return
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	var ground_material_source := world_source.substr(world_source.find("func _create_natural_ground_material()"), 3200)
+	var terrain_build_start := world_source.find("func _build_terrain(")
+	var terrain_build_end := world_source.find("\n\nfunc _build_", terrain_build_start + 1)
+	var terrain_build_source := world_source.substr(terrain_build_start, terrain_build_end - terrain_build_start)
 	var terrain_vertex_start := world_source.find("func _add_terrain_vertex(")
 	var terrain_vertex_end := world_source.find("\n\nfunc _owned_plot_edge_distance(", terrain_vertex_start)
 	var terrain_vertex_source := world_source.substr(terrain_vertex_start, terrain_vertex_end - terrain_vertex_start)
+	if not terrain_build_source.contains("range(divisions + 1)") or not terrain_build_source.contains("var row_stride := divisions + 1") or not terrain_build_source.contains("surface.add_index(top_left)") or not terrain_build_source.contains("surface.add_index(bottom_right)"):
+		push_error("[VisualPresentationSmoke] Natural terrain must share grid vertices through an indexed mesh instead of duplicating six vertices per cell")
+		presentation.free()
+		get_tree().quit(1)
+		return
 	if not ground_material_source.contains("shader_type spatial;") or not ground_material_source.contains("uniform float snow_coverage") or not ground_material_source.contains("uniform float wetness") or not ground_material_source.contains("meadow_noise") or not ground_material_source.contains("ALBEDO = grass") or ground_material_source.contains("NoiseTexture2D.new()") or ground_material_source.contains("ImageTexture.create_from_image"):
 		push_error("[VisualPresentationSmoke] City terrain must use the lightweight world-space procedural meadow shader with weather support")
 		presentation.free()
