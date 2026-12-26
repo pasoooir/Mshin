@@ -604,10 +604,10 @@ await page.waitForFunction(() => window.__mshin_drag_preview_valid === false, nu
 await page.waitForTimeout(220);
 await capture('artifacts/visual-acceptance/drag-preview-invalid.png');
 await touchSession.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
-await mobileCanvas.evaluate(canvas => canvas.focus());
-await page.keyboard.press('x');
-await page.waitForTimeout(260);
-console.log('[acceptance stage] valid, finger-following and invalid building drag-preview states verified and captured');
+await page.evaluate(() => { window.__mshin_drag_preview_cleanup = true; });
+await page.waitForFunction(() => window.__mshin_drag_preview_cleaned === true, null, { timeout: 5000, polling: 50 });
+await page.waitForTimeout(320);
+console.log('[acceptance stage] valid, finger-following and invalid building drag-preview states verified, captured and cleaned up');
 
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchStart',
