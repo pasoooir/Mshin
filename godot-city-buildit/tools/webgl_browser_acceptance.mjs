@@ -622,7 +622,7 @@ await waitForTouchEvent('start');
 await page.waitForTimeout(100);
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchMove',
-  touchPoints: [touch(21, dragStartX + 24, dragStartY + 12)]
+  touchPoints: [touch(21, dragStartX + 8, dragStartY - 6)]
 });
 await waitForTouchEvent('drag');
 try {
