@@ -7393,7 +7393,7 @@ func _run_gameplay_test() -> void:
 	_check(is_instance_valid(residential_close_button), "Residential requirements must expose a dedicated, visible close control.")
 	if is_instance_valid(residential_close_button):
 		_check(residential_close_button.text.contains("CLOSE") and residential_close_button.text.contains("×"), "Residential exit must use a clear icon plus an explicit CLOSE label, not an unexplained tiny X.")
-		_check(residential_close_button.custom_minimum_size.x >= 110.0 and residential_close_button.custom_minimum_size.y >= 50.0, "Residential exit must retain a large fixed touch target on compact mobile HUD scales.")
+		_check(residential_close_button.custom_minimum_size.x * needs_hud._ui_scale >= 110.0 and residential_close_button.custom_minimum_size.y * needs_hud._ui_scale >= 50.0, "Residential exit must retain at least a 110×50 rendered touch target after compact mobile HUD scaling.")
 		_check(residential_close_button.get_theme_stylebox("normal") is StyleBoxFlat and residential_close_button.get_theme_stylebox("hover") is StyleBoxFlat, "Residential exit must have a high-contrast visible button surface and hover feedback.")
 	var utility_load_preview := needs_hud.find_child("ResidentialUtilityLoadSummary", true, false) as Label
 	_check(utility_load_preview != null and utility_load_preview.text.contains("UTILITY LOAD (CURRENT → AFTER)") and utility_load_preview.text.contains("remains constant"), "The selected-home upgrade plan must disclose the current per-home utility load and avoid implying an unsupported level-based increase.")
