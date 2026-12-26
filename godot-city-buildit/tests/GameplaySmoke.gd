@@ -7388,6 +7388,16 @@ func _run_gameplay_test() -> void:
 	needs_hud.open_residential_panel(home)
 	_check(needs_hud.find_child("ResidentialUpgradePanel", true, false) != null, "Selecting a residential building must open its detailed upgrade plan.")
 	_check(needs_hud.find_child("ResidentialUpgradeButton", true, false) is Button, "Residential plan must expose an explicit upgrade action.")
+	var residential_navigation := needs_hud.find_child("ResidentialHomeNavigation", true, false) as HBoxContainer
+	_check(is_instance_valid(residential_navigation), "Residential requirements must expose in-panel previous/next home navigation.")
+	var residential_previous := needs_hud.find_child("ResidentialPreviousHome", true, false) as Button
+	var residential_next := needs_hud.find_child("ResidentialNextHome", true, false) as Button
+	var residential_counter := needs_hud.find_child("ResidentialHomeNavigationCounter", true, false) as Label
+	_check(is_instance_valid(residential_previous) and is_instance_valid(residential_next) and is_instance_valid(residential_counter), "Residential navigation must expose two clear arrow buttons and a position counter.")
+	_check(needs_hud._get_residential_navigation_target_index(0, -1, 3) == 2 and needs_hud._get_residential_navigation_target_index(2, 1, 3) == 0, "Residential home navigation must wrap in both directions at the first and last homes.")
+	_check(needs_hud._get_residential_navigation_target_index(1, 1, 1) == 0, "Residential navigation index calculation must remain safe with a single home.")
+	if is_instance_valid(residential_counter):
+		_check(residential_counter.text.ends_with("/ %d" % needs_hud._get_residential_navigation_buildings().size()), "Residential navigation counter must report the live completed-home count.")
 	_check(needs_hud.find_child("ResidentialPlanStatus", true, false) is Label, "Residential plan must clearly show whether materials are missing or the home is ready.")
 	var residential_close_button := needs_hud.find_child("ResidentialZoneClose", true, false) as Button
 	_check(is_instance_valid(residential_close_button), "Residential requirements must expose a dedicated, visible close control.")
@@ -7396,6 +7406,16 @@ func _run_gameplay_test() -> void:
 		var close_canvas_scale: Vector2 = needs_hud.get_final_transform().get_scale().abs()
 		_check(residential_close_button.custom_minimum_size.x * close_canvas_scale.x >= 110.0 and residential_close_button.custom_minimum_size.y * close_canvas_scale.y >= 50.0, "Residential exit must retain at least a 110×50 rendered touch target after the actual CanvasLayer viewport transform.")
 		_check(residential_close_button.get_theme_stylebox("normal") is StyleBoxFlat and residential_close_button.get_theme_stylebox("hover") is StyleBoxFlat, "Residential exit must have a high-contrast visible button surface and hover feedback.")
+
+	var residential_previous_home := needs_hud.find_child("ResidentialPreviousHome", true, false) as Button
+	var residential_next_home := needs_hud.find_child("ResidentialNextHome", true, false) as Button
+	var residential_navigation_counter := needs_hud.find_child("ResidentialHomeNavigationCounter", true, false) as Label
+	_check(is_instance_valid(residential_previous_home) and is_instance_valid(residential_next_home), "Residential requirements must expose clear previous/next home navigation arrows inside the active panel.")
+	_check(is_instance_valid(residential_navigation_counter) and residential_navigation_counter.text.contains("/"), "Residential navigation must show the current home position and total completed homes.")
+	_check(needs_hud._get_residential_navigation_target_index(0, -1, 10) == 9, "Previous-home navigation must wrap from the first residence to the last.")
+	_check(needs_hud._get_residential_navigation_target_index(9, 1, 10) == 0, "Next-home navigation must wrap from the last residence to the first.")
+	_check(needs_hud._get_residential_navigation_target_index(0, 1, 0) == -1, "Residential navigation must safely handle a city with no completed homes.")
+	_check(needs_hud._get_residential_navigation_buildings().has(home), "The active completed residential home must be present in the navigation sequence.")
 	var utility_load_preview := needs_hud.find_child("ResidentialUtilityLoadSummary", true, false) as Label
 	_check(utility_load_preview != null and utility_load_preview.text.contains("UTILITY LOAD (CURRENT → AFTER)") and utility_load_preview.text.contains("remains constant"), "The selected-home upgrade plan must disclose the current per-home utility load and avoid implying an unsupported level-based increase.")
 	var home_material_tokens: Array = []

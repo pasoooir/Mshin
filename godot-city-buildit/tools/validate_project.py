@@ -1211,6 +1211,23 @@ if "home_data.get(\"needs\"" in residential_panel_source or "CityDemandManager.g
 if "var shortage := maxi(0, amount - owned)" not in residential_panel_source:
     errors.append("Residential upgrade shortage must be calculated from physical warehouse stock.")
 
+# Residential requirements must support in-panel circular navigation between
+# every completed home, with a full scene/UI crossfade and deterministic order.
+for navigation_contract in [
+    "ResidentialPreviousHome",
+    "ResidentialNextHome",
+    "ResidentialHomeNavigationCounter",
+    "func _get_residential_navigation_buildings() -> Array[Building]:",
+    "func _get_residential_navigation_target_index(current_index: int, direction: int, home_count: int) -> int:",
+    "return posmod(current_index + (1 if direction > 0 else -1), home_count)",
+    "func _navigate_residential_building(direction: int) -> void:",
+    "GeometryInstance3D",
+    "fade_out.finished",
+    "fade_in.finished",
+]:
+    if navigation_contract not in residential_hud_source:
+        errors.append(f"Residential in-panel home navigation is missing: {navigation_contract}")
+
 # Every non-residential category also has a type-specific identity path.
 for identity_contract in [
     'func _build_commercial_identity(',
