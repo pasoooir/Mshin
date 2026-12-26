@@ -121,6 +121,13 @@ jobs:
           # DecompressionStream and caches the normal .wasm response for Godot.
           gzip -9 -n -k "$VERSIONED_GAME_DIR/index.wasm"
           test -s "$VERSIONED_GAME_DIR/index.wasm.gz"
+          WASM_BYTES=$(stat -c '%s' "$VERSIONED_GAME_DIR/index.wasm")
+          WASM_GZIP_BYTES=$(stat -c '%s' "$VERSIONED_GAME_DIR/index.wasm.gz")
+          if [ "$WASM_GZIP_BYTES" -ge "$((WASM_BYTES * 50 / 100))" ]; then
+            echo "Compressed WebAssembly sidecar must be less than 50% of the original payload."
+            exit 1
+          fi
+          echo "[WebGL gzip] WASM reduced from $WASM_BYTES to $WASM_GZIP_BYTES bytes."
           sed "s/__BUILD_SHA__/$GITHUB_SHA/g" godot-city-buildit/web/mshin-cache-sw.js > "$VERSIONED_GAME_DIR/mshin-cache-sw.js"
           test -s "$VERSIONED_GAME_DIR/index.html"
           test -s "$VERSIONED_GAME_DIR/mshin-cache-sw.js"
