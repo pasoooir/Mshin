@@ -24,7 +24,7 @@ func _initialize() -> void:
 		"ResidentialMaterialArtwork",
 		"grayscale.code",
 		"ResidentialMaterialDragPreview",
-		"card.visible = false",
+		"card.modulate.a = 0.0",
 				"pointer - Vector2(_residential_drag_preview.size.x * 0.5, _residential_drag_preview.size.y + 28.0 * _ui_scale)",
 		"residential_material_delivered",
 		"if home.try_upgrade()",
