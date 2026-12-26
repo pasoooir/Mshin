@@ -83,10 +83,15 @@ self.addEventListener("fetch", event => {
 
     const response = await fetchCoreAsset(request, url);
     if (response.ok && response.status === 200) {
+      // Do not hold the game behind a full CacheStorage write. Streaming the
+      // response to Godot and the cache concurrently avoids buffering the
+      // decompressed 35 MB WASM while the cache branch finishes first.
       try {
-        await cache.put(request, taggedResponse(response.clone(), "MISS"));
+        const cacheWrite = cache.put(request, taggedResponse(response.clone(), "MISS"))
+          .catch(error => console.warn("[MshinCache] Unable to persist asset; serving network response.", error));
+        event.waitUntil(cacheWrite);
       } catch (error) {
-        console.warn("[MshinCache] Unable to persist asset; serving network response.", error);
+        console.warn("[MshinCache] Unable to schedule asset caching; serving network response.", error);
       }
     }
     return taggedResponse(response, "MISS");
