@@ -72,6 +72,7 @@ const completeSyntheticAuthGate = async page => {
             url: response.url(),
             cacheStatus,
             payloadBytes: Number.isFinite(payloadBytes) ? payloadBytes : 0,
+            compression: headers['x-mshin-asset-compression'] || null,
             fromServiceWorker: response.fromServiceWorker()
           });
           console.log('[StartupBenchmark] RESPONSE ' + JSON.stringify({
@@ -141,14 +142,21 @@ const completeSyntheticAuthGate = async page => {
     const warmHitsVerified = coreAssets.every(ext => warmResult.coreCacheResponses.some(item =>
       item.url.toLowerCase().endsWith('.' + ext) && item.cacheStatus === 'HIT'
     ));
+    const coldWasmResponse = coldResult.coreCacheResponses.find(item => /\\.wasm$/i.test(item.url));
+    const coldWasmResource = coldResult.resources.find(item => /\\.wasm(?:$|\\?)/i.test(item.url));
+    const wasmCompressionVerified = Boolean(coldWasmResponse && coldWasmResource
+      && coldWasmResponse.compression === 'gzip'
+      && coldWasmResponse.payloadBytes > 0
+      && coldWasmResponse.payloadBytes < coldWasmResource.decodedBytes * 0.5);
     const cacheWarmVerified = coldResult.cacheWorkerControlled && warmResult.cacheWorkerControlled
-      && coldMissesVerified && warmHitsVerified;
+      && coldMissesVerified && warmHitsVerified && wasmCompressionVerified;
     console.log('[StartupBenchmark] CACHE ' + JSON.stringify({
       run,
       cacheWarmVerified,
       cacheWorkerControlled: warmResult.cacheWorkerControlled,
       coldMissesVerified,
       warmHitsVerified,
+      wasmCompressionVerified,
       coldCacheResponses: coldResult.coreCacheResponses,
       warmCacheResponses: warmResult.coreCacheResponses,
       coldBytes: coldResult.totalResourceTransferBytes,
@@ -156,7 +164,7 @@ const completeSyntheticAuthGate = async page => {
     }));
     await warmPage.close();
     if (!cacheWarmVerified) {
-      throw new Error('Warm WebGL startup did not report service-worker HIT for both PCK and WASM resources.');
+      throw new Error('WebGL startup must use the service-worker cache for warm PCK/WASM loads and transfer the compressed WASM sidecar on cold load.');
     }
     await context.close();
   }
