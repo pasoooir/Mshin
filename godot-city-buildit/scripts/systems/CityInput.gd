@@ -200,10 +200,14 @@ func _cleanup_drag_preview_acceptance() -> void:
 		_placement_snap_cache_dirty = true
 	if is_instance_valid(_drag_preview_test_tutorial):
 		_drag_preview_test_tutorial.milestones["road"] = _drag_preview_test_previous_road_milestone
+	if BuildManager.is_placing and BuildManager.selected_building_type == "residential_1":
+		BuildManager.cancel_placement()
 	_drag_preview_acceptance_active = false
 	_drag_preview_test_road_added = false
 	_drag_preview_test_road_system = null
 	_drag_preview_test_tutorial = null
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_cleaned = true;")
 
 func _on_road_mode_changed(active: bool) -> void:
 	if active:
@@ -282,6 +286,9 @@ func _clear_emulated_mouse_pointer() -> void:
 	_clear_road_stroke(-1)
 
 func _process(delta: float) -> void:
+	if _drag_preview_acceptance_active and OS.has_feature("web") and bool(JavaScriptBridge.eval("window.parent && window.parent.__mshin_drag_preview_cleanup === true")):
+		_cleanup_drag_preview_acceptance()
+		return
 	# Modal detail views own the whole pointer session. This also clears a
 	# touch/mouse-down that began on the city immediately before a panel opened.
 	if _has_building_detail_modal_open():
