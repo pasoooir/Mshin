@@ -115,6 +115,8 @@ func _ready() -> void:
 		"maxi(30, _popup_font_size(32))",
 		"font_outline_color",
 		"ResidentialMaterialIconShadow",
+		"material_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST",
+		"material_icon_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST",
 		"material_icon_shadow.modulate = Color(0.005, 0.012, 0.022, 0.96)",
 		"Vector2(100, 100) * _ui_scale",
 		"maxi(22, _popup_font_size(20))",
