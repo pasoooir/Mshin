@@ -120,6 +120,28 @@ func _run() -> void:
 	categories.current_tab = 1
 	await process_frame
 	var original_sfx_enabled := bool(audio_manager.sfx_enabled)
+	var original_music_enabled := bool(audio_manager.music_enabled)
+	var original_music_volume := float(audio_manager.music_volume)
+	var music_toggle := hud.find_child("MusicToggle", true, false) as Button
+	var music_slider := hud.find_child("SettingsMusicVolume", true, false) as HSlider
+	if music_toggle == null or music_slider == null:
+		push_error("[NotificationPreferencesSmoke] Background music switch or volume slider is missing.")
+		quit(1)
+		return
+	music_toggle.button_pressed = not original_music_enabled
+	music_toggle.toggled.emit(not original_music_enabled)
+	music_slider.value = 61.0
+	await create_timer(0.8).timeout
+	var saved_music_state: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_manager.get_active_save_path()))
+	var saved_music_audio: Dictionary = saved_music_state.get("preferences", {}).get("audio", {}) if saved_music_state is Dictionary else {}
+	if bool(saved_music_audio.get("music_enabled", original_music_enabled)) != (not original_music_enabled) or absf(float(saved_music_audio.get("music_volume", -1.0)) - 0.61) > 0.01:
+		push_error("[NotificationPreferencesSmoke] Background music switch and volume must persist to the active player JSON.")
+		quit(1)
+		return
+	music_toggle.button_pressed = original_music_enabled
+	music_toggle.toggled.emit(original_music_enabled)
+	music_slider.value = original_music_volume * 100.0
+	await create_timer(0.8).timeout
 	var sfx_toggle := hud.find_child("SfxToggle", true, false) as Button
 	if sfx_toggle == null:
 		push_error("[NotificationPreferencesSmoke] Sound effects switch is missing.")
@@ -133,7 +155,7 @@ func _run() -> void:
 	await create_timer(0.8).timeout
 	var saved_toggle_state: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_manager.get_active_save_path()))
 	var saved_toggle_audio: Dictionary = saved_toggle_state.get("preferences", {}).get("audio", {}) if saved_toggle_state is Dictionary else {}
-	if saved_toggle_audio.has("music_enabled") or saved_toggle_audio.has("ambient_enabled") or bool(saved_toggle_audio.get("sfx_enabled", original_sfx_enabled)) != (not original_sfx_enabled):
+	if saved_toggle_audio.has("ambient_enabled") or bool(saved_toggle_audio.get("music_enabled", true)) != original_music_enabled or absf(float(saved_toggle_audio.get("music_volume", -1.0)) - original_music_volume) > 0.01 or bool(saved_toggle_audio.get("sfx_enabled", original_sfx_enabled)) != (not original_sfx_enabled):
 		push_error("[NotificationPreferencesSmoke] Sound effects preference did not persist cleanly without legacy background-audio settings.")
 		quit(1)
 		return
