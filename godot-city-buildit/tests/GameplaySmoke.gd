@@ -7385,7 +7385,12 @@ func _run_gameplay_test() -> void:
 		var home_token_button := home_material_tokens[0] as Button
 		_check(home_token_button.custom_minimum_size.x >= 108.0 and home_token_button.custom_minimum_size.y >= 112.0, "Residential material diamond hit targets must remain comfortably tappable on mobile.")
 		var material_diamond := home_token_button.find_child("ResidentialMaterialDiamond", true, false) as Polygon2D
-		_check(is_instance_valid(material_diamond) and material_diamond.polygon.size() == 4, "Residential material cards must render as real diamond-shaped resource tokens.")
+		var material_diamond_glow := home_token_button.find_child("ResidentialMaterialDiamondGlow", true, false) as Line2D
+		_check(material_diamond == null and material_diamond_glow == null, "Residential material cards must not render the retired diamond frame or outline.")
+		var unavailable_icon := home_token_button.find_child("ResidentialMaterialArtwork", true, false) as TextureRect
+		_check(is_instance_valid(unavailable_icon) and unavailable_icon.material is ShaderMaterial, "An understocked residential material must use a real grayscale shader.")
+		var material_name_label := home_token_button.find_child("ResidentialMaterialArtwork", true, false).get_parent().get_child(1) as Label
+		_check(is_instance_valid(material_name_label) and material_name_label.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART, "Residential product names must wrap cleanly instead of being clipped.")
 		var residential_rewards := needs_hud.find_child("ResidentialRewardsPanel", true, false) as PanelContainer
 		_check(is_instance_valid(residential_rewards) and residential_rewards.get_parent() == needs_hud.residential_overlay, "Residential upgrade must show a distinct floating rewards panel beside the resource carousel.")
 		_check(residential_rewards.position.x > get_viewport().get_visible_rect().size.x * 0.50, "Residential rewards must occupy the right side of the landscape viewport.")
@@ -7416,6 +7421,10 @@ func _run_gameplay_test() -> void:
 		_check(residential_card_count > 0, "Residential upgrade must expose draggable material cards.")
 		if residential_card_count > 0:
 			var drag_card := needs_hud._residential_orbit_buttons[0] as Button
+			var residential_drag_storage_snapshot: Dictionary = StorageManager.to_save_dict()
+			var drag_test_item := str(drag_card.get_meta("residential_item_id", ""))
+			var drag_test_amount := int(drag_card.get_meta("residential_required_amount", 1))
+			_check(StorageManager.add_item(drag_test_item, drag_test_amount), "Could not fund the selected material for the residential drag interaction test.")
 			var touch_down := InputEventScreenTouch.new()
 			touch_down.index = 91
 			touch_down.pressed = true
@@ -7440,6 +7449,8 @@ func _run_gameplay_test() -> void:
 			_check(needs_hud._residential_dragging and is_instance_valid(needs_hud._residential_drag_preview), "Residential drag preview must be active before testing an unavailable drop target.")
 			needs_hud._complete_residential_material_drop(null, invalid_drop_item, invalid_drop_amount, Vector2.ZERO)
 			_check(not needs_hud._residential_dragging and not is_instance_valid(needs_hud._residential_drag_preview) and needs_hud._residential_drag_item_id.is_empty(), "An unavailable residential drop target must clear the preview and all drag state.")
+			_check(drag_card.modulate.a > 0.99, "Canceling or rejecting a residential drag must restore the source product card.")
+			StorageManager.from_save_dict(residential_drag_storage_snapshot)
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
 		var home_token_icon := home_token_content.get_child(0) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
 		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 68.0, "Residential material artwork must remain large enough to read inside the compact diamond.")
@@ -8311,7 +8322,7 @@ func _run_gameplay_test() -> void:
 	production_hud.open_residential_panel(home)
 	await get_tree().process_frame
 	var funded_upgrade_button := production_hud.residential_overlay.find_child("ResidentialUpgradeButton", true, false) as Button
-	_check(funded_upgrade_button != null and not funded_upgrade_button.disabled, "Selected home upgrade button must enable when its full BOM is physically present in City Storage.")
+	_check(funded_upgrade_button != null and funded_upgrade_button.disabled and funded_upgrade_button.text == "DRAG MATERIALS TO HOME", "A fully funded home must still require the player to drag every material onto the home before upgrading.")
 	production_hud._close_residential_panel()
 	var population_before_upgrade: int = int(home.current_population) if home != null else 0
 	var city_population_before_upgrade := GameManager.population
