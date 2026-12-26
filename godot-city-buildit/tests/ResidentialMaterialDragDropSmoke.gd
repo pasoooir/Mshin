@@ -27,6 +27,8 @@ func _initialize() -> void:
 		"pointer - Vector2(_residential_drag_preview.size.x * 0.5, _residential_drag_preview.size.y + 28.0 * _ui_scale)",
 		"residential_material_delivered",
 		"if home.try_upgrade()",
+		"upgrade.disabled = not all_materials_delivered",
+		"DRAG MATERIALS TO HOME",
 		"StorageManager.get_count(item_id) < int(card.get_meta(\"residential_required_amount\", 1))"
 	]
 	for contract in required_hud_contracts:
