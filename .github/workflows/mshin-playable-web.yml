@@ -237,11 +237,10 @@ jobs:
         uses: actions/deploy-pages@v4
 
       - name: Verify published WebGL compressed assets
-        env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
           set -euo pipefail
-          GAME_URL="${PAGE_URL%/}/game/$GITHUB_SHA"
+          GAME_URL="${{ steps.deployment.outputs.page_url }}"
+          GAME_URL="${GAME_URL%/}/game/$GITHUB_SHA"
           for asset in index.html index.wasm index.wasm.gz index.pck mshin-cache-sw.js; do
             curl --fail --silent --show-error --retry 10 --retry-delay 3 --retry-connrefused "$GAME_URL/$asset" -o /dev/null
           done
