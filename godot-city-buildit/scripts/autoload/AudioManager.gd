@@ -47,6 +47,10 @@ func _exit_tree() -> void:
 			player.stream = null
 	_effect_players.clear()
 	_effect_streams.clear()
+	if is_instance_valid(_music_player):
+		_music_player.stop()
+		_music_player.stream = null
+	_music_streams.clear()
 
 
 func _ready() -> void:
