@@ -4449,7 +4449,7 @@ func _update_residential_orbit_projection() -> void:
 		if not is_instance_valid(button):
 			continue
 		var t := 0.0 if count <= 1 else (float(index) / float(count - 1) - 0.5) * 2.0
-		var base := home_screen + Vector2(t * radius_x, -126.0 * _ui_scale - (1.0 - absf(t)) * 12.0 * _ui_scale) - button_size * 0.5
+		var base := home_screen + Vector2(t * radius_x, -154.0 * _ui_scale - (1.0 - absf(t)) * 14.0 * _ui_scale) - button_size * 0.5
 		base.x = clampf(base.x, 6.0, viewport_size.x - button_size.x - 6.0)
 		base.y = clampf(base.y, 52.0, viewport_size.y - button_size.y - 8.0)
 		button.set_meta("orbit_base_position", base)
@@ -4459,7 +4459,7 @@ func _update_residential_orbit_projection() -> void:
 		var title_size := _residential_title_panel.size
 		_residential_title_panel.position = Vector2(
 			clampf(home_screen.x - title_size.x * 0.5, 8.0, viewport_size.x - title_size.x - 8.0),
-			clampf(home_screen.y - 226.0 * _ui_scale, 8.0, viewport_size.y - title_size.y - 8.0) + float(_residential_title_panel.get_meta("entrance_offset_y", 0.0))
+			clampf(home_screen.y - 258.0 * _ui_scale, 8.0, viewport_size.y - title_size.y - 8.0) + float(_residential_title_panel.get_meta("entrance_offset_y", 0.0))
 		)
 		_residential_title_panel.pivot_offset = title_size * 0.5
 		_residential_title_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.7))
@@ -5137,7 +5137,7 @@ func open_residential_panel(building: Building) -> void:
 
 		var material_button := Button.new()
 		material_button.name = "ResidentialNeed_%s" % item_id
-		material_button.custom_minimum_size = Vector2(132.0, 126.0) * _ui_scale
+		material_button.custom_minimum_size = Vector2(160.0, 152.0) * _ui_scale
 		material_button.size = material_button.custom_minimum_size
 		material_button.mouse_filter = Control.MOUSE_FILTER_STOP
 		material_button.flat = true
@@ -5157,7 +5157,7 @@ func open_residential_panel(building: Building) -> void:
 		material_content.z_index = 2
 		material_button.add_child(material_content)
 		var material_icon_type := "raw" if ProductionManager.raw_materials.has(item_id) else "crafted"
-		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(76, 76) * _ui_scale)
+		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(100, 100) * _ui_scale)
 		material_icon.name = "ResidentialMaterialArtwork"
 		material_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		# Keep unavailable resources fully colored. Shortage is communicated by
@@ -5166,20 +5166,20 @@ func open_residential_panel(building: Building) -> void:
 		# and on the darkened residential-focus backdrop.
 		var material_icon_frame := Control.new()
 		material_icon_frame.name = "ResidentialMaterialIconFrame"
-		material_icon_frame.custom_minimum_size = Vector2(76, 76) * _ui_scale
+		material_icon_frame.custom_minimum_size = Vector2(100, 100) * _ui_scale
 		material_icon_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var material_icon_shadow := TextureRect.new()
 		material_icon_shadow.name = "ResidentialMaterialIconShadow"
 		material_icon_shadow.texture = material_icon.texture
 		material_icon_shadow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		material_icon_shadow.offset_left = 2.5 * _ui_scale
-		material_icon_shadow.offset_top = 3.5 * _ui_scale
-		material_icon_shadow.offset_right = 2.5 * _ui_scale
-		material_icon_shadow.offset_bottom = 3.5 * _ui_scale
+		material_icon_shadow.offset_left = 4.0 * _ui_scale
+		material_icon_shadow.offset_top = 5.0 * _ui_scale
+		material_icon_shadow.offset_right = 4.0 * _ui_scale
+		material_icon_shadow.offset_bottom = 5.0 * _ui_scale
 		material_icon_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		material_icon_shadow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		material_icon_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		material_icon_shadow.modulate = Color(0.015, 0.025, 0.04, 0.88)
+		material_icon_shadow.modulate = Color(0.005, 0.012, 0.022, 0.96)
 		material_icon_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material_icon_frame.add_child(material_icon_shadow)
 		material_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -5190,19 +5190,25 @@ func open_residential_panel(building: Building) -> void:
 		material_name.text = CityDemandManager.get_item_name(item_id)
 		material_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		material_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		material_name.custom_minimum_size.x = 128.0 * _ui_scale
-		material_name.add_theme_font_size_override("font_size", maxi(16, _popup_font_size(14)))
+		material_name.custom_minimum_size.x = 152.0 * _ui_scale
+		material_name.add_theme_font_size_override("font_size", maxi(22, _popup_font_size(20)))
 		material_name.add_theme_color_override("font_color", Color("#FFFFFF") if owned >= amount else Color("#FFF0D0"))
 		material_name.add_theme_color_override("font_outline_color", Color("#101923"))
-		material_name.add_theme_constant_override("outline_size", 3)
+		material_name.add_theme_constant_override("outline_size", 5)
+		material_name.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 1.0))
+		material_name.add_theme_constant_override("shadow_offset_x", 2)
+		material_name.add_theme_constant_override("shadow_offset_y", 3)
 		material_content.add_child(material_name)
 		var material_stock := Label.new()
 		material_stock.text = "%d / %d" % [owned, amount]
 		material_stock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		material_stock.add_theme_font_size_override("font_size", maxi(16, _popup_font_size(13)))
+		material_stock.add_theme_font_size_override("font_size", maxi(20, _popup_font_size(18)))
 		material_stock.add_theme_color_override("font_color", Color("#9FF0B4") if owned >= amount else Color("#FFD27A"))
 		material_stock.add_theme_color_override("font_outline_color", Color("#101923"))
-		material_stock.add_theme_constant_override("outline_size", 2)
+		material_stock.add_theme_constant_override("outline_size", 4)
+		material_stock.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 1.0))
+		material_stock.add_theme_constant_override("shadow_offset_x", 2)
+		material_stock.add_theme_constant_override("shadow_offset_y", 3)
 		material_content.add_child(material_stock)
 
 		# Material artwork stays visually clean: no diamond, border, or backing box.
@@ -5447,10 +5453,10 @@ func open_residential_panel(building: Building) -> void:
 	# The world tag sits over a detailed, high-contrast 3D scene. Keep a
 	# genuinely readable mobile minimum instead of scaling this key identifier
 	# down with the compact HUD multiplier.
-	zone_title.add_theme_font_size_override("font_size", maxi(20, _popup_font_size(26)))
+	zone_title.add_theme_font_size_override("font_size", maxi(30, _popup_font_size(32)))
 	zone_title.add_theme_color_override("font_color", Color("#FFFFFF"))
 	zone_title.add_theme_color_override("font_outline_color", Color("#07111B"))
-	zone_title.add_theme_constant_override("outline_size", 4)
+	zone_title.add_theme_constant_override("outline_size", 5)
 	zone_title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
 	zone_title.add_theme_constant_override("shadow_offset_x", 2)
 	zone_title.add_theme_constant_override("shadow_offset_y", 3)
@@ -5458,7 +5464,7 @@ func open_residential_panel(building: Building) -> void:
 	var close_floating := Button.new()
 	close_floating.name = "ResidentialZoneClose"
 	close_floating.text = "×"
-	close_floating.custom_minimum_size = Vector2(28, 28) * _ui_scale
+	close_floating.custom_minimum_size = Vector2(34, 34) * _ui_scale
 	close_floating.add_theme_font_size_override("font_size", _popup_font_size(21))
 	close_floating.add_theme_color_override("font_color", Color("#FFFFFF"))
 	close_floating.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
