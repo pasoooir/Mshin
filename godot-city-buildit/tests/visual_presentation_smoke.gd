@@ -115,7 +115,10 @@ func _ready() -> void:
 		"maxi(20, _popup_font_size(26))",
 		"font_outline_color",
 		"ResidentialMaterialIconShadow",
-		"material_icon_shadow.modulate = Color(0.015, 0.025, 0.04, 0.88)",
+		"material_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST",
+		"material_icon_shadow.offset_top = 4.5",
+		"material_icon_shadow.modulate = Color(0.005, 0.008, 0.015, 0.98)",
+		"material_name.add_theme_color_override(\"font_shadow_color\", Color(0.0, 0.0, 0.0, 0.98))",
 		"Color(\"#FFF0D0\")",
 		"Color(\"#FFD27A\")"
 	]:
