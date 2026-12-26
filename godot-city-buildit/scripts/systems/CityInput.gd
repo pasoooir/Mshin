@@ -123,7 +123,10 @@ func _prepare_drag_preview_acceptance() -> void:
 	var viewport_center := get_viewport().get_visible_rect().size * 0.5
 	var ray_position: Variant = _raycast_ground(viewport_center)
 	var search_origin := Vector2(float(_drag_preview_test_road_cell.x) * BuildManager.GRID_SIZE, float(_drag_preview_test_road_cell.y + 1) * BuildManager.GRID_SIZE)
-	if ray_position is Vector3:
+	# When a temporary Gateway-connected road is seeded, search outward from
+	# that frontage rather than the camera centre. This guarantees the candidate
+	# is road-accessible and keeps the fixture near the visible starter highway.
+	if ray_position is Vector3 and not _drag_preview_test_road_added:
 		search_origin = PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(ray_position, footprint))
 	var chosen_origin := Vector2(float(_drag_preview_test_road_cell.x) * BuildManager.GRID_SIZE, float(_drag_preview_test_road_cell.y + 1) * BuildManager.GRID_SIZE) if _drag_preview_test_road_added else search_origin
 	var found_valid_plot := false
