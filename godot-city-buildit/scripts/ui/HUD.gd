@@ -5222,7 +5222,7 @@ func open_residential_panel(building: Building) -> void:
 	var rewards_subtitle := Label.new()
 	rewards_subtitle.name = "ResidentialBenefitsSubtitle"
 	rewards_subtitle.text = "Next level gains"
-	rewards_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rewards_subtitle.autowrap_mode = TextServer.AUTOWRAP_OFF
 	rewards_subtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rewards_subtitle.add_theme_font_size_override("font_size", _popup_font_size(10))
 	rewards_subtitle.add_theme_color_override("font_color", Color("#D6E6EF"))
@@ -5445,7 +5445,7 @@ func open_residential_panel(building: Building) -> void:
 	var service_subtitle := Label.new()
 	service_subtitle.name = "ResidentialServiceSubtitle"
 	service_subtitle.text = "City services needed as this home grows"
-	service_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	service_subtitle.autowrap_mode = TextServer.AUTOWRAP_OFF
 	service_subtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	service_subtitle.add_theme_font_size_override("font_size", _popup_font_size(10))
 	service_subtitle.add_theme_color_override("font_color", Color("#D6E6EF"))
