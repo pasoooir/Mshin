@@ -1993,6 +1993,11 @@ func _close_building_submenu(cancel_placement: bool = true) -> void:
 		submenu_scroll.hide()
 
 func _unhandled_input(event: InputEvent) -> void:
+	var residential_open := is_instance_valid(residential_overlay) and residential_overlay.is_visible_in_tree()
+	if should_close_residential_panel(event, residential_open):
+		_close_residential_panel()
+		get_viewport().set_input_as_handled()
+		return
 	var production_open := is_instance_valid(production_overlay) and production_overlay.is_visible_in_tree()
 	var build_menu_open := submenu_scroll != null and submenu_scroll.visible
 	var escape_action := escape_tool_action(event, production_open, build_menu_open, _has_active_city_tool())
@@ -2018,6 +2023,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			_on_cancel_pressed()
 		get_viewport().set_input_as_handled()
+
+static func should_close_residential_panel(event: InputEvent, panel_open: bool) -> bool:
+	if not panel_open or not (event is InputEventKey):
+		return false
+	return event.pressed and not event.echo and (event.keycode == KEY_ESCAPE or event.keycode == KEY_BACKSPACE)
+
 
 static func escape_tool_action(event: InputEvent, production_panel_open: bool, build_menu_open: bool, active_tool: bool) -> String:
 	if not (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE):
@@ -5463,11 +5474,25 @@ func open_residential_panel(building: Building) -> void:
 	title_row.add_child(zone_title)
 	var close_floating := Button.new()
 	close_floating.name = "ResidentialZoneClose"
-	close_floating.text = "×"
-	close_floating.custom_minimum_size = Vector2(34, 34) * _ui_scale
-	close_floating.add_theme_font_size_override("font_size", _popup_font_size(21))
+	close_floating.text = "×  CLOSE"
+	# This is a primary navigation control, not a decorative icon. Keep its
+	# touch target at a fixed physical UI size instead of shrinking it with the
+	# compact HUD scale used by world-anchored labels.
+	close_floating.custom_minimum_size = Vector2(116, 52)
+	close_floating.add_theme_font_size_override("font_size", maxi(18, _popup_font_size(18)))
 	close_floating.add_theme_color_override("font_color", Color("#FFFFFF"))
-	close_floating.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	close_floating.add_theme_color_override("font_hover_color", Color("#FFFFFF"))
+	close_floating.add_theme_color_override("font_pressed_color", Color("#FFFFFF"))
+	close_floating.add_theme_color_override("font_focus_color", Color("#FFFFFF"))
+	close_floating.add_theme_color_override("font_outline_color", Color("#541D25"))
+	close_floating.add_theme_constant_override("outline_size", 2)
+	close_floating.add_theme_stylebox_override("normal", _toolbar_style(Color("#B83E4A"), Color("#FFD8DC")))
+	close_floating.add_theme_stylebox_override("hover", _toolbar_style(Color("#D65360"), Color("#FFFFFF")))
+	close_floating.add_theme_stylebox_override("pressed", _toolbar_style(Color("#8F2D38"), Color("#FFD8DC")))
+	close_floating.add_theme_stylebox_override("focus", _toolbar_style(Color("#B83E4A"), Color("#FFFFFF")))
+	close_floating.focus_mode = Control.FOCUS_ALL
+	close_floating.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	close_floating.tooltip_text = "Close home requirements and return to the city"
 	close_floating.pressed.connect(_close_residential_panel)
 	title_row.add_child(close_floating)
 	title_panel.size = title_panel.get_combined_minimum_size()
