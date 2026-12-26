@@ -7406,7 +7406,8 @@ func _run_gameplay_test() -> void:
 		var unavailable_icon := home_token_button.find_child("ResidentialMaterialArtwork", true, false) as TextureRect
 		var unavailable_icon_shadow := home_token_button.find_child("ResidentialMaterialIconShadow", true, false) as TextureRect
 		_check(is_instance_valid(unavailable_icon) and unavailable_icon.material == null and unavailable_icon.modulate == Color.WHITE, "An understocked residential material must retain its original full-color, full-opacity artwork.")
-		_check(is_instance_valid(unavailable_icon_shadow) and unavailable_icon_shadow.modulate.a >= 0.85, "Every residential material icon must have a distinct high-contrast shadow.")
+		_check(is_instance_valid(unavailable_icon) and unavailable_icon.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "Residential material icons must preserve crisp pixel edges when scaled above the home.")
+		_check(is_instance_valid(unavailable_icon_shadow) and unavailable_icon_shadow.modulate.a >= 0.85 and unavailable_icon_shadow.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "Every residential material icon must have a distinct, crisp high-contrast shadow.")
 		var material_content := unavailable_icon.get_parent().get_parent() as VBoxContainer if is_instance_valid(unavailable_icon) else null
 		var material_name_label := material_content.get_child(1) as Label if is_instance_valid(material_content) and material_content.get_child_count() > 1 else null
 		_check(is_instance_valid(material_name_label) and material_name_label.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART, "Residential product names must wrap cleanly instead of being clipped.")
