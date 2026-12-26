@@ -56,10 +56,10 @@ const CONSTRUCTION_BOM_PROFILES := {
 const CONSTRUCTION_BOM_BOOTSTRAP_TYPES := ["residential_1", "residential_villa", "factory_small", "industrial_1", "building_supplies", "shop_chain", "power_wind", "water_tower"]
 
 var building_types: Dictionary = {
-	"residential_1": {"name":"Small House", "category":"residential", "subtype":"villa", "service_demand":1, "cost":0, "size":Vector2i(2,2), "population":15, "build_time":3.0, "color":Color(0.95,0.72,0.5), "level":1},
-	"residential_2": {"name":"Apartment", "category":"residential", "subtype":"apartment", "service_demand":2, "cost":0, "size":Vector2i(2,2), "population":28, "build_time":5.0, "color":Color(0.88,0.62,0.68), "level":3},
+	"residential_1": {"name":"Small House", "category":"residential", "subtype":"villa", "service_demand":1, "cost":0, "size":Vector2i(2,2), "population":15, "build_time":3.0, "color":Color(0.95,0.72,0.5), "level":1, "legacy_only":true},
+	"residential_2": {"name":"Apartment", "category":"residential", "subtype":"apartment", "service_demand":2, "cost":0, "size":Vector2i(2,2), "population":28, "build_time":5.0, "color":Color(0.88,0.62,0.68), "level":3, "legacy_only":true},
 	# New player-facing residential choices. Legacy residential_1/_2 remain load-compatible.
-	"residential_villa": {"name":"Villa House", "category":"residential", "subtype":"villa", "service_demand":1, "cost":0, "size":Vector2i(2,2), "population":15, "build_time":3.0, "color":Color(0.95,0.72,0.5), "level":1},
+	"residential_villa": {"name":"Small House", "category":"residential", "subtype":"villa", "service_demand":1, "cost":0, "size":Vector2i(2,2), "population":15, "build_time":3.0, "color":Color(0.95,0.72,0.5), "level":1},
 	"residential_apartment": {"name":"Apartment", "category":"residential", "subtype":"apartment", "service_demand":2, "cost":200, "size":Vector2i(2,2), "population":35, "build_time":5.0, "color":Color(0.88,0.62,0.68), "level":3},
 	"residential_farm": {"name":"Farm", "category":"residential", "subtype":"farm", "service_demand":1, "cost":150, "size":Vector2i(2,2), "population":12, "build_time":4.0, "color":Color(0.72,0.78,0.45), "level":2},
 	"la_glass_tower": {"name":"LA Glass Tower", "category":"residential", "subtype":"apartment", "service_demand":4, "cost":18000, "size":Vector2i(3,3), "population":110, "build_time":12.0, "color":Color("#75B8C7"), "level":24},

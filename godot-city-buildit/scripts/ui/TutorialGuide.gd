@@ -402,7 +402,7 @@ static func get_building_tutorial_milestone(category: String, type_id: String) -
 	# Match the exact catalog entries named by the onboarding copy. A different
 	# industrial or commercial building must not skip the demonstrated action.
 	match type_id:
-		"residential_1":
+		"residential_villa":
 			return "home" if category == "residential" else ""
 		"factory_small":
 			return "factory" if category == "industrial" else ""
@@ -422,11 +422,11 @@ static func get_production_tutorial_milestone(item_id: String, active_step: Stri
 
 static func get_upgrade_tutorial_milestone(building_type_id: String, completed_stage: int) -> String:
 	# The lesson is specifically about upgrading the Small House placed earlier.
-	return "upgrade" if building_type_id == "residential_1" and completed_stage >= 2 else ""
+	return "upgrade" if building_type_id == "residential_villa" and completed_stage >= 2 else ""
 
 
 func _connect_home_upgrade_event(building: Node) -> void:
-	if not is_instance_valid(building) or str(building.get("building_type")) != "residential_1":
+	if not is_instance_valid(building) or str(building.get("building_type")) != "residential_villa":
 		return
 	if building.has_signal("upgraded") and not building.upgraded.is_connected(_on_tutorial_home_upgraded):
 		building.upgraded.connect(_on_tutorial_home_upgraded)
@@ -458,7 +458,7 @@ func _on_tutorial_home_upgraded(new_stage: int) -> void:
 	if current_step >= STEP_DATA.size():
 		return
 	var active_step := str(STEP_DATA[current_step].get("id", ""))
-	var milestone := get_upgrade_tutorial_milestone("residential_1", new_stage)
+	var milestone := get_upgrade_tutorial_milestone("residential_villa", new_stage)
 	if active_step != "upgrade" or milestone.is_empty():
 		return
 	milestones[milestone] = true
@@ -924,7 +924,7 @@ func _update_finger_pointer() -> void:
 					target = hud.find_child("Tool_LandExpansion", true, false) as Control
 			"home", "factory", "store":
 				var category := "residential" if step_id == "home" else ("industrial" if step_id == "factory" else "commercial")
-				var option_id := "residential_1" if step_id == "home" else ("factory_small" if step_id == "factory" else "building_supplies")
+				var option_id := "residential_villa" if step_id == "home" else ("factory_small" if step_id == "factory" else "building_supplies")
 				var info_panel := hud.get("catalog_info_panel") as Control
 				if is_instance_valid(info_panel) and info_panel.visible:
 					target = info_panel.find_child("CatalogBuildButton", true, false) as Control

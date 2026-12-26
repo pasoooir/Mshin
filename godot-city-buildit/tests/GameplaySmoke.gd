@@ -153,7 +153,7 @@ func _test_road_tutorial_phase_transitions() -> void:
 
 func _test_home_tutorial_contract() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_home_tutorial_contract")
-	_check(TutorialGuideScript.get_building_tutorial_milestone("residential", "residential_1") == "home", "Only the exact Level 1 Small House may complete the home milestone.")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("residential", "residential_villa") == "home", "Only the exact Level 1 Small House may complete the home milestone.")
 	_check(TutorialGuideScript.get_building_tutorial_milestone("industrial", "factory_small") == "factory", "Only the demonstrated Small Factory catalog entry may complete the factory milestone.")
 	_check(TutorialGuideScript.get_building_tutorial_milestone("commercial", "building_supplies") == "store", "Only Building Supplies may complete the supply-store milestone.")
 	_check(TutorialGuideScript.get_building_tutorial_milestone("industrial", "industrial_1") == "", "A different industrial building must not skip the Small Factory lesson.")
@@ -182,8 +182,8 @@ func _test_home_tutorial_contract() -> void:
 	_check(hud_source.contains("collect.disabled = false") and hud_source.contains("City Storage has no free slot for this finished product."), "A full warehouse must leave Collect tappable and route the shortage to the advisor.")
 	_check(hud_source.contains("star_button.disabled = false") and hud_source.contains("add_slot.disabled = component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS"), "Store Star and queue-slot actions must remain tappable when their only blocker is currency or Level.")
 	_check(hud_source.contains("The next queue slot costs %d SimCash") and hud_source.contains("This Store Star upgrade costs §%s"), "Store Star and queue-slot purchases must explain exact currency shortages through the advisor.")
-	_check(tutorial_source.contains('var option_id := "residential_1"') and tutorial_source.contains("choose Small House"), "The home tutorial must target the exact Level 1 Small House catalog ID and describe its real label.")
-	_check(not tutorial_source.contains('var option_id := "residential_villa"'), "The home tutorial must not target the nonexistent residential_villa catalog entry.")
+	_check(tutorial_source.contains('var option_id := "residential_villa"') and tutorial_source.contains("choose Small House"), "The home tutorial must target the exact Level 1 Small House catalog ID and describe its real label.")
+	_check(not tutorial_source.contains('var option_id := "residential_1"'), "The home tutorial must not target the legacy-only residential_1 save ID.")
 	_check(hud_source.contains('definition_category := "park" if category == "parks" else category') and hud_source.contains("str(type_id), title"), "The residential submenu must be populated from actual BuildManager type IDs rather than tutorial-invented IDs.")
 	_check(build_source.contains("signal building_placed(building_data: Dictionary)") and build_source.contains("building_placed.emit(data)"), "The first-home milestone must consume BuildManager's real successful-placement signal.")
 	var placement_start := build_source.find("func place_building(")
@@ -194,14 +194,14 @@ func _test_home_tutorial_contract() -> void:
 
 func _test_upgrade_tutorial_contract() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_upgrade_tutorial_contract")
-	_check(TutorialGuideScript.get_upgrade_tutorial_milestone("residential_1", 2) == "upgrade", "Completing the first Small House upgrade must satisfy the upgrade lesson.")
-	_check(TutorialGuideScript.get_upgrade_tutorial_milestone("residential_1", 6) == "upgrade", "Later completed stages of the same Small House must remain valid.")
-	_check(TutorialGuideScript.get_upgrade_tutorial_milestone("residential_1", 1) == "", "An unupgraded Small House must not complete the upgrade lesson.")
+	_check(TutorialGuideScript.get_upgrade_tutorial_milestone("residential_villa", 2) == "upgrade", "Completing the first Small House upgrade must satisfy the upgrade lesson.")
+	_check(TutorialGuideScript.get_upgrade_tutorial_milestone("residential_villa", 6) == "upgrade", "Later completed stages of the same Small House must remain valid.")
+	_check(TutorialGuideScript.get_upgrade_tutorial_milestone("residential_villa", 1) == "", "An unupgraded Small House must not complete the upgrade lesson.")
 	_check(TutorialGuideScript.get_upgrade_tutorial_milestone("residential_2", 2) == "", "Upgrading a different residential building must not skip the first-home lesson.")
 	_check(TutorialGuideScript.get_upgrade_tutorial_milestone("factory_small", 2) == "", "A factory upgrade must not complete the residential upgrade lesson.")
 	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
 	var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
-	_check(tutorial_source.contains('building.upgraded.connect(_on_tutorial_home_upgraded)') and tutorial_source.contains('str(building.get("building_type")) != "residential_1"'), "The tutorial must subscribe only to the exact starter home's real upgraded signal.")
+	_check(tutorial_source.contains('building.upgraded.connect(_on_tutorial_home_upgraded)') and tutorial_source.contains('str(building.get("building_type")) != "residential_villa"'), "The tutorial must subscribe only to the exact starter home's real upgraded signal.")
 	_check(not tutorial_source.contains("if str(BuildManager.building_types.get(type_id, {}).get(\"category\", \"\")) == \"residential\" and int(building.get(\"upgrade_stage\")) >= 2"), "The tutorial must not use broad residential-category polling to infer upgrade completion.")
 	var stage_update := building_source.find("upgrade_stage = int(upgrade_rewards.get(\"target_stage\"")
 	var completion_event := building_source.find("upgraded.emit(upgrade_stage)", stage_update)
@@ -438,7 +438,7 @@ func _test_factory_production_tutorial_contract() -> void:
 	_check(TutorialGuideScript.get_production_tutorial_milestone("unknown", "crafted", "") == "", "Unknown products must never complete production milestones.")
 	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
 	var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
-	_check(tutorial_source.contains('var option_id := "residential_1" if step_id == "home" else ("factory_small"') and tutorial_source.contains("choose Small Factory"), "The factory guide must point to the exact Small Factory catalog entry.")
+	_check(tutorial_source.contains('var option_id := "residential_villa" if step_id == "home" else ("factory_small"') and tutorial_source.contains("choose Small Factory"), "The factory guide must point to the exact Small Factory catalog entry.")
 	_check(building_source.contains("ProductionManager.item_collected.emit(collected_item, 1, building_type)") and building_source.contains("StorageManager.add_item(current_product, 1)"), "Legacy building collection must emit the source-aware event only after inventory insertion.")
 	var component_source := FileAccess.get_file_as_string("res://scripts/production/ProductionComponent.gd")
 	var manager_source := FileAccess.get_file_as_string("res://scripts/autoload/ProductionManager.gd")
@@ -735,6 +735,13 @@ func _test_store_building_identity_contract() -> void:
 		"fashion_store", "sports_shop", "toy_store", "restoration_office",
 		"farmers_store", "dessert_shop", "art_supplies", "restaurant_traditional"
 	]
+	var visible_residential_types: Array[String] = []
+	for type_id in BuildManager.building_types:
+		var definition: Dictionary = BuildManager.building_types[type_id]
+		if str(definition.get("category", "")) == "residential" and not bool(definition.get("legacy_only", false)):
+			visible_residential_types.append(str(type_id))
+	_check(visible_residential_types.size() == 12, "The player-facing residential submenu must show twelve distinct home types.")
+	_check(bool(BuildManager.building_types.get("residential_1", {}).get("legacy_only", false)) and bool(BuildManager.building_types.get("residential_2", {}).get("legacy_only", false)), "Legacy residential save IDs must remain load-compatible but stay hidden from the player-facing menu.")
 	var visual_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
 	var identity_start := visual_source.find("func _build_commercial_identity(")
 	var identity_end := visual_source.find("\nfunc ", identity_start + 1)
@@ -6732,7 +6739,7 @@ func _test_tutorial_guide_contract() -> void:
 					await get_tree().process_frame
 					await _tap_native_control(residential_button)
 					_check(str(hud.active_category) == "residential" and is_instance_valid(hud.submenu_scroll) and hud.submenu_scroll.visible, "A real touch on Residential must open its building submenu.")
-					var small_house_button := hud.find_child("residential_1", true, false) as Button
+					var small_house_button := hud.find_child("residential_villa", true, false) as Button
 					_check(small_house_button != null and not small_house_button.disabled and small_house_button.mouse_filter == Control.MOUSE_FILTER_PASS, "The Level 1 Small House catalog entry must be an enabled button that consumes its own touch events.")
 					if small_house_button != null:
 						# The submenu is created during the touch callback; allow Container layout
@@ -6750,7 +6757,7 @@ func _test_tutorial_guide_contract() -> void:
 							guide._update_finger_pointer()
 							_check(_finger_points_to_control(finger, catalog_build_button), "After choosing Small House, the finger must point to the real BUILD action.")
 							await _tap_native_control(catalog_build_button)
-							_check(BuildManager.is_placing and BuildManager.selected_building_type == "residential_1", "A real touch on BUILD must start Small House placement mode.")
+							_check(BuildManager.is_placing and BuildManager.selected_building_type == "residential_villa", "A real touch on BUILD must start Small House placement mode.")
 				BuildManager.cancel_placement()
 				hud._on_cancel_pressed()
 				guide.current_step = saved_guide_step
