@@ -8282,7 +8282,7 @@ func _run_gameplay_test() -> void:
 	var marker_ready_badge := marker_button.get_node_or_null("UpgradeReadyBadge") as Panel if marker_button != null else null
 	var marker_checkmark := marker_button.find_child("Checkmark", true, false) as Label if marker_button != null else null
 	_check(marker_button != null and marker_button.size == Vector2(42.0, 42.0), "The residential hard-hat touch target must remain 42 px while the artwork is reduced.")
-	_check(marker_helmet != null and marker_helmet.texture != null and marker_helmet.texture.resource_path.ends_with("hard_hat_3d.png") and marker_helmet.size == Vector2(26.25, 26.25), "The helmet artwork must use the dedicated transparent PNG at at 62.5% of its former size.")
+	_check(marker_helmet != null and marker_helmet.texture != null and marker_helmet.texture.resource_path.ends_with("hard_hat_3d.png") and marker_helmet.size == Vector2(36.0, 36.0), "The helmet artwork must use the dedicated transparent PNG at at 85.7% of the touch-target size.")
 	_check(marker_button != null and marker_button.texture_normal == null and marker_button.texture_hover == null and marker_button.texture_pressed == null, "The TextureButton must not stretch or duplicate the helmet artwork across interaction states.")
 	_check(marker_ready_badge != null and not marker_ready_badge.visible and marker_checkmark != null and marker_checkmark.text == "✓", "An underfunded home must keep its polished green readiness check hidden.")
 	var marker_badge_style := marker_ready_badge.get_theme_stylebox("panel") as StyleBoxFlat if marker_ready_badge != null else null
