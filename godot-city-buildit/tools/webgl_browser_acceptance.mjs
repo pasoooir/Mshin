@@ -178,11 +178,7 @@ const reloadGameFrameWithSyntheticAuth = async url => {
     const frame = document.getElementById('game-frame');
     frame.contentWindow.mshinCompleteAuthenticatedLoading();
     document.getElementById('mshin-google-signin-overlay')?.remove();
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'mshin-authenticated' },
-      origin: location.origin,
-      source: frame.contentWindow
-    }));
+    frame.contentWindow.parent.postMessage({ type: 'mshin-authenticated' }, location.origin);
   });
   await page.waitForFunction(() => {
     const frame = document.getElementById('game-frame');
@@ -345,15 +341,13 @@ await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
   frame.contentWindow.mshinCompleteAuthenticatedLoading?.();
   document.getElementById('mshin-google-signin-overlay')?.remove();
-  window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'mshin-authenticated' },
-    origin: location.origin,
-    source: frame.contentWindow
-  }));
+  frame.contentWindow.parent.postMessage({ type: 'mshin-authenticated' }, location.origin);
 });
+await page.waitForFunction(() => document.getElementById('game-frame')?.style.pointerEvents === 'auto', null, { timeout: 5000, polling: 50 });
 const completedLoading = await gameFrame.evaluate(frame => ({
   complete: frame.contentWindow?.__mshinAuthenticatedLoadingComplete === true,
-  splashRemoved: !frame.contentDocument?.getElementById('status')
+  splashRemoved: !frame.contentDocument?.getElementById('status'),
+  pointerEvents: frame.style.pointerEvents
 }));
 if (!completedLoading.complete || !completedLoading.splashRemoved) {
   throw new Error('Authenticated login must complete the loading bar to 100% and remove the splash: ' + JSON.stringify(completedLoading));
