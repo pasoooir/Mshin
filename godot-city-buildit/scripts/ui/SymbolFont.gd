@@ -4,8 +4,7 @@ const FONT: Font = preload("res://assets/fonts/NotoSansSymbols2-Regular.ttf")
 const FALLBACK_FONT: Font = preload("res://assets/fonts/DejaVuSans-Symbols.ttf")
 
 static func get_font() -> Font:
-	if FONT.get_fallbacks().is_empty():
-		FONT.set_fallbacks([FALLBACK_FONT])
+	FONT.set_fallbacks([FALLBACK_FONT])
 	return FONT
 
 const REQUIRED_CAMERA_GLYPHS: Array[int] = [
@@ -18,7 +17,7 @@ static func missing_required_glyphs() -> Array[int]:
 	get_font()
 	var missing: Array[int] = []
 	for codepoint in REQUIRED_CAMERA_GLYPHS:
-		if not FONT.has_char(codepoint):
+		if not FONT.has_char(codepoint) and not FALLBACK_FONT.has_char(codepoint):
 			missing.append(codepoint)
 	return missing
 
