@@ -778,7 +778,7 @@ func _build_top_hud() -> void:
 	right_stack.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	right_stack.anchor_left = 1.0
 	right_stack.anchor_right = 1.0
-	right_stack.offset_left = -276.0 * _ui_scale
+	right_stack.offset_left = -2100.0 * _ui_scale
 	right_stack.offset_right = -10.0 * _ui_scale
 	right_stack.offset_top = 8.0 * _ui_scale
 	right_stack.offset_bottom = 194.0 * _ui_scale
@@ -2239,7 +2239,7 @@ func _rebuild_service_warning_rows(active_specs: Array[Dictionary]) -> void:
 		button.pressed.connect(_on_service_warning_pressed.bind(service_id))
 	if is_instance_valid(_service_warning_scroll):
 		_service_warning_scroll.custom_minimum_size.y = minf(float(active_specs.size()) * 51.0, 255.0) * _ui_scale
-		service_warning_panel.offset_bottom = service_warning_panel.offset_top + 76.0 * _ui_scale + _service_warning_scroll.custom_minimum_size.y
+		service_warning_panel.offset_bottom = service_warning_panel.offset_top + 100.0 * _ui_scale + _service_warning_scroll.custom_minimum_size.y
 	var portrait := get_node_or_null("PersistentServiceWarnings/ServiceWarningContent/ServiceAdvisorPortrait") as TextureRect
 	if is_instance_valid(portrait):
 		portrait.custom_minimum_size.y = minf(maxf(110.0, 48.0 + float(active_specs.size()) * 51.0), 285.0) * _ui_scale
