@@ -8,7 +8,7 @@ var _camera_rig: Node = null
 func _ready() -> void:
 	var missing_glyphs: Array[int] = SYMBOL_FONT.missing_required_glyphs()
 	if not missing_glyphs.is_empty():
-		push_error("Shared symbol font is missing camera-control glyphs: " + str(missing_glyphs))
+		push_error("Shared symbol font is missing required UI glyphs: " + str(missing_glyphs))
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	anchor_left = 0.0
 	anchor_top = 0.0
