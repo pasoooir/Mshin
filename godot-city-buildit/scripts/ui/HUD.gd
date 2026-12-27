@@ -1329,6 +1329,8 @@ func _on_category_pressed(category: String) -> void:
 	if active_category == category and submenu_scroll and submenu_scroll.visible:
 		_close_build_menu()
 		return
+	if is_instance_valid(service_warning_panel):
+		service_warning_panel.hide()
 	_set_tool_modes_off()
 	BuildManager.cancel_placement()
 	_set_bulldozer_indicator(false)
