@@ -535,8 +535,13 @@ const inspectSkyPixels = async () => mobileCanvas.evaluate(async canvas => {
       if (r > 85 && r > g * 1.04 && g > b * 1.01) warmHorizon++;
     }
   }
+  const starX0 = Math.floor(sample.width * 0.40);
+  const starX1 = Math.floor(sample.width * 0.80);
+  const starWidth = starX1 - starX0;
+  const starHeight = starY1 - horizonY0;
+  const starMask = new Uint8Array(starWidth * starHeight);
   for (let y = horizonY0; y < starY1; y++) {
-    for (let x = Math.floor(sample.width * 0.40); x < Math.floor(sample.width * 0.80); x++) {
+    for (let x = starX0; x < starX1; x++) {
       const i = (y * sample.width + x) * 4;
       const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
       const up = ((y - 1) * sample.width + x) * 4;
@@ -544,11 +549,43 @@ const inspectSkyPixels = async () => mobileCanvas.evaluate(async canvas => {
       const left = (y * sample.width + x - 1) * 4;
       const right = (y * sample.width + x + 1) * 4;
       const localBlue = (pixels[up + 2] + pixels[down + 2] + pixels[left + 2] + pixels[right + 2]) * 0.25;
-      // Detect blue-white star pixels by local contrast in the sky.
-      if (r > 20 && g > 40 && b > 75 && b > r * 1.25 && b > g * 1.08 && b > localBlue + 18) starPixels++;
+      // SwiftShader may rasterize the same star into a different number of
+      // bright pixels across runner versions. Count coherent star blobs,
+      // not raw pixels, so antialiasing does not cause a false regression.
+      if (r > 20 && g > 40 && b > 75 && b > r * 1.25 && b > g * 1.08 && b > localBlue + 18) {
+        starMask[(y - horizonY0) * starWidth + (x - starX0)] = 1;
+        starPixels++;
+      }
     }
   }
-  return { blueRatio: blue / count, darkBlueRatio: darkBlue / count, whiteRatio: white / count, warmHorizonRatio: warmHorizon / horizonCount, starPixels, sample: { x0, x1, y0, y1, horizonY0, horizonY1 } };
+  let starClusters = 0;
+  const pending = [];
+  for (let index = 0; index < starMask.length; index++) {
+    if (starMask[index] !== 1) continue;
+    starMask[index] = 0;
+    pending.push(index);
+    let clusterSize = 0;
+    while (pending.length > 0) {
+      const current = pending.pop();
+      clusterSize++;
+      const cx = current % starWidth;
+      const cy = Math.floor(current / starWidth);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < 0 || nx >= starWidth || ny < 0 || ny >= starHeight) continue;
+          const neighbor = ny * starWidth + nx;
+          if (starMask[neighbor] === 1) {
+            starMask[neighbor] = 0;
+            pending.push(neighbor);
+          }
+        }
+      }
+    }
+    // Ignore isolated single-pixel noise; a visible star must form a blob.
+    if (clusterSize >= 2) starClusters++;
+  }
+  return { blueRatio: blue / count, darkBlueRatio: darkBlue / count, whiteRatio: white / count, warmHorizonRatio: warmHorizon / horizonCount, starPixels, starClusters, sample: { x0, x1, y0, y1, horizonY0, horizonY1 } };
 });
 const capture = async path => {
   stageLog('capturing ' + path);
@@ -1071,8 +1108,8 @@ for (const skyCase of skyTimeCases) {
   if (skyCase.label === 'noon' && skyMetrics.blueRatio < 0.60) {
     throw new Error('Noon sky lacks a visible blue gradient: ' + JSON.stringify(skyMetrics));
   }
-  if (skyCase.label === 'midnight' && (skyMetrics.darkBlueRatio < 0.60 || skyMetrics.starPixels < 12)) {
-    throw new Error('Midnight sky must be deep blue with visible stars: ' + JSON.stringify(skyMetrics));
+  if (skyCase.label === 'midnight' && (skyMetrics.darkBlueRatio < 0.60 || skyMetrics.starClusters < 3)) {
+    throw new Error('Midnight sky must be deep blue with at least three visible star clusters: ' + JSON.stringify(skyMetrics));
   }
   if ((skyCase.label === 'sunrise' || skyCase.label === 'sunset') && skyMetrics.warmHorizonRatio < 0.02) {
     throw new Error(skyCase.label + ' sky lacks warm twilight colors: ' + JSON.stringify(skyMetrics));
