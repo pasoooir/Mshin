@@ -4655,7 +4655,7 @@ func _collapse_residential_detail_panel() -> void:
 	var panel := _residential_expanded_panel
 	var modal := _residential_detail_modal
 	var backdrop := modal.get_node_or_null("ResidentialDetailBackdrop") as ColorRect
-	var target_global_position := _residential_expanded_parent.to_global(_residential_expanded_position) if is_instance_valid(_residential_expanded_parent) else _residential_expanded_global_position
+	var target_global_position: Vector2 = _residential_expanded_parent.to_global(_residential_expanded_position) if is_instance_valid(_residential_expanded_parent) else _residential_expanded_global_position
 	var target_position: Vector2 = modal.to_local(target_global_position)
 	var target_scale := _residential_expanded_scale
 	_residential_detail_tween = create_tween().set_parallel(true)
