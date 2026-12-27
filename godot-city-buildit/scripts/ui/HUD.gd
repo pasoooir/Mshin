@@ -5094,7 +5094,6 @@ func _on_residential_material_pressed(home: Building, item_id: String) -> void:
 func _highlight_production_item_card(item_id: String) -> void:
 	if not is_instance_valid(production_overlay):
 		return
-	await get_tree().process_frame
 	var grid := production_overlay.find_child("FactoryProductsGrid", true, false) as GridContainer
 	if not is_instance_valid(grid):
 		grid = production_overlay.find_child("StoreProductsGrid", true, false) as GridContainer
