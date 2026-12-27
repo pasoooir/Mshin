@@ -99,6 +99,7 @@ func _ready() -> void:
 	_test_storage_panel_layout_contract()
 	_test_production_store_catalog_integrity()
 	_test_store_building_identity_contract()
+	_test_zero_stock_procurement_navigation_contract()
 	_test_commercial_level_unlock_contract()
 	_test_residential_reward_contract()
 	_test_residential_construction_progress_math()
@@ -149,6 +150,19 @@ func _test_road_tutorial_phase_transitions() -> void:
 	var main_scene_source := FileAccess.get_file_as_string("res://scenes/main.tscn")
 	_check(main_scene_source.contains('[node name="CityInput" type="Node3D" parent="."]'), "The tutorial must resolve the actual CityInput node that owns the live Confirm and Cancel controls.")
 
+
+
+func _test_zero_stock_procurement_navigation_contract() -> void:
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	var supplier_source := FileAccess.get_file_as_string("res://scripts/autoload/CityDemandManager.gd")
+	_check(supplier_source.contains("ProductionManager.factory_materials.keys()") and supplier_source.contains("get_factory_material_ids(factory_type).has(item_id)"), "A missing raw material must resolve to a factory whose canonical catalog actually produces that material.")
+	_check(not supplier_source.contains('var target_type := "factory_small" if ProductionManager.raw_materials.has(item_id)'), "Raw materials must never fall back to an unrelated default factory.")
+	var handler_start := hud_source.find("func _on_residential_material_pressed")
+	var handler_end := hud_source.find("func _guide_to_missing_supplier", handler_start)
+	var handler := hud_source.substr(handler_start, handler_end - handler_start) if handler_start >= 0 and handler_end > handler_start else ""
+	_check(not handler.contains("_accept_production_drop") and handler.contains("_show_production_item_details"), "Opening a supplier from a zero-stock residential item must select the exact product without silently placing an order.")
+	_check(hud_source.contains("func _guide_to_missing_supplier") and hud_source.contains("func _pulse_procurement_catalog_target") and hud_source.contains("artwork.scale"), "A missing supplier must open its exact build category and visibly pulse the required catalog artwork.")
+	_check(hud_source.contains("ProcurementReturnToHome") and hud_source.contains("func _return_to_residential_upgrade") and hud_source.contains("open_residential_panel(home)"), "The supplier panel must provide a direct return to the originating residential upgrade plan.")
 
 
 func _test_home_tutorial_contract() -> void:
