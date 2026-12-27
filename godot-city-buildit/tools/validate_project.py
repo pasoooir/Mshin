@@ -2587,6 +2587,7 @@ if overlay_layer_errors:
 # Shared UI symbol-font coverage: scan every UI script, the native touch UI
 # router, and the main scene so newly introduced symbols cannot silently
 # escape the vendored font's required-glyph contract.
+symbol_font_errors = []
 symbol_font_path = ROOT / "scripts/ui/SymbolFont.gd"
 symbol_font_source = symbol_font_path.read_text(encoding="utf-8") if symbol_font_path.is_file() else ""
 bootstrap_source = (ROOT / "scripts/GameBootstrap.gd").read_text(encoding="utf-8")
@@ -2599,7 +2600,7 @@ font_assets = [
 ]
 for asset in font_assets:
     if not asset.is_file() or asset.stat().st_size == 0:
-        errors.append(f"Shared UI symbol-font asset or license is missing: {asset.relative_to(ROOT)}")
+        symbol_font_errors.append(f"Shared UI symbol-font asset or license is missing: {asset.relative_to(ROOT)}")
 for contract in [
     "const REQUIRED_UI_GLYPHS: Array[int]",
     "static func install_global_fallback() -> bool:",
@@ -2608,11 +2609,11 @@ for contract in [
     "ThemeDB.fallback_font",
 ]:
     if contract not in symbol_font_source:
-        errors.append(f"Shared UI symbol-font contract is missing: {contract}")
+        symbol_font_errors.append(f"Shared UI symbol-font contract is missing: {contract}")
 if "SymbolFontScript.install_global_fallback()" not in bootstrap_source:
-    errors.append("Global symbol fallback must be installed in GameBootstrap._enter_tree before UI children enter the tree")
+    symbol_font_errors.append("Global symbol fallback must be installed in GameBootstrap._enter_tree before UI children enter the tree")
 if "SymbolFontScript.add_fallback_to_font(CITY_CALLIGRAPHY_FONT)" not in city_banner_source:
-    errors.append("The independent Persian/Arabic city-name font must retain symbol fallback support")
+    symbol_font_errors.append("The independent Persian/Arabic city-name font must retain symbol fallback support")
 symbol_codepoints = {
     int(value, 16)
     for value in re.findall(r"0x([0-9A-Fa-f]{4,6})", symbol_font_source)
@@ -2630,10 +2631,10 @@ for ui_path in ui_source_paths:
             used_ui_symbols.add(ord(character))
 missing_ui_symbols = sorted(used_ui_symbols - symbol_codepoints)
 if missing_ui_symbols:
-    errors.append("UI symbol font contract does not cover every symbol used by forms/HUD: " + ", ".join(f"U+{value:04X}" for value in missing_ui_symbols))
-if errors:
+    symbol_font_errors.append("UI symbol font contract does not cover every symbol used by forms/HUD: " + ", ".join(f"U+{value:04X}" for value in missing_ui_symbols))
+if symbol_font_errors:
     print("UI SYMBOL FONT VALIDATION FAILED")
-    for error in errors:
+    for error in symbol_font_errors:
         print(error)
     sys.exit(1)
 
