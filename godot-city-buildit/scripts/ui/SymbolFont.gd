@@ -1,6 +1,6 @@
 extends RefCounted
 ## Shared symbol-only font resource. Language fonts remain independent.
-const FONT: Font = preload("res://assets/fonts/DejaVuSans-Symbols.ttf")
+const FONT: Font = preload("res://assets/fonts/NotoSansSymbols2-Regular.ttf")
 
 const REQUIRED_CAMERA_GLYPHS: Array[int] = [
 	0x21B6, # ANTICLOCKWISE TOP SEMICIRCLE ARROW
