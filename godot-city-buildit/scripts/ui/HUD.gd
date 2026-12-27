@@ -5082,7 +5082,8 @@ func _on_residential_material_pressed(home: Building, item_id: String) -> void:
 		status_label.text = "The registered supplier for %s is not a buildable factory or store." % item_name
 		return
 	_close_residential_panel()
-	_on_category_pressed(target_category)
+	if active_category != target_category or not is_instance_valid(submenu_scroll) or not submenu_scroll.visible:
+		_on_category_pressed(target_category)
 	_highlight_catalog_supplier_choice(target_type)
 	_show_building_info(target_type)
 	status_label.text = "Build %s to produce the missing %s. The exact supplier is highlighted in the construction catalog." % [
