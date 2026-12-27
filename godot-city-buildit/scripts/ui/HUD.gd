@@ -241,6 +241,13 @@ var _regional_trade_target_id := ""
 var _regional_trade_item_id := ""
 var _regional_trade_amount := 1
 var service_warning_label: Label
+var _service_warning_rows: VBoxContainer
+var _service_warning_scroll: ScrollContainer
+var _service_warning_dismissed := false
+var _service_warning_signature := ""
+var _service_warning_pulse_tween: Tween
+var _service_warning_pulse_target: Control
+var _service_warning_pulse_button: Button
 var _catalog_selected_type := ""
 var _unlock_advisor_root: Control
 var _unlock_advisor_title: Label
@@ -574,6 +581,9 @@ func _apply_responsive_layout() -> void:
 		var warning_width := minf(680.0, maxf(240.0, viewport_size.x - 24.0 * scale_factor))
 		service_warning_panel.offset_left = -warning_width * 0.5
 		service_warning_panel.offset_right = warning_width * 0.5
+		service_warning_panel.offset_top = 112.0 * scale_factor
+		var warning_rows_height := _service_warning_scroll.custom_minimum_size.y if is_instance_valid(_service_warning_scroll) else 0.0
+		service_warning_panel.offset_bottom = service_warning_panel.offset_top + 76.0 * scale_factor + warning_rows_height
 	if catalog_base_bar:
 		catalog_base_bar.anchor_left = 0.15
 		catalog_base_bar.anchor_right = 0.95
@@ -768,7 +778,7 @@ func _build_top_hud() -> void:
 	right_stack.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	right_stack.anchor_left = 1.0
 	right_stack.anchor_right = 1.0
-	right_stack.offset_left = -276.0 * _ui_scale
+	right_stack.offset_left = -2100.0 * _ui_scale
 	right_stack.offset_right = -10.0 * _ui_scale
 	right_stack.offset_top = 8.0 * _ui_scale
 	right_stack.offset_bottom = 194.0 * _ui_scale
@@ -1262,9 +1272,11 @@ func _finish_catalog_exit() -> void:
 	if is_instance_valid(submenu_scroll):
 		submenu_scroll.hide()
 	_apply_responsive_layout()
+	_update_service_warning_banner()
 
 
 func _close_build_menu() -> void:
+	_stop_service_warning_pulse()
 	_set_tool_modes_off()
 	BuildManager.cancel_placement()
 	_set_bulldozer_indicator(false)
@@ -1297,6 +1309,7 @@ func _close_build_menu() -> void:
 		toolbar.show()
 	if bottom_actions:
 		bottom_actions.show()
+	_update_service_warning_banner()
 
 
 func _set_active_category_visuals(category: String) -> void:
@@ -1312,9 +1325,12 @@ func _set_active_category_visuals(category: String) -> void:
 				icon.modulate = Color("#FFFFFF") if selected or category.is_empty() else Color("#C9D6DC")
 
 func _on_category_pressed(category: String) -> void:
+	_stop_service_warning_pulse()
 	if active_category == category and submenu_scroll and submenu_scroll.visible:
 		_close_build_menu()
 		return
+	if is_instance_valid(service_warning_panel):
+		service_warning_panel.hide()
 	_set_tool_modes_off()
 	BuildManager.cancel_placement()
 	_set_bulldozer_indicator(false)
@@ -1980,6 +1996,7 @@ func _on_submenu_option(category: String, option_id: String) -> void:
 		_show_submenu(active_category)
 		return
 	if option_id.begins_with("group_"):
+		_stop_service_warning_pulse()
 		var group_id := option_id.trim_prefix("group_")
 		var groups: Array = SERVICE_GROUPS if category == "services" else (PARK_GROUPS if category == "parks" else SPECIALIZATION_GROUPS)
 		for group in groups:
@@ -2079,30 +2096,198 @@ func _build_service_warning_banner() -> void:
 	service_warning_panel.offset_left = -320.0
 	service_warning_panel.offset_top = 112.0
 	service_warning_panel.offset_right = 320.0
-	service_warning_panel.offset_bottom = 164.0
-	service_warning_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	service_warning_panel.z_index = 20
+	service_warning_panel.offset_bottom = 300.0
+	service_warning_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	service_warning_panel.z_index = 70
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.30, 0.13, 0.035, 0.92)
-	panel_style.border_color = Color(0.95, 0.62, 0.20, 0.95)
-	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(9)
+	panel_style.bg_color = Color("#132D3B")
+	panel_style.border_color = Color("#E5AD4D")
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(14)
+	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.34)
+	panel_style.shadow_size = 10
+	panel_style.shadow_offset = Vector2(0.0, 4.0)
 	panel_style.content_margin_left = 12.0
 	panel_style.content_margin_right = 12.0
-	panel_style.content_margin_top = 6.0
-	panel_style.content_margin_bottom = 6.0
+	panel_style.content_margin_top = 10.0
+	panel_style.content_margin_bottom = 10.0
 	service_warning_panel.add_theme_stylebox_override("panel", panel_style)
+	add_child(service_warning_panel)
+
+	var panel_content := HBoxContainer.new()
+	panel_content.name = "ServiceWarningContent"
+	panel_content.add_theme_constant_override("separation", int(12.0 * _ui_scale))
+	panel_content.mouse_filter = Control.MOUSE_FILTER_PASS
+	service_warning_panel.add_child(panel_content)
+
+	var portrait := TextureRect.new()
+	portrait.name = "ServiceAdvisorPortrait"
+	portrait.texture = Icons.get_advisor_tex()
+	portrait.custom_minimum_size = Vector2(76.0, 132.0) * _ui_scale
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel_content.add_child(portrait)
+
+	var details := VBoxContainer.new()
+	details.name = "ServiceWarningDetails"
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	details.add_theme_constant_override("separation", int(6.0 * _ui_scale))
+	panel_content.add_child(details)
+
+	var header := HBoxContainer.new()
+	header.name = "ServiceWarningHeader"
+	header.alignment = BoxContainer.ALIGNMENT_CENTER
+	details.add_child(header)
 	service_warning_label = Label.new()
 	service_warning_label.name = "WarningText"
-	service_warning_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	service_warning_label.text = "CITY SERVICE ALERTS"
+	service_warning_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	service_warning_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	service_warning_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	service_warning_label.add_theme_color_override("font_color", Color(1.0, 0.91, 0.72))
-	service_warning_label.add_theme_font_size_override("font_size", 14)
-	service_warning_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	service_warning_panel.add_child(service_warning_label)
-	add_child(service_warning_panel)
+	service_warning_label.add_theme_color_override("font_color", Color("#FFE3A6"))
+	service_warning_label.add_theme_font_size_override("font_size", maxi(15, _popup_font_size(17)))
+	header.add_child(service_warning_label)
+	var close_button := Button.new()
+	close_button.name = "ServiceWarningsClose"
+	close_button.text = "×"
+	close_button.tooltip_text = "Dismiss current service alerts"
+	close_button.custom_minimum_size = Vector2(34.0, 32.0) * _ui_scale
+	close_button.focus_mode = Control.FOCUS_NONE
+	close_button.add_theme_font_size_override("font_size", maxi(22, _popup_font_size(25)))
+	close_button.add_theme_color_override("font_color", Color("#F7EAD2"))
+	close_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	close_button.add_theme_stylebox_override("hover", _toolbar_style(Color("#6B3C32"), Color("#F4C17A")))
+	close_button.pressed.connect(_dismiss_service_warning_panel)
+	header.add_child(close_button)
+
+	_service_warning_scroll = ScrollContainer.new()
+	_service_warning_scroll.name = "ServiceWarningRowsScroll"
+	_service_warning_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_service_warning_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_service_warning_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_service_warning_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	details.add_child(_service_warning_scroll)
+	_service_warning_rows = VBoxContainer.new()
+	_service_warning_rows.name = "ServiceWarningRows"
+	_service_warning_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_service_warning_rows.add_theme_constant_override("separation", int(5.0 * _ui_scale))
+	_service_warning_scroll.add_child(_service_warning_rows)
 	_update_service_warning_banner()
+
+func _dismiss_service_warning_panel() -> void:
+	_service_warning_dismissed = true
+	if is_instance_valid(service_warning_panel):
+		service_warning_panel.hide()
+
+func _rebuild_service_warning_rows(active_specs: Array[Dictionary]) -> void:
+	if not is_instance_valid(_service_warning_rows):
+		return
+	for child in _service_warning_rows.get_children():
+		_service_warning_rows.remove_child(child)
+		child.queue_free()
+	for spec in active_specs:
+		var service_id := str(spec.get("id", ""))
+		var service_label := str(spec.get("label", ""))
+		var affected := int(spec.get("count", 0))
+		var button := Button.new()
+		button.name = "ServiceAlert_" + service_id
+		button.custom_minimum_size = Vector2(0.0, 46.0) * _ui_scale
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.focus_mode = Control.FOCUS_ALL
+		button.mouse_filter = Control.MOUSE_FILTER_STOP
+		button.tooltip_text = "Open %s service options" % service_label
+		button.add_theme_stylebox_override("normal", _toolbar_style(Color("#F7F1E5"), Color("#C99A4D")))
+		button.add_theme_stylebox_override("hover", _toolbar_style(Color("#FFF7E5"), Color("#F2C56C")))
+		button.add_theme_stylebox_override("pressed", _toolbar_style(Color("#E9D7B5"), Color("#E8B34D")))
+		var row := HBoxContainer.new()
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 8.0 * _ui_scale
+		row.offset_right = -8.0 * _ui_scale
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", int(10.0 * _ui_scale))
+		button.add_child(row)
+		var icon := Icons.make_icon(str(spec.get("icon", service_id)), Vector2(38.0, 38.0) * _ui_scale)
+		icon.name = "ServiceAlertIcon"
+		row.add_child(icon)
+		var text_column := VBoxContainer.new()
+		text_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text_column.alignment = BoxContainer.ALIGNMENT_CENTER
+		text_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(text_column)
+		var message := Label.new()
+		message.text = "%d homes lack %s" % [affected, service_label]
+		message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		message.add_theme_color_override("font_color", Color("#263B49"))
+		message.add_theme_font_size_override("font_size", maxi(13, _popup_font_size(15)))
+		message.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		text_column.add_child(message)
+		var action_hint := Label.new()
+		action_hint.text = "Tap to open the related service"
+		action_hint.add_theme_color_override("font_color", Color("#71808A"))
+		action_hint.add_theme_font_size_override("font_size", maxi(10, _popup_font_size(11)))
+		action_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		text_column.add_child(action_hint)
+		var arrow := Label.new()
+		arrow.text = "›"
+		arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		arrow.add_theme_color_override("font_color", Color("#8C6428"))
+		arrow.add_theme_font_size_override("font_size", maxi(24, _popup_font_size(28)))
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(arrow)
+		_service_warning_rows.add_child(button)
+		button.pressed.connect(_on_service_warning_pressed.bind(service_id))
+	if is_instance_valid(_service_warning_scroll):
+		_service_warning_scroll.custom_minimum_size.y = minf(float(active_specs.size()) * 51.0, 255.0) * _ui_scale
+		service_warning_panel.offset_bottom = service_warning_panel.offset_top + 100.0 * _ui_scale + _service_warning_scroll.custom_minimum_size.y
+	var portrait := get_node_or_null("PersistentServiceWarnings/ServiceWarningContent/ServiceAdvisorPortrait") as TextureRect
+	if is_instance_valid(portrait):
+		portrait.custom_minimum_size.y = minf(maxf(110.0, 48.0 + float(active_specs.size()) * 51.0), 285.0) * _ui_scale
+
+func _on_service_warning_pressed(service_id: String) -> void:
+	var target_option := "group_" + service_id
+	var target_category := "services"
+	if service_id == "road":
+		target_category = "road"
+		target_option = "road_build"
+	if is_instance_valid(service_warning_panel):
+		service_warning_panel.hide()
+	_on_category_pressed(target_category)
+	call_deferred("_pulse_service_warning_target", target_option)
+
+func _pulse_service_warning_target(option_id: String) -> void:
+	await get_tree().process_frame
+	if not is_instance_valid(submenu):
+		return
+	var button := submenu.get_node_or_null(NodePath(option_id)) as Button
+	if not is_instance_valid(button):
+		return
+	_stop_service_warning_pulse()
+	var artwork := button.find_child("SubmenuArtwork", true, false) as Control
+	if not is_instance_valid(artwork):
+		return
+	_service_warning_pulse_button = button
+	_service_warning_pulse_target = artwork
+	button.grab_focus()
+	button.add_theme_stylebox_override("normal", _toolbar_style(Color("#FFF0C8"), Color("#F0B33F")))
+	button.add_theme_stylebox_override("hover", _toolbar_style(Color("#FFF5D9"), Color("#FFD36A")))
+	artwork.pivot_offset = artwork.size * 0.5
+	artwork.scale = Vector2.ONE
+	_service_warning_pulse_tween = create_tween().set_loops()
+	_service_warning_pulse_tween.tween_property(artwork, "scale", Vector2(1.18, 1.18), 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_service_warning_pulse_tween.tween_property(artwork, "scale", Vector2.ONE, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func _stop_service_warning_pulse() -> void:
+	if is_instance_valid(_service_warning_pulse_tween):
+		_service_warning_pulse_tween.kill()
+	_service_warning_pulse_tween = null
+	if is_instance_valid(_service_warning_pulse_target):
+		_service_warning_pulse_target.scale = Vector2.ONE
+	_service_warning_pulse_target = null
+	if is_instance_valid(_service_warning_pulse_button):
+		_service_warning_pulse_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		_service_warning_pulse_button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	_service_warning_pulse_button = null
 
 func _on_city_happiness_recalculated(average: float, _scores: Dictionary) -> void:
 	# Keep the visible percentage tied to the authoritative completed city
@@ -2115,8 +2300,42 @@ func _update_service_warning_banner() -> void:
 		return
 	var warning_data: Dictionary = HappinessManager.get_city_service_warnings()
 	var summary := str(warning_data.get("summary", ""))
+	var counts: Dictionary = warning_data.get("counts", {})
+	var warning_specs: Array[Dictionary] = [
+		{"id":"road", "label":"road access", "icon":"road"},
+		{"id":"power", "label":"power", "icon":"power"},
+		{"id":"water", "label":"water", "icon":"water"},
+		{"id":"sewage", "label":"sewage", "icon":"sewage"},
+		{"id":"waste", "label":"waste collection", "icon":"waste"},
+		{"id":"fire", "label":"fire coverage", "icon":"fire"},
+		{"id":"police", "label":"police coverage", "icon":"police"},
+		{"id":"health", "label":"health coverage", "icon":"health"}
+	]
+	var active_specs: Array[Dictionary] = []
+	var signature_parts := PackedStringArray()
+	for spec in warning_specs:
+		var service_id := str(spec.get("id", ""))
+		var affected := int(counts.get(service_id, 0))
+		if affected <= 0:
+			continue
+		var active_spec: Dictionary = spec.duplicate()
+		active_spec["count"] = affected
+		active_specs.append(active_spec)
+		signature_parts.append("%s:%d" % [service_id, affected])
+	var signature := "|".join(signature_parts)
+	if signature != _service_warning_signature:
+		_service_warning_signature = signature
+		_service_warning_dismissed = false
+		_rebuild_service_warning_rows(active_specs)
+	if summary.is_empty():
+		_service_warning_dismissed = false
 	service_warning_panel.visible = not summary.is_empty() and not _residential_focus_mode
-	service_warning_label.text = summary
+	service_warning_label.text = "CITY SERVICE ALERTS"
+	service_warning_label.tooltip_text = summary
+	if submenu_scroll != null and submenu_scroll.visible:
+		service_warning_panel.hide()
+	if _service_warning_dismissed:
+		service_warning_panel.hide()
 
 func _set_residential_focus_mode(enabled: bool) -> void:
 	_residential_focus_mode = enabled
@@ -2127,9 +2346,7 @@ func _set_residential_focus_mode(enabled: bool) -> void:
 	var citizen_feedback := get_tree().current_scene.get_node_or_null("CitizenFeedback") if get_tree().current_scene else null
 	if is_instance_valid(citizen_feedback) and citizen_feedback.has_method("set_residential_focus_mode"):
 		citizen_feedback.call("set_residential_focus_mode", enabled)
-	if is_instance_valid(service_warning_panel):
-		var warning_data: Dictionary = HappinessManager.get_city_service_warnings()
-		service_warning_panel.visible = not str(warning_data.get("summary", "")).is_empty() and not enabled
+	_update_service_warning_banner()
 
 func _update_all() -> void:
 	_on_level_changed(GameManager.level)

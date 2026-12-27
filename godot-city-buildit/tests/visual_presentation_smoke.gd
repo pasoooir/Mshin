@@ -140,6 +140,22 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Missing residential materials must never be grayscale or alpha-faded")
 		get_tree().quit(1)
 		return
+	for service_alert_contract in [
+		"service_warning_panel.mouse_filter = Control.MOUSE_FILTER_STOP",
+		"Icons.get_advisor_tex()",
+		"func _rebuild_service_warning_rows(active_specs: Array[Dictionary]) -> void:",
+		"button.pressed.connect(_on_service_warning_pressed.bind(service_id))",
+		"func _on_service_warning_pressed(service_id: String) -> void:",
+		"var target_option := \"group_\" + service_id",
+		"func _pulse_service_warning_target(option_id: String) -> void:",
+		"button.grab_focus()",
+		"Tween.TRANS_SINE",
+		"func _dismiss_service_warning_panel() -> void:"
+	]:
+		if not hud_source.contains(service_alert_contract):
+			push_error("[VisualPresentationSmoke] Interactive city service-alert contract is missing: " + service_alert_contract)
+			get_tree().quit(1)
+			return
 	for toolbar_contract in [
 		"var width := 116.0 * scale_factor",
 		"var toolbar_width := 116.0 * _ui_scale",
