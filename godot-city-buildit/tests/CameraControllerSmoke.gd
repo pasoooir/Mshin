@@ -27,9 +27,13 @@ func _run() -> void:
 	var probe_button := Button.new()
 	probe_button.text = all_ui_glyphs
 	add_child(probe_button)
+	var probe_line_edit := LineEdit.new()
+	probe_line_edit.text = all_ui_glyphs
+	add_child(probe_line_edit)
 	await get_tree().process_frame
 	_check(probe_label.get_theme_font("font").get_fallbacks().has(symbol_font), "Labels in every form inherit the global symbol fallback")
 	_check(probe_button.get_theme_font("font").get_fallbacks().has(symbol_font), "Buttons in every form inherit the global symbol fallback")
+	_check(probe_line_edit.get_theme_font("font").get_fallbacks().has(symbol_font), "LineEdit inputs in account and tutorial forms inherit the global symbol fallback")
 	var expansion_panel := Control.new()
 	expansion_panel.set_script(load("res://scripts/ui/LandExpansionPanel.gd"))
 	add_child(expansion_panel)
@@ -46,6 +50,7 @@ func _run() -> void:
 	_check(is_instance_valid(city_name_label) and city_name_label.get_theme_font("font").get_fallbacks().has(symbol_font), "the separate Persian/Arabic city-name font retains symbol fallback support")
 	probe_label.queue_free()
 	probe_button.queue_free()
+	probe_line_edit.queue_free()
 	expansion_panel.queue_free()
 	banner.queue_free()
 	var bootstrap_source := FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd")
