@@ -11,11 +11,36 @@ func _ready() -> void:
 func _run() -> void:
 	var symbol_font: Font = SymbolFontScript.get_font()
 	_check(symbol_font.get_fallbacks().has(SymbolFontScript.FALLBACK_FONT), "Noto Sans Symbols 2 links the vendored symbol fallback")
-	for codepoint in SymbolFontScript.REQUIRED_CAMERA_GLYPHS:
+	_check(SymbolFontScript.install_global_fallback(), "shared symbol font is installed as the global UI fallback")
+	_check(ThemeDB.fallback_font.get_fallbacks().has(symbol_font), "default UI font keeps its original face and adds the symbol fallback")
+	for codepoint in SymbolFontScript.REQUIRED_CAMERA_GLYPHS + SymbolFontScript.REQUIRED_UI_GLYPHS:
 		var available := SymbolFontScript.FONT.has_char(codepoint) or SymbolFontScript.FALLBACK_FONT.has_char(codepoint)
 		_check(available, "shared symbol font chain contains U+%04X" % codepoint)
-	_check(SymbolFontScript.has_required_glyphs(), "shared symbol font chain contains all camera-control glyphs")
-	_check(symbol_font.get_string_size("↶↷⌂", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 19).x > 0.0, "shared symbol font chain measures all three camera glyphs")
+	_check(SymbolFontScript.has_required_glyphs(), "shared symbol font chain contains every audited UI glyph")
+	var all_ui_glyphs := ""
+	for codepoint in SymbolFontScript.REQUIRED_CAMERA_GLYPHS + SymbolFontScript.REQUIRED_UI_GLYPHS:
+		all_ui_glyphs += String.chr(codepoint)
+	_check(symbol_font.get_string_size(all_ui_glyphs, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 19).x > 0.0, "shared symbol font measures the complete audited glyph set")
+	var probe_label := Label.new()
+	probe_label.text = all_ui_glyphs
+	add_child(probe_label)
+	var probe_button := Button.new()
+	probe_button.text = all_ui_glyphs
+	add_child(probe_button)
+	await get_tree().process_frame
+	_check(probe_label.get_theme_font("font").get_fallbacks().has(symbol_font), "Labels in every form inherit the global symbol fallback")
+	_check(probe_button.get_theme_font("font").get_fallbacks().has(symbol_font), "Buttons in every form inherit the global symbol fallback")
+	var banner := Control.new()
+	banner.set_script(load("res://scripts/ui/CityNameBanner.gd"))
+	add_child(banner)
+	await get_tree().process_frame
+	var city_name_label := banner.get_node_or_null("CityNameValue") as Label
+	_check(is_instance_valid(city_name_label) and city_name_label.get_theme_font("font").get_fallbacks().has(symbol_font), "the separate Persian/Arabic city-name font retains symbol fallback support")
+	probe_label.queue_free()
+	probe_button.queue_free()
+	banner.queue_free()
+	var bootstrap_source := FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd")
+	_check(bootstrap_source.contains("SymbolFontScript.install_global_fallback()"), "global symbol fallback is installed before scene children enter the tree")
 	var camera_controls_source := FileAccess.get_file_as_string("res://scripts/ui/CameraTouchControls.gd")
 	_check(camera_controls_source.contains('button.add_theme_font_override("font", SYMBOL_FONT.get_font())'), "camera controls use the shared symbol-only font chain")
 	var rig := Node3D.new()
