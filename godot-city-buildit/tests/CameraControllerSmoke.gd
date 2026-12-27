@@ -1,6 +1,7 @@
 extends Node
 
 const CameraControllerScript = preload("res://scripts/systems/CameraController.gd")
+const SymbolFontScript = preload("res://scripts/ui/SymbolFont.gd")
 
 var failures: int = 0
 
@@ -8,6 +9,9 @@ func _ready() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	_check(SymbolFontScript.has_required_glyphs(), "shared symbol font contains all camera-control glyphs")
+	var camera_controls_source := FileAccess.get_file_as_string("res://scripts/ui/CameraTouchControls.gd")
+	_check(camera_controls_source.contains('button.add_theme_font_override("font", SYMBOL_FONT.FONT)'), "camera controls use the shared symbol-only font")
 	var rig := Node3D.new()
 	rig.name = "CameraRig"
 	var orbit := Node3D.new()
