@@ -1739,10 +1739,19 @@ func _test_residential_detail_panel_expansion(hud: Node, home: Node) -> void:
 	if not is_instance_valid(rewards) or not is_instance_valid(services) or not is_instance_valid(rewards_heading) or not is_instance_valid(service_heading):
 		return
 	var camera_rig := get_tree().current_scene.get_node_or_null("CameraRig") if is_instance_valid(get_tree().current_scene) else null
-	for _focus_wait_frame in range(120):
-		if not is_instance_valid(camera_rig) or not bool(camera_rig.get("is_focus_animating")):
-			break
+	var previous_rewards_position: Vector2 = rewards.global_position
+	var previous_services_position: Vector2 = services.global_position
+	var stable_projection_frames := 0
+	for _focus_wait_frame in range(180):
 		await get_tree().process_frame
+		var focus_animating := is_instance_valid(camera_rig) and bool(camera_rig.get("is_focus_animating"))
+		var entrance_complete := absf(float(rewards.get_meta("entrance_offset_y", 0.0))) < 0.1 and absf(float(services.get_meta("entrance_offset_y", 0.0))) < 0.1
+		var projection_stable := rewards.global_position.distance_to(previous_rewards_position) < 0.05 and services.global_position.distance_to(previous_services_position) < 0.05
+		stable_projection_frames = stable_projection_frames + 1 if not focus_animating and entrance_complete and projection_stable else 0
+		previous_rewards_position = rewards.global_position
+		previous_services_position = services.global_position
+		if stable_projection_frames >= 4:
+			break
 	var rewards_parent := rewards.get_parent()
 	var services_parent := services.get_parent()
 	var rewards_global_position := rewards.global_position
