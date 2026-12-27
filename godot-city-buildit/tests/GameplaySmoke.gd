@@ -1757,6 +1757,7 @@ func _test_residential_detail_panel_expansion(hud: Node, home: Node) -> void:
 	if is_instance_valid(close_button):
 		await _tap_native_control(close_button)
 	await get_tree().create_timer(0.34).timeout
+	print("[ResidentialDetailTestDebug] rewards_before=%s rewards_after=%s services_before=%s services_after=%s rewards_rect=%s services_rect=%s heading_rect=%s" % [str(rewards_global_position), str(rewards.global_position), str(services_global_position), str(services.global_position), str(rewards.get_global_rect()), str(services.get_global_rect()), str(service_heading.get_global_rect())])
 	_check(not is_instance_valid(hud._residential_expanded_panel) and rewards.get_parent() == rewards_parent, "Close must restore the Rewards panel to its original parent.")
 	_check(rewards.global_position.distance_to(rewards_global_position) < 1.0, "Close must restore the Rewards panel to its exact original screen position.")
 	await _tap_native_control(service_heading)
