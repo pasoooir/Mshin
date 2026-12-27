@@ -37,7 +37,7 @@ func _ready() -> void:
 
 	_eyebrow_label = Label.new()
 	_eyebrow_label.name = "CityBannerEyebrow"
-	_eyebrow_label.text = "✦   YOUR CITY   ✦"
+	_eyebrow_label.text = "Y O U R   C I T Y"
 	_eyebrow_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_eyebrow_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_eyebrow_label.add_theme_font_size_override("font_size", 9)
