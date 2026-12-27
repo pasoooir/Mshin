@@ -2,6 +2,7 @@ extends Control
 ## Compact, explicit camera controls. Touch users never need a stationary-finger gesture.
 
 const BUTTON_SIZE := Vector2(38.0, 36.0)
+const SYMBOL_FONT = preload("res://scripts/ui/SymbolFont.gd")
 var _camera_rig: Node = null
 
 func _ready() -> void:
@@ -46,6 +47,7 @@ func _add_button(parent: HBoxContainer, caption: String, hint: String, action: C
 	button.custom_minimum_size = BUTTON_SIZE
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.add_theme_font_override("font", SYMBOL_FONT.FONT)
 	button.add_theme_font_size_override("font_size", 19)
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color(0.12, 0.19, 0.25, 0.72)
