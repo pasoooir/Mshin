@@ -2618,6 +2618,14 @@ symbol_codepoints = {
     int(value, 16)
     for value in re.findall(r"0x([0-9A-Fa-f]{4,6})", symbol_font_source)
 }
+# Any explicit per-control font override bypasses ThemeDB's default font.
+# Require such overrides to opt into the shared symbol chain or explicitly add
+# it to their language font before assigning the font.
+for script_path in (ROOT / "scripts").rglob("*.gd"):
+    for line in script_path.read_text(encoding="utf-8").splitlines():
+        if 'add_theme_font_override("font"' in line and "SYMBOL_FONT.get_font()" not in line and "CITY_CALLIGRAPHY_FONT" not in line:
+            symbol_font_errors.append(f"Custom UI font override must include the shared symbol fallback: {script_path.relative_to(ROOT)}")
+
 ui_source_paths = list((ROOT / "scripts/ui").glob("*.gd")) + [
     ROOT / "scripts/systems/CityInput.gd",
     ROOT / "scenes/main.tscn",
