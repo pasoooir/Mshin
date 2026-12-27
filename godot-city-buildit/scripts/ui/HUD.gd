@@ -557,6 +557,19 @@ func _apply_responsive_layout() -> void:
 		submenu_control.offset_right = 0.0
 		submenu_control.offset_top = -202.0 * scale_factor
 		submenu_control.offset_bottom = -8.0 * scale_factor
+	# Keep the three currency capsules constrained to their intended top-right
+	# footprint. The service-warning panel is a separate overlay and must never
+	# change the currency stack's available width.
+	var currency_stack := get_node_or_null("TopHUD/TopRightCurrencies") as Control
+	if currency_stack:
+		currency_stack.anchor_left = 1.0
+		currency_stack.anchor_right = 1.0
+		currency_stack.anchor_top = 0.0
+		currency_stack.anchor_bottom = 0.0
+		currency_stack.offset_left = -276.0 * scale_factor
+		currency_stack.offset_right = -10.0 * scale_factor
+		currency_stack.offset_top = 8.0 * scale_factor
+		currency_stack.offset_bottom = 194.0 * scale_factor
 	var toolbar := get_node_or_null("RightToolbar") as Control
 	if toolbar:
 		# Keep the right rail above the horizontally scrolling building catalog
@@ -778,7 +791,7 @@ func _build_top_hud() -> void:
 	right_stack.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	right_stack.anchor_left = 1.0
 	right_stack.anchor_right = 1.0
-	right_stack.offset_left = -2100.0 * _ui_scale
+	right_stack.offset_left = -276.0 * _ui_scale
 	right_stack.offset_right = -10.0 * _ui_scale
 	right_stack.offset_top = 8.0 * _ui_scale
 	right_stack.offset_bottom = 194.0 * _ui_scale
