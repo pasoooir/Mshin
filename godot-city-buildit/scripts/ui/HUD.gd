@@ -181,6 +181,14 @@ var _residential_navigation_buttons: Array[Button] = []
 var _residential_navigation_label: Label = null
 var _residential_navigation_transitioning := false
 var _residential_navigation_rebuilding := false
+var _residential_expanded_panel: Control = null
+var _residential_expanded_parent: Control = null
+var _residential_expanded_index := -1
+var _residential_expanded_position := Vector2.ZERO
+var _residential_expanded_size := Vector2.ZERO
+var _residential_expanded_scale := Vector2.ONE
+var _residential_detail_modal: Control = null
+var _residential_detail_tween: Tween = null
 var _touch_selected_production_item := ""
 var _touch_selected_production_building_id := 0
 var _production_touch_drag_active := false
@@ -4428,6 +4436,8 @@ func _update_production_orbit_projection() -> void:
 
 
 func _update_residential_orbit_projection() -> void:
+	if is_instance_valid(_residential_expanded_panel):
+		return
 	if not is_instance_valid(_residential_building):
 		return
 	var camera := get_viewport().get_camera_3d()
@@ -4517,6 +4527,132 @@ func _update_residential_orbit_projection() -> void:
 		_residential_service_panel.pivot_offset = _residential_service_panel.size * 0.5
 		_residential_service_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.6 + 0.8))
 	_update_residential_drop_feedback(_residential_drag_pointer if _residential_dragging else Vector2(-10000, -10000))
+
+
+func _connect_residential_detail_clicks(root: Control) -> void:
+	if not is_instance_valid(root):
+		return
+	_connect_residential_detail_clicks_recursive(root, root)
+
+
+func _connect_residential_detail_clicks_recursive(node: Node, panel: Control) -> void:
+	for child in node.get_children():
+		if child is Button:
+			continue
+		if child is Control:
+			var control := child as Control
+			control.gui_input.connect(_on_residential_detail_panel_input.bind(panel))
+		_connect_residential_detail_clicks_recursive(child, panel)
+
+
+func _on_residential_detail_panel_input(event: InputEvent, panel: Control) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_expand_residential_detail_panel(panel)
+		get_viewport().set_input_as_handled()
+
+
+func _expand_residential_detail_panel(panel: Control) -> void:
+	if not is_instance_valid(panel) or is_instance_valid(_residential_expanded_panel):
+		return
+	if panel != _residential_rewards_panel and panel != _residential_service_panel:
+		return
+	var parent := panel.get_parent() as Control
+	if not is_instance_valid(parent):
+		return
+	_residential_expanded_panel = panel
+	_residential_expanded_parent = parent
+	_residential_expanded_index = panel.get_index()
+	_residential_expanded_position = panel.position
+	_residential_expanded_size = panel.size
+	_residential_expanded_scale = panel.scale
+	var viewport_size := get_viewport().get_visible_rect().size
+	var modal := Control.new()
+	modal.name = "ResidentialDetailModal"
+	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal.z_index = 80
+	modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	residential_overlay.add_child(modal)
+	_residential_detail_modal = modal
+	var backdrop := ColorRect.new()
+	backdrop.name = "ResidentialDetailBackdrop"
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.008, 0.018, 0.03, 0.0)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	modal.add_child(backdrop)
+	var close_button := Button.new()
+	close_button.name = "ResidentialDetailClose"
+	close_button.text = "×  CLOSE"
+	close_button.custom_minimum_size = Vector2(112, 48)
+	close_button.add_theme_font_size_override("font_size", 18)
+	close_button.add_theme_color_override("font_color", Color.WHITE)
+	close_button.add_theme_stylebox_override("normal", _toolbar_style(Color("#B83E4A"), Color("#FFD8DC")))
+	close_button.add_theme_stylebox_override("hover", _toolbar_style(Color("#D65360"), Color.WHITE))
+	close_button.pressed.connect(_collapse_residential_detail_panel)
+	close_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	close_button.offset_left = -128
+	close_button.offset_top = 12
+	close_button.offset_right = -12
+	close_button.offset_bottom = 60
+	modal.add_child(close_button)
+	var old_global := panel.global_position
+	parent.remove_child(panel)
+	modal.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	panel.position = old_global
+	panel.size = _residential_expanded_size
+	panel.scale = _residential_expanded_scale
+	panel.z_index = 2
+	panel.pivot_offset = panel.size * 0.5
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var max_width := viewport_size.x * 0.84
+	var max_height := viewport_size.y * 0.78
+	var factor := minf(2.35, minf(max_width / maxf(panel.size.x, 1.0), max_height / maxf(panel.size.y, 1.0)))
+	var target_scale := _residential_expanded_scale * factor
+	var target_position := (viewport_size - panel.size * target_scale) * 0.5
+	backdrop.modulate.a = 0.0
+	_residential_detail_tween = create_tween().set_parallel(true)
+	_residential_detail_tween.tween_property(backdrop, "color:a", 0.68, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_residential_detail_tween.tween_property(panel, "position", target_position, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_residential_detail_tween.tween_property(panel, "scale", target_scale, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _collapse_residential_detail_panel() -> void:
+	if not is_instance_valid(_residential_expanded_panel) or not is_instance_valid(_residential_detail_modal):
+		return
+	if is_instance_valid(_residential_detail_tween):
+		_residential_detail_tween.kill()
+	var panel := _residential_expanded_panel
+	var modal := _residential_detail_modal
+	var backdrop := modal.get_node_or_null("ResidentialDetailBackdrop") as ColorRect
+	var target_position := _residential_expanded_position
+	var target_scale := _residential_expanded_scale
+	_residential_detail_tween = create_tween().set_parallel(true)
+	_residential_detail_tween.tween_property(panel, "position", target_position, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_residential_detail_tween.tween_property(panel, "scale", target_scale, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if is_instance_valid(backdrop):
+		_residential_detail_tween.tween_property(backdrop, "color:a", 0.0, 0.22)
+	_residential_detail_tween.chain().tween_callback(_restore_residential_detail_panel)
+
+
+func _restore_residential_detail_panel() -> void:
+	if is_instance_valid(_residential_expanded_panel) and is_instance_valid(_residential_expanded_parent):
+		var panel := _residential_expanded_panel
+		var modal := _residential_detail_modal
+		if is_instance_valid(modal):
+			modal.remove_child(panel)
+		_residential_expanded_parent.add_child(panel)
+		_residential_expanded_parent.move_child(panel, clampi(_residential_expanded_index, 0, _residential_expanded_parent.get_child_count() - 1))
+		panel.position = _residential_expanded_position
+		panel.size = _residential_expanded_size
+		panel.scale = _residential_expanded_scale
+		panel.z_index = 32
+	if is_instance_valid(_residential_detail_modal):
+		_residential_detail_modal.queue_free()
+	_residential_expanded_panel = null
+	_residential_expanded_parent = null
+	_residential_expanded_index = -1
+	_residential_detail_modal = null
+	_residential_detail_tween = null
 
 
 func _ensure_residential_drop_highlight() -> void:
@@ -5260,6 +5396,7 @@ func open_residential_panel(building: Building) -> void:
 	var rewards_panel := PanelContainer.new()
 	rewards_panel.name = "ResidentialRewardsPanel"
 	_residential_rewards_panel = rewards_panel
+	_connect_residential_detail_clicks(rewards_panel)
 	rewards_panel.custom_minimum_size = Vector2(residential_panel_width, 128.0 * _ui_scale)
 	rewards_panel.add_theme_stylebox_override("panel", _residential_rewards_style())
 	content_row.add_child(rewards_panel)
@@ -5583,6 +5720,7 @@ func open_residential_panel(building: Building) -> void:
 			service_column.add_child(service_row)
 	residential_overlay.add_child(service_panel)
 	_residential_service_panel = service_panel
+	_connect_residential_detail_clicks(service_panel)
 
 	# Keep Rewards genuinely compact: only the three reward values stay in the
 	# upper card. Move the live upgrade/progress actions into Service Demand.
@@ -6323,6 +6461,10 @@ func _get_residential_utility_load_preview(building: Building) -> String:
 func _close_residential_panel() -> void:
 	if _residential_navigation_transitioning and not _residential_navigation_rebuilding:
 		return
+	if is_instance_valid(_residential_expanded_panel):
+		if is_instance_valid(_residential_detail_tween):
+			_residential_detail_tween.kill()
+		_restore_residential_detail_panel()
 	_set_residential_focus_mode(false)
 	_set_residential_spotlight_darkness(0.0)
 	_residential_spotlight = null
