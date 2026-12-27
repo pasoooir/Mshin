@@ -4435,6 +4435,7 @@ func _update_production_orbit_projection() -> void:
 		button.visible = true
 
 
+func _update_residential_orbit_projection() -> void:
 	if is_instance_valid(_residential_expanded_panel):
 		return
 	if not is_instance_valid(_residential_building):
@@ -4531,19 +4532,17 @@ func _update_production_orbit_projection() -> void:
 func _connect_residential_detail_clicks(root: Control) -> void:
 	if not is_instance_valid(root):
 		return
-	root.mouse_filter = Control.MOUSE_FILTER_STOP
-	root.gui_input.connect(_on_residential_detail_panel_input.bind(root))
-	_connect_residential_detail_clicks_recursive(root)
+	_connect_residential_detail_clicks_recursive(root, root)
 
 
-func _connect_residential_detail_clicks_recursive(node: Node) -> void:
+func _connect_residential_detail_clicks_recursive(node: Node, panel: Control) -> void:
 	for child in node.get_children():
 		if child is Button:
 			continue
 		if child is Control:
 			var control := child as Control
-			control.gui_input.connect(_on_residential_detail_panel_input.bind(_residential_rewards_panel if _residential_rewards_panel == control or _residential_rewards_panel.is_ancestor_of(control) else _residential_service_panel))
-		_connect_residential_detail_clicks_recursive(child)
+			control.gui_input.connect(_on_residential_detail_panel_input.bind(panel))
+		_connect_residential_detail_clicks_recursive(child, panel)
 
 
 func _on_residential_detail_panel_input(event: InputEvent, panel: Control) -> void:
