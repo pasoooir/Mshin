@@ -1771,13 +1771,10 @@ func _test_residential_detail_panel_expansion(hud: Node, home: Node) -> void:
 	if is_instance_valid(close_button):
 		await _tap_native_control(close_button)
 	await get_tree().create_timer(0.34).timeout
-	print("[ResidentialDetailTestDebug] rewards_before=%s rewards_after=%s services_before=%s services_after=%s rewards_rect=%s services_rect=%s heading_rect=%s" % [str(rewards_global_position), str(rewards.global_position), str(services_global_position), str(services.global_position), str(rewards.get_global_rect()), str(services.get_global_rect()), str(service_heading.get_global_rect())])
 	_check(not is_instance_valid(hud._residential_expanded_panel) and rewards.get_parent() == rewards_parent, "Close must restore the Rewards panel to its original parent.")
 	_check(rewards.global_position.distance_to(rewards_global_position) < 1.0, "Close must restore the Rewards panel to its exact original screen position.")
-	print("[ResidentialDetailServiceTapDebug] rewards=%s services=%s heading=%s" % [str(rewards.get_global_rect()), str(services.get_global_rect()), str(service_heading.get_global_rect())])
 	await _tap_native_control(service_heading)
 	await get_tree().process_frame
-	print("[ResidentialDetailServiceTapDebug] expanded=%s" % [hud._residential_expanded_panel.name if is_instance_valid(hud._residential_expanded_panel) else "none"])
 	_check(hud._residential_expanded_panel == services and is_instance_valid(hud._residential_detail_modal), "Touching the Service panel's non-action area must open that panel independently.")
 	close_button = hud.find_child("ResidentialDetailClose", true, false) as Button
 	if is_instance_valid(close_button):
@@ -8475,6 +8472,10 @@ func _run_gameplay_test() -> void:
 	await get_tree().process_frame
 	var funded_upgrade_button := production_hud.residential_overlay.find_child("ResidentialUpgradeButton", true, false) as Button
 	_check(funded_upgrade_button != null and funded_upgrade_button.disabled and funded_upgrade_button.text == "DRAG MATERIALS TO HOME", "A fully funded home must still require the player to drag every material onto the home before upgrading.")
+	# Reconcile the independent stage-2 test home before capturing the city-wide baseline;
+	# the periodic HappinessManager refresh otherwise adds its residents during this assertion window.
+	HappinessManager.recalculate_city()
+	await get_tree().process_frame
 	var population_before_upgrade: int = int(home.current_population) if home != null else 0
 	var city_population_before_upgrade := GameManager.population
 	var residential_drop_camera := get_viewport().get_camera_3d()
@@ -8494,7 +8495,6 @@ func _run_gameplay_test() -> void:
 	_check(home != null and home.upgrade_in_progress, "Delivering every required material to the home must start its upgrade automatically.")
 	_check(StorageManager.get_count("metal") == 0 and StorageManager.get_count("nails") == 0, "The complete residential bill of materials must be consumed exactly once when the final material is delivered.")
 	_check(home != null and home.upgrade_in_progress and home.upgrade_stage == 1, "House upgrade must enter a short scaffold phase before changing its level.")
-	print("[ResidentialUpgradePopulationDebug] home_valid=%s home_population=%s baseline_home=%s city_population=%s baseline_city=%s in_progress=%s stage=%s remaining=%s" % [str(is_instance_valid(home)), str(home.current_population if is_instance_valid(home) else -1), str(population_before_upgrade), str(GameManager.population), str(city_population_before_upgrade), str(home.upgrade_in_progress if is_instance_valid(home) else false), str(home.upgrade_stage if is_instance_valid(home) else -1), str(home.get_upgrade_remaining_seconds() if is_instance_valid(home) else -1)])
 	_check(home != null and home.current_population == population_before_upgrade and GameManager.population == city_population_before_upgrade, "Residential population must not change before the upgrade animation completes.")
 	_check(home != null and home.get_upgrade_remaining_seconds() > 0, "Residential upgrade must expose a persisted remaining-time value.")
 	_check(home != null and home.upgrade_finish_unix - int(Time.get_unix_time_from_system()) <= 5 and home.upgrade_finish_unix - int(Time.get_unix_time_from_system()) > 0, "Stage 1 residential construction must run for the configured five-second minimum instead of instant replacement.")
