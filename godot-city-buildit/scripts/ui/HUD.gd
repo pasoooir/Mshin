@@ -2970,6 +2970,7 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 	header.add_theme_stylebox_override("panel", _toolbar_style(Color("#123F59"), Color("#2F7898")))
 	root.add_child(header)
 	var header_row := HBoxContainer.new()
+	header_row.name = "ProductionHeaderRow"
 	header_row.add_theme_constant_override("separation", 10)
 	header.add_child(header_row)
 	var icon := Icons.make_icon(str(component.factory_type), Vector2(52, 52) * _ui_scale)
@@ -3337,6 +3338,7 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 	header_margin.add_theme_constant_override("margin_bottom", 7)
 	header.add_child(header_margin)
 	var header_row := HBoxContainer.new()
+	header_row.name = "ProductionHeaderRow"
 	header_row.add_theme_constant_override("separation", 10)
 	header_margin.add_child(header_row)
 	var icon := Icons.make_icon(building.building_type, Vector2(42, 42) * _ui_scale)
@@ -5167,7 +5169,7 @@ func _add_procurement_return_button() -> void:
 		header = production_panel.find_child("StoreProductionHeader", true, false)
 	if not is_instance_valid(header):
 		return
-	var header_row := header.find_child("HBoxContainer", true, false) as HBoxContainer
+	var header_row := header.find_child("ProductionHeaderRow", true, false) as HBoxContainer
 	if not is_instance_valid(header_row):
 		return
 	if is_instance_valid(header_row.find_child("ProcurementReturnToHome", false, false)):
