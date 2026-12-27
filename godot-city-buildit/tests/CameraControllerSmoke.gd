@@ -30,6 +30,14 @@ func _run() -> void:
 	await get_tree().process_frame
 	_check(probe_label.get_theme_font("font").get_fallbacks().has(symbol_font), "Labels in every form inherit the global symbol fallback")
 	_check(probe_button.get_theme_font("font").get_fallbacks().has(symbol_font), "Buttons in every form inherit the global symbol fallback")
+	var expansion_panel := Control.new()
+	expansion_panel.set_script(load("res://scripts/ui/LandExpansionPanel.gd"))
+	add_child(expansion_panel)
+	await get_tree().process_frame
+	expansion_panel.call("_rebuild_panel")
+	await get_tree().process_frame
+	var expansion_confirm := expansion_panel.find_child("ConfirmLandExpansion", true, false) as Button
+	_check(is_instance_valid(expansion_confirm) and expansion_confirm.text.contains("✓") and expansion_confirm.get_theme_font("font").get_fallbacks().has(symbol_font), "Expand City Area confirm control renders its check glyph through the shared fallback")
 	var banner := Control.new()
 	banner.set_script(load("res://scripts/ui/CityNameBanner.gd"))
 	add_child(banner)
@@ -38,6 +46,7 @@ func _run() -> void:
 	_check(is_instance_valid(city_name_label) and city_name_label.get_theme_font("font").get_fallbacks().has(symbol_font), "the separate Persian/Arabic city-name font retains symbol fallback support")
 	probe_label.queue_free()
 	probe_button.queue_free()
+	expansion_panel.queue_free()
 	banner.queue_free()
 	var bootstrap_source := FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd")
 	_check(bootstrap_source.contains("SymbolFontScript.install_global_fallback()"), "global symbol fallback is installed before scene children enter the tree")
