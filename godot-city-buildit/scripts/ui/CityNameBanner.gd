@@ -2,6 +2,7 @@ extends Control
 
 # Calligraphic font keeps Persian/Arabic shaping elegant while retaining Latin coverage.
 const CITY_CALLIGRAPHY_FONT = preload("res://assets/fonts/NotoNaskhArabic[wght].ttf")
+const SymbolFontScript = preload("res://scripts/ui/SymbolFont.gd")
 
 const PEARL := Color("#FFFDF8")
 const PEARL_HIGHLIGHT := Color("#FFFFFF")
@@ -52,6 +53,7 @@ func _ready() -> void:
 	_city_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_city_label.text_direction = Control.TEXT_DIRECTION_AUTO
 	_city_label.clip_text = true
+	SymbolFontScript.add_fallback_to_font(CITY_CALLIGRAPHY_FONT)
 	_city_label.add_theme_font_override("font", CITY_CALLIGRAPHY_FONT)
 	_city_label.add_theme_color_override("font_color", DEEP_TEAL)
 	_city_label.add_theme_color_override("font_shadow_color", Color(1.0, 1.0, 1.0, 0.9))
