@@ -1,6 +1,7 @@
 extends Node
 
 const CameraControllerScript = preload("res://scripts/systems/CameraController.gd")
+const SymbolFontScript = preload("res://scripts/ui/SymbolFont.gd")
 
 var failures: int = 0
 
@@ -8,6 +9,15 @@ func _ready() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	var symbol_font: Font = SymbolFontScript.get_font()
+	_check(symbol_font.get_fallbacks().has(SymbolFontScript.FALLBACK_FONT), "Noto Sans Symbols 2 links the vendored symbol fallback")
+	for codepoint in SymbolFontScript.REQUIRED_CAMERA_GLYPHS:
+		var available := SymbolFontScript.FONT.has_char(codepoint) or SymbolFontScript.FALLBACK_FONT.has_char(codepoint)
+		_check(available, "shared symbol font chain contains U+%04X" % codepoint)
+	_check(SymbolFontScript.has_required_glyphs(), "shared symbol font chain contains all camera-control glyphs")
+	_check(symbol_font.get_string_size("↶↷⌂", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 19).x > 0.0, "shared symbol font chain measures all three camera glyphs")
+	var camera_controls_source := FileAccess.get_file_as_string("res://scripts/ui/CameraTouchControls.gd")
+	_check(camera_controls_source.contains('button.add_theme_font_override("font", SYMBOL_FONT.get_font())'), "camera controls use the shared symbol-only font chain")
 	var rig := Node3D.new()
 	rig.name = "CameraRig"
 	var orbit := Node3D.new()

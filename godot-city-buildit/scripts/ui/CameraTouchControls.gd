@@ -6,8 +6,9 @@ const SYMBOL_FONT = preload("res://scripts/ui/SymbolFont.gd")
 var _camera_rig: Node = null
 
 func _ready() -> void:
-	if not SYMBOL_FONT.has_required_glyphs():
-		push_error("Shared symbol font is missing one or more camera-control glyphs.")
+	var missing_glyphs: Array[int] = SYMBOL_FONT.missing_required_glyphs()
+	if not missing_glyphs.is_empty():
+		push_error("Shared symbol font is missing camera-control glyphs: " + str(missing_glyphs))
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	anchor_left = 0.0
 	anchor_top = 0.0
@@ -49,7 +50,7 @@ func _add_button(parent: HBoxContainer, caption: String, hint: String, action: C
 	button.custom_minimum_size = BUTTON_SIZE
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
-	button.add_theme_font_override("font", SYMBOL_FONT.FONT)
+	button.add_theme_font_override("font", SYMBOL_FONT.get_font())
 	button.add_theme_font_size_override("font_size", 19)
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color(0.12, 0.19, 0.25, 0.72)
