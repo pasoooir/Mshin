@@ -5089,7 +5089,8 @@ func _on_residential_material_pressed(home: Building, item_id: String) -> void:
 
 	if is_instance_valid(constructing_supplier):
 		_focus_camera_on_building(constructing_supplier)
-		status_label.text = "%s is already placed but still under construction. Complete it before ordering %s." % [supplier_name, supplier_name]
+		var constructing_name := str(constructing_supplier.definition.get("name", "Supplier"))
+		status_label.text = "%s is already placed but still under construction. Complete it before ordering %s." % [constructing_name, supplier_name]
 		return
 
 	if not missing_supplier_type.is_empty():
