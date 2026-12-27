@@ -7628,8 +7628,8 @@ func _run_gameplay_test() -> void:
 		print("[ResidentialVisualAcceptance] PASS: saved residential-upgrade-panel.png at 844x390")
 		get_tree().quit(0)
 		return
-	# End-to-end home material tap: selecting missing Metal must resolve the
-	# actual completed factory and submit the real factory order without a drag.
+	# End-to-end home material tap: resolve the exact Metal factory and highlight
+	# its product card without silently submitting an order.
 	var residential_supplier_factory = _find_building("industrial_1")
 	var home_metal_token: Button = needs_hud.residential_overlay.find_child("ResidentialNeed_metal", true, false) as Button if is_instance_valid(needs_hud.residential_overlay) else null
 	if home_metal_token:
@@ -7641,10 +7641,13 @@ func _run_gameplay_test() -> void:
 	_check(home_metal_token != null and not home_metal_token.disabled, "The missing Metal requirement on the home must be an active supplier shortcut.")
 	if home_metal_token and not home_metal_token.disabled and is_instance_valid(residential_supplier_factory):
 		home_metal_token.emit_signal("pressed")
-		_check(not residential_supplier_factory.production_component.get_slot(0).is_empty() and str(residential_supplier_factory.production_component.get_slot(0).get("item_id", "")) == "metal", "Tapping the home's Metal token must directly enqueue Metal at its real factory supplier.")
 		_check(needs_hud._production_building == residential_supplier_factory, "Tapping a home material must navigate to the actual supplier building.")
+		var highlighted_metal_card: Button = needs_hud.production_overlay.find_child("FactoryProductsGrid", true, false).find_child("Slot0_metal", true, false) as Button if is_instance_valid(needs_hud.production_overlay) and is_instance_valid(needs_hud.production_overlay.find_child("FactoryProductsGrid", true, false)) else null
+		_check(is_instance_valid(highlighted_metal_card), "The exact missing Metal product must be present in the factory catalog.")
+		if is_instance_valid(highlighted_metal_card):
+			_check(bool(highlighted_metal_card.get_meta("residential_supplier_highlight", false)), "The exact supplier product must receive the residential-upgrade highlight.")
+		_check(residential_supplier_factory.production_component.get_slot(0).is_empty(), "Supplier navigation must not enqueue or auto-place an order; the player must tap the highlighted product.")
 		needs_hud._close_production_panel()
-		residential_supplier_factory.production_component.from_save_array(saved_home_supplier_slots)
 		StorageManager.from_save_dict(saved_home_material_storage)
 	StorageManager.from_save_dict(saved_home_material_storage)
 	needs_hud.open_residential_panel(home)

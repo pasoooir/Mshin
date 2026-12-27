@@ -5022,43 +5022,122 @@ func _update_residential_drop_feedback(pointer: Vector2) -> void:
 
 
 func _on_residential_material_pressed(home: Building, item_id: String) -> void:
-	if not is_instance_valid(home):
+	if not is_instance_valid(home) or item_id.is_empty():
 		return
+	# Resolve the exact supplier from the canonical item ID. Raw materials map
+	# to a factory; crafted products map to the store that owns their recipe.
 	var suppliers: Array = CityDemandManager.get_suppliers_for_item(item_id)
-	var supplier_name := ""
-	for supplier in suppliers:
-		if str(supplier.get("status", "")) != "available":
-			supplier_name = str(supplier.get("name", "Supplier"))
-			continue
+	var item_name := str(ProductionManager.get_item_definition(item_id).get("name", item_id.capitalize()))
+	var placed_supplier: Building = null
+	var constructing_supplier: Building = null
+	for supplier_variant in suppliers:
+		var supplier: Dictionary = supplier_variant
 		var supplier_id := str(supplier.get("building_id", ""))
 		if supplier_id.is_empty():
 			continue
-		for candidate in BuildManager.buildings.values():
+		for candidate_variant in BuildManager.buildings.values():
+			var candidate := candidate_variant as Building
 			if not is_instance_valid(candidate) or str(candidate.building_id) != supplier_id:
 				continue
-			if not is_instance_valid(candidate.production_component):
-				continue
-			_close_residential_panel()
-			open_production_panel(candidate)
-			var component: ProductionComponent = candidate.production_component
-			var slot_index := -1
-			for index in range(component.get_slot_count()):
-				if component.get_slot(index).is_empty():
-					slot_index = index
-					break
-			var payload := {"kind":"production_item", "item_id":item_id, "building_id":candidate.get_instance_id()}
-			if slot_index >= 0 and _can_accept_production_drop(Vector2.ZERO, payload, candidate, slot_index):
-				_accept_production_drop(Vector2.ZERO, payload, candidate, slot_index)
-			else:
-				_show_production_item_details(candidate, item_id, slot_index)
-				var missing := ProductionManager.get_missing_inputs_text(item_id)
-				if not missing.is_empty():
-					status_label.text = "Missing City Storage: " + missing
-			return
-	var item_name := str(ProductionManager.get_item_definition(item_id).get("name", item_id.capitalize()))
-	if supplier_name.is_empty():
-		supplier_name = str(suppliers[0].get("name", "the required supplier")) if not suppliers.is_empty() else "a verified supplier"
-	status_label.text = "Build or complete %s to produce %s." % [supplier_name, item_name]
+			if candidate.status == "completed" and is_instance_valid(candidate.production_component):
+				placed_supplier = candidate
+				break
+			if candidate.status != "completed" and constructing_supplier == null:
+				constructing_supplier = candidate
+		if is_instance_valid(placed_supplier):
+			break
+
+	if is_instance_valid(placed_supplier):
+		_close_residential_panel()
+		open_production_panel(placed_supplier)
+		# Navigation must never silently place an order. The player sees the
+		# exact product card and decides when to start production.
+		_highlight_production_item_card(item_id)
+		status_label.text = "Find %s in this %s and tap its highlighted card to order." % [
+			item_name,
+			"factory materials" if ProductionManager.raw_materials.has(item_id) else "store products"
+		]
+		return
+
+	if is_instance_valid(constructing_supplier):
+		_close_residential_panel()
+		_focus_camera_on_building(constructing_supplier)
+		constructing_supplier.set_move_preview(true, true)
+		var highlighted_building: WeakRef = weakref(constructing_supplier)
+		get_tree().create_timer(3.2).timeout.connect(func():
+			var target: Object = highlighted_building.get_ref()
+			if is_instance_valid(target):
+				target.set_move_preview(false, true)
+		)
+		status_label.text = "%s is already under construction. Its site is highlighted; production will be available when construction finishes." % str(constructing_supplier.definition.get("name", "Supplier"))
+		return
+
+	var target_type := str(suppliers[0].get("building_type", "")) if not suppliers.is_empty() else ""
+	if target_type.is_empty() or not BuildManager.building_types.has(target_type):
+		status_label.text = "No verified factory or store is registered for %s." % item_name
+		return
+	var target_definition: Dictionary = BuildManager.building_types[target_type]
+	var target_category := str(target_definition.get("category", ""))
+	if target_category not in ["industrial", "commercial"]:
+		status_label.text = "The registered supplier for %s is not a buildable factory or store." % item_name
+		return
+	_close_residential_panel()
+	if active_category != target_category or not is_instance_valid(submenu_scroll) or not submenu_scroll.visible:
+		_on_category_pressed(target_category)
+	_highlight_catalog_supplier_choice(target_type)
+	_show_building_info(target_type)
+	status_label.text = "Build %s to produce the missing %s. The exact supplier is highlighted in the construction catalog." % [
+		str(target_definition.get("name", target_type)), item_name
+	]
+
+
+func _highlight_production_item_card(item_id: String) -> void:
+	if not is_instance_valid(production_overlay):
+		return
+	var grid := production_overlay.find_child("FactoryProductsGrid", true, false) as GridContainer
+	if not is_instance_valid(grid):
+		grid = production_overlay.find_child("StoreProductsGrid", true, false) as GridContainer
+	if not is_instance_valid(grid):
+		return
+	for child in grid.get_children():
+		var card := child as Button
+		if not is_instance_valid(card) or str(card.get_meta("production_item_id", "")) != item_id:
+			continue
+		var scroll := grid.get_parent() as ScrollContainer
+		if is_instance_valid(scroll):
+			scroll.ensure_control_visible(card)
+		var highlight := _toolbar_style(Color("#FFF5CF"), Color("#E3A72F"))
+		card.add_theme_stylebox_override("normal", highlight)
+		card.add_theme_stylebox_override("hover", _toolbar_style(Color("#FFE9A6"), Color("#C98717")))
+		card.add_theme_stylebox_override("pressed", _toolbar_style(Color("#FFE3A0"), Color("#B87912")))
+		card.add_theme_stylebox_override("disabled", highlight)
+		card.set_meta("residential_supplier_highlight", true)
+		card.tooltip_text = "Required for the selected home upgrade. Tap to order when ready."
+		card.pivot_offset = card.size * 0.5
+		var pulse := card.create_tween().set_loops(4)
+		pulse.tween_property(card, "scale", Vector2(1.075, 1.075), 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		pulse.tween_property(card, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		return
+
+
+func _highlight_catalog_supplier_choice(type_id: String) -> void:
+	if not is_instance_valid(submenu):
+		return
+	for child in submenu.get_children():
+		var button := child as Button
+		if not is_instance_valid(button) or button.name != type_id:
+			continue
+		var icon := button.find_child("SubmenuArtwork", true, false) as Control
+		button.add_theme_stylebox_override("normal", _toolbar_style(Color("#FFF5CF"), Color("#D9A22D")))
+		button.add_theme_stylebox_override("hover", _toolbar_style(Color("#FFE9A6"), Color("#C98717")))
+		button.add_theme_stylebox_override("pressed", _toolbar_style(Color("#FFE3A0"), Color("#B87912")))
+		button.set_meta("residential_supplier_highlight", true)
+		if is_instance_valid(icon):
+			icon.pivot_offset = icon.size * 0.5
+			var pulse := icon.create_tween().set_loops(5)
+			pulse.tween_property(icon, "scale", Vector2(1.13, 1.13), 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			pulse.tween_property(icon, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		return
 
 func _on_city_needs_pressed() -> void:
 	BuildManager.cancel_placement()
