@@ -1738,6 +1738,11 @@ func _test_residential_detail_panel_expansion(hud: Node, home: Node) -> void:
 	_check(is_instance_valid(rewards) and is_instance_valid(services) and is_instance_valid(rewards_heading) and is_instance_valid(service_heading), "Both Residential detail panels must expose tappable non-action surfaces.")
 	if not is_instance_valid(rewards) or not is_instance_valid(services) or not is_instance_valid(rewards_heading) or not is_instance_valid(service_heading):
 		return
+	var camera_rig := get_tree().current_scene.get_node_or_null("CameraRig") if is_instance_valid(get_tree().current_scene) else null
+	for _focus_wait_frame in range(120):
+		if not is_instance_valid(camera_rig) or not bool(camera_rig.get("is_focus_animating")):
+			break
+		await get_tree().process_frame
 	var rewards_parent := rewards.get_parent()
 	var services_parent := services.get_parent()
 	var rewards_global_position := rewards.global_position
@@ -1760,8 +1765,10 @@ func _test_residential_detail_panel_expansion(hud: Node, home: Node) -> void:
 	print("[ResidentialDetailTestDebug] rewards_before=%s rewards_after=%s services_before=%s services_after=%s rewards_rect=%s services_rect=%s heading_rect=%s" % [str(rewards_global_position), str(rewards.global_position), str(services_global_position), str(services.global_position), str(rewards.get_global_rect()), str(services.get_global_rect()), str(service_heading.get_global_rect())])
 	_check(not is_instance_valid(hud._residential_expanded_panel) and rewards.get_parent() == rewards_parent, "Close must restore the Rewards panel to its original parent.")
 	_check(rewards.global_position.distance_to(rewards_global_position) < 1.0, "Close must restore the Rewards panel to its exact original screen position.")
+	print("[ResidentialDetailServiceTapDebug] rewards=%s services=%s heading=%s" % [str(rewards.get_global_rect()), str(services.get_global_rect()), str(service_heading.get_global_rect())])
 	await _tap_native_control(service_heading)
 	await get_tree().process_frame
+	print("[ResidentialDetailServiceTapDebug] expanded=%s" % [hud._residential_expanded_panel.name if is_instance_valid(hud._residential_expanded_panel) else "none"])
 	_check(hud._residential_expanded_panel == services and is_instance_valid(hud._residential_detail_modal), "Touching the Service panel's non-action area must open that panel independently.")
 	close_button = hud.find_child("ResidentialDetailClose", true, false) as Button
 	if is_instance_valid(close_button):
