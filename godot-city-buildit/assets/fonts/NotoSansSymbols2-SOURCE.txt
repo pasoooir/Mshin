@@ -7,4 +7,4 @@ Source file: ofl/notosanssymbols2/NotoSansSymbols2-Regular.ttf
 Upstream Git blob SHA: caf89dd0e60e23ac39ce18da823095959d409437
 License: SIL Open Font License 1.1 (see OFL.txt).
 
-This font is used only for UI symbol glyphs. It is intentionally kept separate from language-specific fonts and does not change the project's global UI font.
+This font is the primary shared UI symbol font. Godot's Font fallback chain uses DejaVu Sans Symbols only for legacy camera-control glyphs that Noto Sans Symbols 2 does not contain. Both files are vendored with their respective licenses. Language fonts remain independent, and the project's global UI font is unchanged.

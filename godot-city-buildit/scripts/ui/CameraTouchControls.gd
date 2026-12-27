@@ -50,7 +50,7 @@ func _add_button(parent: HBoxContainer, caption: String, hint: String, action: C
 	button.custom_minimum_size = BUTTON_SIZE
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
-	button.add_theme_font_override("font", SYMBOL_FONT.FONT)
+	button.add_theme_font_override("font", SYMBOL_FONT.get_font())
 	button.add_theme_font_size_override("font_size", 19)
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color(0.12, 0.19, 0.25, 0.72)
