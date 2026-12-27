@@ -582,6 +582,8 @@ func _apply_responsive_layout() -> void:
 		service_warning_panel.offset_left = -warning_width * 0.5
 		service_warning_panel.offset_right = warning_width * 0.5
 		service_warning_panel.offset_top = 112.0 * scale_factor
+		var warning_rows_height := _service_warning_scroll.custom_minimum_size.y if is_instance_valid(_service_warning_scroll) else 0.0
+		service_warning_panel.offset_bottom = service_warning_panel.offset_top + 76.0 * scale_factor + warning_rows_height
 	if catalog_base_bar:
 		catalog_base_bar.anchor_left = 0.15
 		catalog_base_bar.anchor_right = 0.95
@@ -1307,6 +1309,7 @@ func _close_build_menu() -> void:
 		toolbar.show()
 	if bottom_actions:
 		bottom_actions.show()
+	_update_service_warning_banner()
 
 
 func _set_active_category_visuals(category: String) -> void:
@@ -2196,6 +2199,9 @@ func _rebuild_service_warning_rows(active_specs: Array[Dictionary]) -> void:
 		button.add_theme_stylebox_override("hover", _toolbar_style(Color("#FFF7E5"), Color("#F2C56C")))
 		button.add_theme_stylebox_override("pressed", _toolbar_style(Color("#E9D7B5"), Color("#E8B34D")))
 		var row := HBoxContainer.new()
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 8.0 * _ui_scale
+		row.offset_right = -8.0 * _ui_scale
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", int(10.0 * _ui_scale))
 		button.add_child(row)
