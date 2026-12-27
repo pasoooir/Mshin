@@ -4536,17 +4536,26 @@ func _connect_residential_detail_clicks(root: Control) -> void:
 
 
 func _connect_residential_detail_clicks_recursive(node: Node, panel: Control) -> void:
+	if node is Button:
+		return
+	if node is Control:
+		var control := node as Control
+		var callback := _on_residential_detail_panel_input.bind(panel)
+		if not control.gui_input.is_connected(callback):
+			control.gui_input.connect(callback)
 	for child in node.get_children():
-		if child is Button:
-			continue
-		if child is Control:
-			var control := child as Control
-			control.gui_input.connect(_on_residential_detail_panel_input.bind(panel))
 		_connect_residential_detail_clicks_recursive(child, panel)
 
 
 func _on_residential_detail_panel_input(event: InputEvent, panel: Control) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+	var activate := false
+	if event is InputEventMouseButton:
+		var mouse_event := event as InputEventMouseButton
+		activate = mouse_event.button_index == MOUSE_BUTTON_LEFT and mouse_event.pressed
+	elif event is InputEventScreenTouch:
+		var touch_event := event as InputEventScreenTouch
+		activate = touch_event.pressed
+	if activate:
 		_expand_residential_detail_panel(panel)
 		get_viewport().set_input_as_handled()
 
@@ -4562,7 +4571,8 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	_residential_expanded_panel = panel
 	_residential_expanded_parent = parent
 	_residential_expanded_index = panel.get_index()
-	_residential_expanded_position = panel.position
+	var original_global_position := panel.global_position
+	_residential_expanded_position = original_global_position
 	_residential_expanded_size = panel.size
 	_residential_expanded_scale = panel.scale
 	var viewport_size := get_viewport().get_visible_rect().size
@@ -4581,6 +4591,7 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	modal.add_child(backdrop)
 	var close_button := Button.new()
 	close_button.name = "ResidentialDetailClose"
+	close_button.z_index = 10
 	close_button.text = "×  CLOSE"
 	close_button.custom_minimum_size = Vector2(112, 48)
 	close_button.add_theme_font_size_override("font_size", 18)
@@ -4594,11 +4605,10 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	close_button.offset_right = -12
 	close_button.offset_bottom = 60
 	modal.add_child(close_button)
-	var old_global := panel.global_position
 	parent.remove_child(panel)
 	modal.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	panel.position = old_global
+	panel.position = modal.to_local(original_global_position)
 	panel.size = _residential_expanded_size
 	panel.scale = _residential_expanded_scale
 	panel.z_index = 2
@@ -4609,7 +4619,6 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	var factor := minf(2.35, minf(max_width / maxf(panel.size.x, 1.0), max_height / maxf(panel.size.y, 1.0)))
 	var target_scale := _residential_expanded_scale * factor
 	var target_position := (viewport_size - panel.size * target_scale) * 0.5
-	backdrop.modulate.a = 0.0
 	_residential_detail_tween = create_tween().set_parallel(true)
 	_residential_detail_tween.tween_property(backdrop, "color:a", 0.68, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_residential_detail_tween.tween_property(panel, "position", target_position, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -4624,7 +4633,7 @@ func _collapse_residential_detail_panel() -> void:
 	var panel := _residential_expanded_panel
 	var modal := _residential_detail_modal
 	var backdrop := modal.get_node_or_null("ResidentialDetailBackdrop") as ColorRect
-	var target_position := _residential_expanded_position
+	var target_position := modal.to_local(_residential_expanded_position)
 	var target_scale := _residential_expanded_scale
 	_residential_detail_tween = create_tween().set_parallel(true)
 	_residential_detail_tween.tween_property(panel, "position", target_position, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
@@ -4642,7 +4651,7 @@ func _restore_residential_detail_panel() -> void:
 			modal.remove_child(panel)
 		_residential_expanded_parent.add_child(panel)
 		_residential_expanded_parent.move_child(panel, clampi(_residential_expanded_index, 0, _residential_expanded_parent.get_child_count() - 1))
-		panel.position = _residential_expanded_position
+		panel.position = _residential_expanded_parent.to_local(_residential_expanded_position)
 		panel.size = _residential_expanded_size
 		panel.scale = _residential_expanded_scale
 		panel.z_index = 32
@@ -5758,6 +5767,10 @@ func open_residential_panel(building: Building) -> void:
 		var slide: Tween = animated_panel.create_tween()
 		slide.tween_method(_set_residential_panel_entrance_offset.bind(animated_panel), 10.0 * _ui_scale, 0.0, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_ensure_residential_drop_highlight()
+	# Rebind after the complete panel trees are assembled. The rewards panel is
+	# created before its children, and service actions are moved here afterward.
+	_connect_residential_detail_clicks(rewards_panel)
+	_connect_residential_detail_clicks(service_panel)
 	_update_residential_orbit_projection()
 	if is_instance_valid(_residential_spotlight):
 		var spotlight_tween := create_tween()
