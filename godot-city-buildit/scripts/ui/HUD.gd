@@ -6462,6 +6462,10 @@ func _get_residential_utility_load_preview(building: Building) -> String:
 func _close_residential_panel() -> void:
 	if _residential_navigation_transitioning and not _residential_navigation_rebuilding:
 		return
+	if is_instance_valid(_residential_expanded_panel):
+		if is_instance_valid(_residential_detail_tween):
+			_residential_detail_tween.kill()
+		_restore_residential_detail_panel()
 	_set_residential_focus_mode(false)
 	_set_residential_spotlight_darkness(0.0)
 	_residential_spotlight = null
