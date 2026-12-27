@@ -183,10 +183,16 @@ var _residential_navigation_transitioning := false
 var _residential_navigation_rebuilding := false
 var _residential_expanded_panel: Control = null
 var _residential_expanded_parent: Control = null
+var _residential_expanded_placeholder: Control = null
 var _residential_expanded_index := -1
 var _residential_expanded_position := Vector2.ZERO
+var _residential_expanded_global_position := Vector2.ZERO
 var _residential_expanded_size := Vector2.ZERO
 var _residential_expanded_scale := Vector2.ONE
+var _residential_expanded_pivot_offset := Vector2.ZERO
+var _residential_expanded_z_index := 0
+var _residential_expanded_z_as_relative := true
+var _residential_expanded_mouse_filter := Control.MOUSE_FILTER_STOP
 var _residential_detail_modal: Control = null
 var _residential_detail_tween: Tween = null
 var _touch_selected_production_item := ""
@@ -3724,6 +3730,28 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
+	# Route passive Residential panel taps at the viewport level before nested
+	# controls can swallow a native touch. Action buttons keep their own handlers.
+	if not is_instance_valid(_residential_expanded_panel):
+		var residential_pointer := Vector2.ZERO
+		var residential_pressed := false
+		if event is InputEventMouseButton:
+			var mouse_event := event as InputEventMouseButton
+			residential_pressed = mouse_event.button_index == MOUSE_BUTTON_LEFT and mouse_event.pressed
+			residential_pointer = mouse_event.position
+		elif event is InputEventScreenTouch:
+			var touch_event := event as InputEventScreenTouch
+			residential_pressed = touch_event.pressed
+			residential_pointer = touch_event.position
+		if residential_pressed:
+			for detail_panel in [_residential_rewards_panel, _residential_service_panel]:
+				if not is_instance_valid(detail_panel) or not detail_panel.is_visible_in_tree() or not detail_panel.get_global_rect().has_point(residential_pointer):
+					continue
+				if not _residential_detail_has_action_at(detail_panel, residential_pointer):
+					_expand_residential_detail_panel(detail_panel)
+					get_viewport().set_input_as_handled()
+					return
+
 	# Residential material cards need a dedicated native-touch path. The generic
 	# UI router treats a gesture as a scroll/tap and consumes ScreenDrag before
 	# Control.gui_input can receive it on mobile WebGL.
@@ -4520,13 +4548,23 @@ func _update_residential_orbit_projection() -> void:
 	if is_instance_valid(_residential_rewards_panel):
 		_residential_rewards_panel.position = Vector2(reward_x, reward_y + float(_residential_rewards_panel.get_meta("entrance_offset_y", 0.0)))
 		_residential_rewards_panel.pivot_offset = _residential_rewards_panel.size * 0.5
-		_residential_rewards_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.6))
+		_residential_rewards_panel.scale = Vector2.ONE
 	if is_instance_valid(_residential_service_panel):
 		var service_y := reward_y + rewards_height + panel_stack_gap
 		_residential_service_panel.position = Vector2(reward_x, service_y + float(_residential_service_panel.get_meta("entrance_offset_y", 0.0)))
 		_residential_service_panel.pivot_offset = _residential_service_panel.size * 0.5
-		_residential_service_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.6 + 0.8))
+		_residential_service_panel.scale = Vector2.ONE
 	_update_residential_drop_feedback(_residential_drag_pointer if _residential_dragging else Vector2(-10000, -10000))
+
+
+func _residential_detail_has_action_at(node: Node, pointer_position: Vector2) -> bool:
+	if node is BaseButton:
+		var action_button := node as Control
+		return action_button.is_visible_in_tree() and action_button.get_global_rect().has_point(pointer_position)
+	for child in node.get_children():
+		if _residential_detail_has_action_at(child, pointer_position):
+			return true
+	return false
 
 
 func _connect_residential_detail_clicks(root: Control) -> void:
@@ -4536,17 +4574,32 @@ func _connect_residential_detail_clicks(root: Control) -> void:
 
 
 func _connect_residential_detail_clicks_recursive(node: Node, panel: Control) -> void:
+	# Preserve all actionable controls; passive content bubbles touch/mouse input
+	# to the panel so blank labels and nested visual containers remain tappable.
+	if node is BaseButton:
+		return
+	if node is Control:
+		var control := node as Control
+		if control == panel:
+			control.mouse_filter = Control.MOUSE_FILTER_STOP
+		else:
+			control.mouse_filter = Control.MOUSE_FILTER_PASS
+		var callback := _on_residential_detail_panel_input.bind(panel)
+		if not control.gui_input.is_connected(callback):
+			control.gui_input.connect(callback)
 	for child in node.get_children():
-		if child is Button:
-			continue
-		if child is Control:
-			var control := child as Control
-			control.gui_input.connect(_on_residential_detail_panel_input.bind(panel))
 		_connect_residential_detail_clicks_recursive(child, panel)
 
 
 func _on_residential_detail_panel_input(event: InputEvent, panel: Control) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+	var activate := false
+	if event is InputEventMouseButton:
+		var mouse_event := event as InputEventMouseButton
+		activate = mouse_event.button_index == MOUSE_BUTTON_LEFT and mouse_event.pressed
+	elif event is InputEventScreenTouch:
+		var touch_event := event as InputEventScreenTouch
+		activate = touch_event.pressed
+	if activate:
 		_expand_residential_detail_panel(panel)
 		get_viewport().set_input_as_handled()
 
@@ -4563,8 +4616,13 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	_residential_expanded_parent = parent
 	_residential_expanded_index = panel.get_index()
 	_residential_expanded_position = panel.position
+	_residential_expanded_global_position = panel.global_position
 	_residential_expanded_size = panel.size
 	_residential_expanded_scale = panel.scale
+	_residential_expanded_pivot_offset = panel.pivot_offset
+	_residential_expanded_z_index = panel.z_index
+	_residential_expanded_z_as_relative = panel.z_as_relative
+	_residential_expanded_mouse_filter = panel.mouse_filter
 	var viewport_size := get_viewport().get_visible_rect().size
 	var modal := Control.new()
 	modal.name = "ResidentialDetailModal"
@@ -4581,6 +4639,9 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	modal.add_child(backdrop)
 	var close_button := Button.new()
 	close_button.name = "ResidentialDetailClose"
+	close_button.z_as_relative = false
+	close_button.z_index = 4096
+	close_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	close_button.text = "×  CLOSE"
 	close_button.custom_minimum_size = Vector2(112, 48)
 	close_button.add_theme_font_size_override("font_size", 18)
@@ -4588,17 +4649,30 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	close_button.add_theme_stylebox_override("normal", _toolbar_style(Color("#B83E4A"), Color("#FFD8DC")))
 	close_button.add_theme_stylebox_override("hover", _toolbar_style(Color("#D65360"), Color.WHITE))
 	close_button.pressed.connect(_collapse_residential_detail_panel)
+	close_button.gui_input.connect(_on_residential_detail_close_input)
 	close_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	close_button.offset_left = -128
 	close_button.offset_top = 12
 	close_button.offset_right = -12
 	close_button.offset_bottom = 60
 	modal.add_child(close_button)
-	var old_global := panel.global_position
+	if parent is Container:
+		var placeholder := Control.new()
+		placeholder.name = "ResidentialDetailPlaceholder"
+		placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		placeholder.custom_minimum_size = panel.custom_minimum_size
+		placeholder.size_flags_horizontal = panel.size_flags_horizontal
+		placeholder.size_flags_vertical = panel.size_flags_vertical
+		placeholder.size_flags_stretch_ratio = panel.size_flags_stretch_ratio
+		placeholder.size = panel.size
+		parent.add_child(placeholder)
+		parent.move_child(placeholder, _residential_expanded_index)
+		_residential_expanded_placeholder = placeholder
 	parent.remove_child(panel)
 	modal.add_child(panel)
+	modal.move_child(close_button, modal.get_child_count() - 1)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	panel.position = old_global
+	panel.position = modal.get_global_transform_with_canvas().affine_inverse() * _residential_expanded_global_position
 	panel.size = _residential_expanded_size
 	panel.scale = _residential_expanded_scale
 	panel.z_index = 2
@@ -4608,12 +4682,20 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	var max_height := viewport_size.y * 0.78
 	var factor := minf(2.35, minf(max_width / maxf(panel.size.x, 1.0), max_height / maxf(panel.size.y, 1.0)))
 	var target_scale := _residential_expanded_scale * factor
-	var target_position := (viewport_size - panel.size * target_scale) * 0.5
-	backdrop.modulate.a = 0.0
+	# The panel pivots around its center, so center its unscaled layout rect.
+	var target_position := (viewport_size - panel.size) * 0.5
+	# Keep the dim layer reliable even when the scene is running under a paused or test-controlled tree.
+	# The panel itself carries the focus animation; the backdrop is immediately readable.
+	backdrop.color = Color(0.008, 0.018, 0.03, 0.68)
 	_residential_detail_tween = create_tween().set_parallel(true)
-	_residential_detail_tween.tween_property(backdrop, "color:a", 0.68, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_residential_detail_tween.tween_property(panel, "position", target_position, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_residential_detail_tween.tween_property(panel, "scale", target_scale, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _on_residential_detail_close_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		_collapse_residential_detail_panel()
+		get_viewport().set_input_as_handled()
 
 
 func _collapse_residential_detail_panel() -> void:
@@ -4624,7 +4706,8 @@ func _collapse_residential_detail_panel() -> void:
 	var panel := _residential_expanded_panel
 	var modal := _residential_detail_modal
 	var backdrop := modal.get_node_or_null("ResidentialDetailBackdrop") as ColorRect
-	var target_position := _residential_expanded_position
+	var target_global_position: Vector2 = _residential_expanded_parent.get_global_transform_with_canvas() * _residential_expanded_position if is_instance_valid(_residential_expanded_parent) else _residential_expanded_global_position
+	var target_position: Vector2 = modal.get_global_transform_with_canvas().affine_inverse() * target_global_position
 	var target_scale := _residential_expanded_scale
 	_residential_detail_tween = create_tween().set_parallel(true)
 	_residential_detail_tween.tween_property(panel, "position", target_position, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
@@ -4640,12 +4723,24 @@ func _restore_residential_detail_panel() -> void:
 		var modal := _residential_detail_modal
 		if is_instance_valid(modal):
 			modal.remove_child(panel)
+		if is_instance_valid(_residential_expanded_placeholder):
+			var placeholder_parent := _residential_expanded_placeholder.get_parent()
+			if is_instance_valid(placeholder_parent):
+				placeholder_parent.remove_child(_residential_expanded_placeholder)
+			_residential_expanded_placeholder.queue_free()
+			_residential_expanded_placeholder = null
 		_residential_expanded_parent.add_child(panel)
 		_residential_expanded_parent.move_child(panel, clampi(_residential_expanded_index, 0, _residential_expanded_parent.get_child_count() - 1))
-		panel.position = _residential_expanded_position
+		if _residential_expanded_parent is Container:
+			(_residential_expanded_parent as Container).queue_sort()
+		else:
+			panel.position = _residential_expanded_position
 		panel.size = _residential_expanded_size
 		panel.scale = _residential_expanded_scale
-		panel.z_index = 32
+		panel.pivot_offset = _residential_expanded_pivot_offset
+		panel.z_index = _residential_expanded_z_index
+		panel.z_as_relative = _residential_expanded_z_as_relative
+		panel.mouse_filter = _residential_expanded_mouse_filter
 	if is_instance_valid(_residential_detail_modal):
 		_residential_detail_modal.queue_free()
 	_residential_expanded_panel = null
@@ -5758,6 +5853,10 @@ func open_residential_panel(building: Building) -> void:
 		var slide: Tween = animated_panel.create_tween()
 		slide.tween_method(_set_residential_panel_entrance_offset.bind(animated_panel), 10.0 * _ui_scale, 0.0, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_ensure_residential_drop_highlight()
+	# Rebind after the complete panel trees are assembled. The rewards panel is
+	# created before its children, and service actions are moved here afterward.
+	_connect_residential_detail_clicks(rewards_panel)
+	_connect_residential_detail_clicks(service_panel)
 	_update_residential_orbit_projection()
 	if is_instance_valid(_residential_spotlight):
 		var spotlight_tween := create_tween()
