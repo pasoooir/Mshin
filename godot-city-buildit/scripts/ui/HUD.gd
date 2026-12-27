@@ -185,8 +185,13 @@ var _residential_expanded_panel: Control = null
 var _residential_expanded_parent: Control = null
 var _residential_expanded_index := -1
 var _residential_expanded_position := Vector2.ZERO
+var _residential_expanded_global_position := Vector2.ZERO
 var _residential_expanded_size := Vector2.ZERO
 var _residential_expanded_scale := Vector2.ONE
+var _residential_expanded_pivot_offset := Vector2.ZERO
+var _residential_expanded_z_index := 0
+var _residential_expanded_z_as_relative := true
+var _residential_expanded_mouse_filter := Control.MOUSE_FILTER_STOP
 var _residential_detail_modal: Control = null
 var _residential_detail_tween: Tween = null
 var _touch_selected_production_item := ""
@@ -4571,10 +4576,14 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	_residential_expanded_panel = panel
 	_residential_expanded_parent = parent
 	_residential_expanded_index = panel.get_index()
-	var original_global_position := panel.global_position
-	_residential_expanded_position = original_global_position
+	_residential_expanded_position = panel.position
+	_residential_expanded_global_position = panel.global_position
 	_residential_expanded_size = panel.size
 	_residential_expanded_scale = panel.scale
+	_residential_expanded_pivot_offset = panel.pivot_offset
+	_residential_expanded_z_index = panel.z_index
+	_residential_expanded_z_as_relative = panel.z_as_relative
+	_residential_expanded_mouse_filter = panel.mouse_filter
 	var viewport_size := get_viewport().get_visible_rect().size
 	var modal := Control.new()
 	modal.name = "ResidentialDetailModal"
@@ -4591,7 +4600,9 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	modal.add_child(backdrop)
 	var close_button := Button.new()
 	close_button.name = "ResidentialDetailClose"
-	close_button.z_index = 10
+	close_button.z_as_relative = false
+	close_button.z_index = 4096
+	close_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	close_button.text = "×  CLOSE"
 	close_button.custom_minimum_size = Vector2(112, 48)
 	close_button.add_theme_font_size_override("font_size", 18)
@@ -4599,6 +4610,7 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	close_button.add_theme_stylebox_override("normal", _toolbar_style(Color("#B83E4A"), Color("#FFD8DC")))
 	close_button.add_theme_stylebox_override("hover", _toolbar_style(Color("#D65360"), Color.WHITE))
 	close_button.pressed.connect(_collapse_residential_detail_panel)
+	close_button.gui_input.connect(_on_residential_detail_close_input)
 	close_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	close_button.offset_left = -128
 	close_button.offset_top = 12
@@ -4607,8 +4619,9 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	modal.add_child(close_button)
 	parent.remove_child(panel)
 	modal.add_child(panel)
+	modal.move_child(close_button, modal.get_child_count() - 1)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	panel.position = modal.to_local(original_global_position)
+	panel.position = modal.to_local(_residential_expanded_global_position)
 	panel.size = _residential_expanded_size
 	panel.scale = _residential_expanded_scale
 	panel.z_index = 2
@@ -4620,10 +4633,18 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	var target_scale := _residential_expanded_scale * factor
 	# The panel pivots around its center, so center its unscaled layout rect.
 	var target_position := (viewport_size - panel.size) * 0.5
+	# Keep the dim layer reliable even when the scene is running under a paused or test-controlled tree.
+	# The panel itself carries the focus animation; the backdrop is immediately readable.
+	backdrop.color = Color(0.008, 0.018, 0.03, 0.68)
 	_residential_detail_tween = create_tween().set_parallel(true)
-	_residential_detail_tween.tween_property(backdrop, "color:a", 0.68, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_residential_detail_tween.tween_property(panel, "position", target_position, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_residential_detail_tween.tween_property(panel, "scale", target_scale, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _on_residential_detail_close_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		_collapse_residential_detail_panel()
+		get_viewport().set_input_as_handled()
 
 
 func _collapse_residential_detail_panel() -> void:
@@ -4634,7 +4655,8 @@ func _collapse_residential_detail_panel() -> void:
 	var panel := _residential_expanded_panel
 	var modal := _residential_detail_modal
 	var backdrop := modal.get_node_or_null("ResidentialDetailBackdrop") as ColorRect
-	var target_position: Vector2 = modal.to_local(_residential_expanded_position)
+	var target_global_position := _residential_expanded_parent.to_global(_residential_expanded_position) if is_instance_valid(_residential_expanded_parent) else _residential_expanded_global_position
+	var target_position: Vector2 = modal.to_local(target_global_position)
 	var target_scale := _residential_expanded_scale
 	_residential_detail_tween = create_tween().set_parallel(true)
 	_residential_detail_tween.tween_property(panel, "position", target_position, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
@@ -4652,10 +4674,13 @@ func _restore_residential_detail_panel() -> void:
 			modal.remove_child(panel)
 		_residential_expanded_parent.add_child(panel)
 		_residential_expanded_parent.move_child(panel, clampi(_residential_expanded_index, 0, _residential_expanded_parent.get_child_count() - 1))
-		panel.position = _residential_expanded_parent.to_local(_residential_expanded_position)
+		panel.position = _residential_expanded_position
 		panel.size = _residential_expanded_size
 		panel.scale = _residential_expanded_scale
-		panel.z_index = 32
+		panel.pivot_offset = _residential_expanded_pivot_offset
+		panel.z_index = _residential_expanded_z_index
+		panel.z_as_relative = _residential_expanded_z_as_relative
+		panel.mouse_filter = _residential_expanded_mouse_filter
 	if is_instance_valid(_residential_detail_modal):
 		_residential_detail_modal.queue_free()
 	_residential_expanded_panel = null
