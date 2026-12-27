@@ -5063,9 +5063,9 @@ func _on_residential_material_pressed(home: Building, item_id: String) -> void:
 		_close_residential_panel()
 		_focus_camera_on_building(constructing_supplier)
 		constructing_supplier.set_move_preview(true, true)
-		var highlighted_building := weakref(constructing_supplier)
+		var highlighted_building: WeakRef = weakref(constructing_supplier)
 		get_tree().create_timer(3.2).timeout.connect(func():
-			var target = highlighted_building.get_ref()
+			var target: Object = highlighted_building.get_ref()
 			if is_instance_valid(target):
 				target.set_move_preview(false, true)
 		)
