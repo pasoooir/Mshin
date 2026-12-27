@@ -4703,6 +4703,7 @@ func _restore_residential_detail_panel() -> void:
 		panel.z_index = _residential_expanded_z_index
 		panel.z_as_relative = _residential_expanded_z_as_relative
 		panel.mouse_filter = _residential_expanded_mouse_filter
+		print("[ResidentialDetailRestoreDebug] panel=%s parent=%s saved_local=%s saved_global=%s actual_global=%s size=%s placeholder=%s" % [panel.name, _residential_expanded_parent.name, str(_residential_expanded_position), str(_residential_expanded_global_position), str(panel.global_position), str(panel.size), str(is_instance_valid(_residential_expanded_placeholder))])
 	if is_instance_valid(_residential_detail_modal):
 		_residential_detail_modal.queue_free()
 	_residential_expanded_panel = null
