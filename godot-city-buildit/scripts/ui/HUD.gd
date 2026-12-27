@@ -183,6 +183,7 @@ var _residential_navigation_transitioning := false
 var _residential_navigation_rebuilding := false
 var _residential_expanded_panel: Control = null
 var _residential_expanded_parent: Control = null
+var _residential_expanded_placeholder: Control = null
 var _residential_expanded_index := -1
 var _residential_expanded_position := Vector2.ZERO
 var _residential_expanded_global_position := Vector2.ZERO
@@ -4617,6 +4618,18 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	close_button.offset_right = -12
 	close_button.offset_bottom = 60
 	modal.add_child(close_button)
+	if parent is Container:
+		var placeholder := Control.new()
+		placeholder.name = "ResidentialDetailPlaceholder"
+		placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		placeholder.custom_minimum_size = panel.custom_minimum_size
+		placeholder.size_flags_horizontal = panel.size_flags_horizontal
+		placeholder.size_flags_vertical = panel.size_flags_vertical
+		placeholder.size_flags_stretch_ratio = panel.size_flags_stretch_ratio
+		placeholder.size = panel.size
+		parent.add_child(placeholder)
+		parent.move_child(placeholder, _residential_expanded_index)
+		_residential_expanded_placeholder = placeholder
 	parent.remove_child(panel)
 	modal.add_child(panel)
 	modal.move_child(close_button, modal.get_child_count() - 1)
@@ -4672,9 +4685,18 @@ func _restore_residential_detail_panel() -> void:
 		var modal := _residential_detail_modal
 		if is_instance_valid(modal):
 			modal.remove_child(panel)
+		if is_instance_valid(_residential_expanded_placeholder):
+			var placeholder_parent := _residential_expanded_placeholder.get_parent()
+			if is_instance_valid(placeholder_parent):
+				placeholder_parent.remove_child(_residential_expanded_placeholder)
+			_residential_expanded_placeholder.queue_free()
+			_residential_expanded_placeholder = null
 		_residential_expanded_parent.add_child(panel)
 		_residential_expanded_parent.move_child(panel, clampi(_residential_expanded_index, 0, _residential_expanded_parent.get_child_count() - 1))
-		panel.position = _residential_expanded_position
+		if _residential_expanded_parent is Container:
+			(_residential_expanded_parent as Container).queue_sort()
+		else:
+			panel.position = _residential_expanded_position
 		panel.size = _residential_expanded_size
 		panel.scale = _residential_expanded_scale
 		panel.pivot_offset = _residential_expanded_pivot_offset
