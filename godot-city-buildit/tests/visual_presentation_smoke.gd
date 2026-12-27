@@ -146,7 +146,7 @@ func _ready() -> void:
 		"func _rebuild_service_warning_rows(active_specs: Array[Dictionary]) -> void:",
 		"button.pressed.connect(_on_service_warning_pressed.bind(service_id))",
 		"func _on_service_warning_pressed(service_id: String) -> void:",
-		"target_option = \"group_\" + service_id",
+		"var target_option := \"group_\" + service_id",
 		"func _pulse_service_warning_target(option_id: String) -> void:",
 		"button.grab_focus()",
 		"Tween.TRANS_SINE",
