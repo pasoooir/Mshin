@@ -6,8 +6,9 @@ const SYMBOL_FONT = preload("res://scripts/ui/SymbolFont.gd")
 var _camera_rig: Node = null
 
 func _ready() -> void:
-	if not SYMBOL_FONT.has_required_glyphs():
-		push_error("Shared symbol font is missing one or more camera-control glyphs.")
+	var missing_glyphs: Array[int] = SYMBOL_FONT.missing_required_glyphs()
+	if not missing_glyphs.is_empty():
+		push_error("Shared symbol font is missing camera-control glyphs: " + str(missing_glyphs))
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	anchor_left = 0.0
 	anchor_top = 0.0

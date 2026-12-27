@@ -8,8 +8,12 @@ const REQUIRED_CAMERA_GLYPHS: Array[int] = [
 	0x2302, # HOUSE
 ]
 
-static func has_required_glyphs() -> bool:
+static func missing_required_glyphs() -> Array[int]:
+	var missing: Array[int] = []
 	for codepoint in REQUIRED_CAMERA_GLYPHS:
 		if not FONT.has_char(codepoint):
-			return false
-	return true
+			missing.append(codepoint)
+	return missing
+
+static func has_required_glyphs() -> bool:
+	return missing_required_glyphs().is_empty()
