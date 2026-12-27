@@ -4562,6 +4562,7 @@ func _on_residential_detail_panel_input(event: InputEvent, panel: Control) -> vo
 		var touch_event := event as InputEventScreenTouch
 		activate = touch_event.pressed
 	if activate:
+		print("[ResidentialDetailInputDebug] panel=%s event=%s" % [panel.name, event.get_class()])
 		_expand_residential_detail_panel(panel)
 		get_viewport().set_input_as_handled()
 
