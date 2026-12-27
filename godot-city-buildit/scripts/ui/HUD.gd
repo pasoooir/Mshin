@@ -3730,6 +3730,28 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
+	# Route passive Residential panel taps at the viewport level before nested
+	# controls can swallow a native touch. Action buttons keep their own handlers.
+	if not is_instance_valid(_residential_expanded_panel):
+		var residential_pointer := Vector2.ZERO
+		var residential_pressed := false
+		if event is InputEventMouseButton:
+			var mouse_event := event as InputEventMouseButton
+			residential_pressed = mouse_event.button_index == MOUSE_BUTTON_LEFT and mouse_event.pressed
+			residential_pointer = mouse_event.position
+		elif event is InputEventScreenTouch:
+			var touch_event := event as InputEventScreenTouch
+			residential_pressed = touch_event.pressed
+			residential_pointer = touch_event.position
+		if residential_pressed:
+			for detail_panel in [_residential_rewards_panel, _residential_service_panel]:
+				if not is_instance_valid(detail_panel) or not detail_panel.is_visible_in_tree() or not detail_panel.get_global_rect().has_point(residential_pointer):
+					continue
+				if not _residential_detail_has_action_at(detail_panel, residential_pointer):
+					_expand_residential_detail_panel(detail_panel)
+					get_viewport().set_input_as_handled()
+					return
+
 	# Residential material cards need a dedicated native-touch path. The generic
 	# UI router treats a gesture as a scroll/tap and consumes ScreenDrag before
 	# Control.gui_input can receive it on mobile WebGL.
@@ -4533,6 +4555,16 @@ func _update_residential_orbit_projection() -> void:
 		_residential_service_panel.pivot_offset = _residential_service_panel.size * 0.5
 		_residential_service_panel.scale = Vector2.ONE
 	_update_residential_drop_feedback(_residential_drag_pointer if _residential_dragging else Vector2(-10000, -10000))
+
+
+func _residential_detail_has_action_at(node: Node, pointer_position: Vector2) -> bool:
+	if node is BaseButton:
+		var action_button := node as Control
+		return action_button.is_visible_in_tree() and action_button.get_global_rect().has_point(pointer_position)
+	for child in node.get_children():
+		if _residential_detail_has_action_at(child, pointer_position):
+			return true
+	return false
 
 
 func _connect_residential_detail_clicks(root: Control) -> void:
