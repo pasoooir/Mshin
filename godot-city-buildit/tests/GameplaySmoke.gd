@@ -1727,6 +1727,71 @@ func _test_residential_upgrade_cancel_ui() -> void:
 	StorageManager.from_save_dict(previous_storage)
 
 
+func _test_residential_detail_panel_expansion(hud: Node, home: Node) -> void:
+	print("[GameplaySmokeTrace] ENTER _test_residential_detail_panel_expansion")
+	hud.open_residential_panel(home)
+	await get_tree().process_frame
+	var rewards := hud.find_child("ResidentialRewardsPanel", true, false) as Control
+	var services := hud.find_child("ResidentialServiceDemandPanel", true, false) as Control
+	var rewards_heading := hud.find_child("ResidentialBenefitsHeading", true, false) as Control
+	var service_heading := hud.find_child("ResidentialServiceHeading", true, false) as Control
+	_check(is_instance_valid(rewards) and is_instance_valid(services) and is_instance_valid(rewards_heading) and is_instance_valid(service_heading), "Both Residential detail panels must expose tappable non-action surfaces.")
+	if not is_instance_valid(rewards) or not is_instance_valid(services) or not is_instance_valid(rewards_heading) or not is_instance_valid(service_heading):
+		return
+	var rewards_parent := rewards.get_parent()
+	var services_parent := services.get_parent()
+	var rewards_global_position := rewards.global_position
+	var services_global_position := services.global_position
+	_check(rewards.gui_input.is_connected(hud._on_residential_detail_panel_input.bind(rewards)), "Rewards panel root must receive non-action click/touch input.")
+	_check(services.gui_input.is_connected(hud._on_residential_detail_panel_input.bind(services)), "Service panel root must receive non-action click/touch input.")
+	await _tap_mouse_surface(rewards_heading)
+	await get_tree().process_frame
+	_check(hud._residential_expanded_panel == rewards and is_instance_valid(hud._residential_detail_modal), "Clicking the Rewards panel's non-action area must open its centered focus modal.")
+	var close_button := hud.find_child("ResidentialDetailClose", true, false) as Button
+	var backdrop := hud.find_child("ResidentialDetailBackdrop", true, false) as ColorRect
+	_check(is_instance_valid(close_button) and is_instance_valid(backdrop), "Expanded Residential panel must show a visible Close button and dimming backdrop.")
+	await get_tree().create_timer(0.38).timeout
+	if is_instance_valid(backdrop):
+		_check(backdrop.color.a >= 0.60, "Expanded Residential modal backdrop must fade to its readable dimmed state.")
+	_check(services.get_parent() == services_parent and services.global_position.distance_to(services_global_position) < 1.0, "Expanding Rewards must leave the other detail panel in its original position.")
+	if is_instance_valid(close_button):
+		await _tap_native_control(close_button)
+	await get_tree().create_timer(0.34).timeout
+	_check(not is_instance_valid(hud._residential_expanded_panel) and rewards.get_parent() == rewards_parent, "Close must restore the Rewards panel to its original parent.")
+	_check(rewards.global_position.distance_to(rewards_global_position) < 1.0, "Close must restore the Rewards panel to its exact original screen position.")
+	await _tap_native_control(service_heading)
+	await get_tree().process_frame
+	_check(hud._residential_expanded_panel == services and is_instance_valid(hud._residential_detail_modal), "Touching the Service panel's non-action area must open that panel independently.")
+	close_button = hud.find_child("ResidentialDetailClose", true, false) as Button
+	if is_instance_valid(close_button):
+		await _tap_native_control(close_button)
+	await get_tree().create_timer(0.34).timeout
+	_check(not is_instance_valid(hud._residential_expanded_panel) and services.get_parent() == services_parent, "Touching Close must restore the Service panel to its original parent.")
+	_check(services.global_position.distance_to(services_global_position) < 1.0, "Touching Close must restore the Service panel to its exact original screen position.")
+	_check(hud._has_residential_detail_modal_open() == false if hud.has_method("_has_residential_detail_modal_open") else not is_instance_valid(hud._residential_detail_modal), "Closing the expanded detail panel must release its modal input block.")
+	hud._close_residential_panel()
+
+
+func _tap_mouse_surface(control: Control) -> void:
+	if not is_instance_valid(control) or not control.is_inside_tree():
+		_check(false, "Mouse hit-test surface must remain inside the active scene tree.")
+		return
+	var point: Vector2 = control.get_global_transform_with_canvas() * (control.size * 0.5)
+	var viewport := control.get_viewport()
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = point
+	viewport.push_input(down, true)
+	await get_tree().process_frame
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = point
+	viewport.push_input(up, true)
+	await get_tree().process_frame
+
+
 func _grant_construction_bom_for_test(type_id: String) -> void:
 	var requirements := BuildManager.get_construction_bom(type_id)
 	var additions: Dictionary = {}
@@ -7732,6 +7797,7 @@ func _run_gameplay_test() -> void:
 	_check(factory_component != null and factory_component.get_slot_count() == 6, "Small Factory must expose six independent production queue slots.")
 	# Regression: switching between home, factory and shop must replace the
 	# active modal and its owner, never leave a higher-z stale panel intercepting taps.
+	await _test_residential_detail_panel_expansion(production_hud, home)
 	production_hud.open_residential_panel(home)
 	_check(is_instance_valid(production_hud.residential_overlay) and not is_instance_valid(production_hud.production_overlay), "Opening a home must leave only the residential detail modal active.")
 	_check(production_hud._residential_building == home, "Residential modal must retain the exact selected home as its owner.")
