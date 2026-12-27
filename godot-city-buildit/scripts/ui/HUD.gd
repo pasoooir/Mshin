@@ -4621,7 +4621,7 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	modal.add_child(panel)
 	modal.move_child(close_button, modal.get_child_count() - 1)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	panel.position = modal.to_local(_residential_expanded_global_position)
+	panel.position = modal.get_global_transform_with_canvas().affine_inverse() * _residential_expanded_global_position
 	panel.size = _residential_expanded_size
 	panel.scale = _residential_expanded_scale
 	panel.z_index = 2
@@ -4655,8 +4655,8 @@ func _collapse_residential_detail_panel() -> void:
 	var panel := _residential_expanded_panel
 	var modal := _residential_detail_modal
 	var backdrop := modal.get_node_or_null("ResidentialDetailBackdrop") as ColorRect
-	var target_global_position: Vector2 = _residential_expanded_parent.to_global(_residential_expanded_position) if is_instance_valid(_residential_expanded_parent) else _residential_expanded_global_position
-	var target_position: Vector2 = modal.to_local(target_global_position)
+	var target_global_position: Vector2 = _residential_expanded_parent.get_global_transform_with_canvas() * _residential_expanded_position if is_instance_valid(_residential_expanded_parent) else _residential_expanded_global_position
+	var target_position: Vector2 = modal.get_global_transform_with_canvas().affine_inverse() * target_global_position
 	var target_scale := _residential_expanded_scale
 	_residential_detail_tween = create_tween().set_parallel(true)
 	_residential_detail_tween.tween_property(panel, "position", target_position, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
