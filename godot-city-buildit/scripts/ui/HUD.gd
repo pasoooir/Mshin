@@ -4526,12 +4526,12 @@ func _update_residential_orbit_projection() -> void:
 	if is_instance_valid(_residential_rewards_panel):
 		_residential_rewards_panel.position = Vector2(reward_x, reward_y + float(_residential_rewards_panel.get_meta("entrance_offset_y", 0.0)))
 		_residential_rewards_panel.pivot_offset = _residential_rewards_panel.size * 0.5
-		_residential_rewards_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.6))
+		_residential_rewards_panel.scale = Vector2.ONE
 	if is_instance_valid(_residential_service_panel):
 		var service_y := reward_y + rewards_height + panel_stack_gap
 		_residential_service_panel.position = Vector2(reward_x, service_y + float(_residential_service_panel.get_meta("entrance_offset_y", 0.0)))
 		_residential_service_panel.pivot_offset = _residential_service_panel.size * 0.5
-		_residential_service_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.6 + 0.8))
+		_residential_service_panel.scale = Vector2.ONE
 	_update_residential_drop_feedback(_residential_drag_pointer if _residential_dragging else Vector2(-10000, -10000))
 
 
@@ -4542,10 +4542,16 @@ func _connect_residential_detail_clicks(root: Control) -> void:
 
 
 func _connect_residential_detail_clicks_recursive(node: Node, panel: Control) -> void:
-	if node is Button:
+	# Preserve all actionable controls; passive content bubbles touch/mouse input
+	# to the panel so blank labels and nested visual containers remain tappable.
+	if node is BaseButton:
 		return
 	if node is Control:
 		var control := node as Control
+		if control == panel:
+			control.mouse_filter = Control.MOUSE_FILTER_STOP
+		else:
+			control.mouse_filter = Control.MOUSE_FILTER_PASS
 		var callback := _on_residential_detail_panel_input.bind(panel)
 		if not control.gui_input.is_connected(callback):
 			control.gui_input.connect(callback)
@@ -4562,7 +4568,6 @@ func _on_residential_detail_panel_input(event: InputEvent, panel: Control) -> vo
 		var touch_event := event as InputEventScreenTouch
 		activate = touch_event.pressed
 	if activate:
-		print("[ResidentialDetailInputDebug] panel=%s event=%s" % [panel.name, event.get_class()])
 		_expand_residential_detail_panel(panel)
 		get_viewport().set_input_as_handled()
 
@@ -4704,7 +4709,6 @@ func _restore_residential_detail_panel() -> void:
 		panel.z_index = _residential_expanded_z_index
 		panel.z_as_relative = _residential_expanded_z_as_relative
 		panel.mouse_filter = _residential_expanded_mouse_filter
-		print("[ResidentialDetailRestoreDebug] panel=%s parent=%s saved_local=%s saved_global=%s actual_global=%s size=%s placeholder=%s" % [panel.name, _residential_expanded_parent.name, str(_residential_expanded_position), str(_residential_expanded_global_position), str(panel.global_position), str(panel.size), str(is_instance_valid(_residential_expanded_placeholder))])
 	if is_instance_valid(_residential_detail_modal):
 		_residential_detail_modal.queue_free()
 	_residential_expanded_panel = null
