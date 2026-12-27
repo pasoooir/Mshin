@@ -1270,6 +1270,7 @@ func _finish_catalog_exit() -> void:
 	if is_instance_valid(submenu_scroll):
 		submenu_scroll.hide()
 	_apply_responsive_layout()
+	_update_service_warning_banner()
 
 
 func _close_build_menu() -> void:
@@ -2240,7 +2241,6 @@ func _on_service_warning_pressed(service_id: String) -> void:
 	if service_id == "road":
 		target_category = "road"
 		target_option = "road_build"
-	_service_warning_dismissed = true
 	if is_instance_valid(service_warning_panel):
 		service_warning_panel.hide()
 	_on_category_pressed(target_category)
