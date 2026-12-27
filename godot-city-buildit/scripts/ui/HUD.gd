@@ -4618,7 +4618,7 @@ func _expand_residential_detail_panel(panel: Control) -> void:
 	var max_height := viewport_size.y * 0.78
 	var factor := minf(2.35, minf(max_width / maxf(panel.size.x, 1.0), max_height / maxf(panel.size.y, 1.0)))
 	var target_scale := _residential_expanded_scale * factor
-	// The panel pivots around its center, so center its unscaled layout rect.
+	# The panel pivots around its center, so center its unscaled layout rect.
 	var target_position := (viewport_size - panel.size) * 0.5
 	_residential_detail_tween = create_tween().set_parallel(true)
 	_residential_detail_tween.tween_property(backdrop, "color:a", 0.68, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
