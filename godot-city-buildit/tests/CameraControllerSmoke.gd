@@ -9,6 +9,8 @@ func _ready() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	for codepoint in SymbolFontScript.REQUIRED_CAMERA_GLYPHS:
+		_check(SymbolFontScript.FONT.has_char(codepoint), "shared symbol font contains U+%04X" % codepoint)
 	_check(SymbolFontScript.has_required_glyphs(), "shared symbol font contains all camera-control glyphs")
 	var camera_controls_source := FileAccess.get_file_as_string("res://scripts/ui/CameraTouchControls.gd")
 	_check(camera_controls_source.contains('button.add_theme_font_override("font", SYMBOL_FONT.FONT)'), "camera controls use the shared symbol-only font")
