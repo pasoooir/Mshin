@@ -7642,8 +7642,8 @@ func _run_gameplay_test() -> void:
 		print("[ResidentialVisualAcceptance] PASS: saved residential-upgrade-panel.png at 844x390")
 		get_tree().quit(0)
 		return
-	# End-to-end home material tap: selecting missing Metal must resolve the
-	# actual completed factory and submit the real factory order without a drag.
+	# End-to-end home material tap: a shortage opens its exact supplier and
+	# selects the product, but the player must explicitly place the order.
 	var residential_supplier_factory = _find_building("industrial_1")
 	var home_metal_token: Button = needs_hud.residential_overlay.find_child("ResidentialNeed_metal", true, false) as Button if is_instance_valid(needs_hud.residential_overlay) else null
 	if home_metal_token:
@@ -7655,9 +7655,15 @@ func _run_gameplay_test() -> void:
 	_check(home_metal_token != null and not home_metal_token.disabled, "The missing Metal requirement on the home must be an active supplier shortcut.")
 	if home_metal_token and not home_metal_token.disabled and is_instance_valid(residential_supplier_factory):
 		home_metal_token.emit_signal("pressed")
-		_check(not residential_supplier_factory.production_component.get_slot(0).is_empty() and str(residential_supplier_factory.production_component.get_slot(0).get("item_id", "")) == "metal", "Tapping the home's Metal token must directly enqueue Metal at its real factory supplier.")
+		_check(residential_supplier_factory.production_component.get_slot(0).is_empty(), "Opening a zero-stock supplier must not silently enqueue a factory order.")
 		_check(needs_hud._production_building == residential_supplier_factory, "Tapping a home material must navigate to the actual supplier building.")
-		needs_hud._close_production_panel()
+		_check(needs_hud.production_panel.find_child("ProductionItemDetails", true, false) != null, "The exact missing material must be preselected in the supplier detail panel.")
+		var return_home_button := needs_hud.production_panel.find_child("ProcurementReturnToHome", true, false) as Button
+		_check(is_instance_valid(return_home_button), "Supplier navigation must expose a direct return-to-home action.")
+		if is_instance_valid(return_home_button):
+			return_home_button.emit_signal("pressed")
+			await get_tree().process_frame
+			_check(needs_hud._residential_building == home and is_instance_valid(needs_hud.residential_overlay), "The supplier return action must reopen the exact originating home upgrade panel.")
 		residential_supplier_factory.production_component.from_save_array(saved_home_supplier_slots)
 		StorageManager.from_save_dict(saved_home_material_storage)
 	StorageManager.from_save_dict(saved_home_material_storage)
