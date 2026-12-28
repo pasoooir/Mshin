@@ -1022,7 +1022,7 @@ func _test_startup_loading_contract() -> void:
 	_check(shell_source.contains("pageToFirstRenderMs") and shell_source.contains("pageToCityVisibleMs") and shell_source.contains("pageToPlayableMs") and shell_source.contains("mshinMarkFirstRender") and shell_source.contains("mshinMarkPlayable"), "The browser startup profile must distinguish first render, first city visibility and playable readiness.")
 	_check(world_source.contains("_startup_completed_phase_count") and world_source.contains("float(_startup_completed_phase_count) / 4.0"), "Web startup progress must advance only when a real world-construction phase completes.")
 	_check(shell_source.contains("Math.min(70") and account_source.contains("mshinCompleteAuthenticatedLoading"), "Startup progress must stop at 70% until Google authentication and account-specific city restoration succeed.")
-	_check(shell_source.contains("startupPhaseCount = 12") and shell_source.contains("formatElapsed") and shell_source.contains("Stage ' + currentStage"), "The loading overlay must show the current phase, completed-phase percentage and elapsed time.");
+	_check(shell_source.contains("startupPhaseCount = 4") and shell_source.contains("formatElapsed") and shell_source.contains("Stage ' + currentStage"), "The loading overlay must show the current phase, completed-phase percentage and elapsed time.");
 	_check(graphics_source.contains('"terrain_divisions": 80'), "The default low graphics tier must use a reduced terrain mesh budget to shorten startup.")
 	var overlay_start := world_source.find("func _build_land_expansion_markers()")
 	var overlay_end := world_source.find("func set_expansion_preview_visible", overlay_start)
