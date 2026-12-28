@@ -479,6 +479,10 @@ func _apply_prefetched_login_rewards(rewards: Dictionary) -> void:
 	profile_revision = maxi(profile_revision, int(rewards.get("revision", profile_revision)))
 	_last_login_rewards = rewards.duplicate(true)
 	_last_login_reward_error = ""
+	# Persist the updated wallet into the account-scoped local city before the
+	# authenticated view is revealed; cloud upload remains queued asynchronously.
+	if has_node("/root/SaveManager") and SaveManager.persistence_ready:
+		SaveManager.save_game()
 
 func _claim_login_rewards_background(expected_player_id: int) -> void:
 	if not is_authenticated() or player_id != expected_player_id:
