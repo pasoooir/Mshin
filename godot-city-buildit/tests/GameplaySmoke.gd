@@ -7003,6 +7003,12 @@ func _run_gameplay_test() -> void:
 	var startup_world_presentation := get_node_or_null("World/WorldPresentation")
 	if is_instance_valid(startup_world_presentation) and not bool(startup_world_presentation.get("is_world_geometry_ready")):
 		await startup_world_presentation.world_geometry_ready
+	if is_instance_valid(startup_world_presentation) and not bool(startup_world_presentation.get("is_presentation_ready")):
+		# Rendered acceptance tests run outside the Web authentication flow. Start
+		# the same deferred scenery stage explicitly, then wait for the real
+		# presentation-ready signal before asserting highway/ship scene objects.
+		startup_world_presentation.call("start_background_presentation")
+		await startup_world_presentation.presentation_ready
 	# Assert the real entry overview, then move the test camera into a close city view
 	# so touch/building interaction fixtures remain inside the mobile viewport.
 	var entry_camera_rig := get_node_or_null("CameraRig")
