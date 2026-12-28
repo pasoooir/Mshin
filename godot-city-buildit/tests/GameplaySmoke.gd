@@ -6545,12 +6545,14 @@ func _test_settings_panel_contract() -> void:
 		rename_button.pressed.emit()
 	await get_tree().process_frame
 	var rename_dialog := hud.find_child("ChangeCityNameDialog", true, false) as Control
+	var rename_modal_canvas := rename_dialog.get_parent() as CanvasLayer if rename_dialog != null else null
 	var city_name_input := hud.find_child("CityNameInput", true, false) as LineEdit
 	var city_form_scroll := hud.find_child("CityNameFormScroll", true, false) as ScrollContainer
-	_check(rename_dialog != null and rename_dialog.get_parent() == hud and city_name_input != null and city_form_scroll != null, "Authenticated Change City Name must open a scrollable HUD-root editable form.")
+	_check(rename_dialog != null and rename_modal_canvas != null and rename_modal_canvas.layer == 127 and get_tree().paused and city_name_input != null and city_form_scroll != null, "Authenticated Change City Name must open a topmost blocking modal with an editable scrollable form.")
 	if rename_dialog != null and city_name_input != null:
 		city_name_input.text = original_city_name
 		hud._close_city_registration_modal(rename_dialog)
+	_check(not get_tree().paused, "Closing city registration must restore the prior scene pause state.")
 	PlayerAccountManager.player_id = original_player_id
 	PlayerAccountManager.access_token = original_access_token
 	PlayerAccountManager.google_display_name = original_google_name
