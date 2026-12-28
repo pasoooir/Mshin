@@ -944,6 +944,7 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 				StartupProfiler.begin_stage("auth.wait_essential_world_geometry")
 				await essential_world.world_geometry_ready
 				StartupProfiler.end_stage("auth.wait_essential_world_geometry", {"ready": bool(essential_world.get("is_world_geometry_ready"))})
+		StartupProfiler.mark_playable({"platform": "web", "authenticated": true, "player_id": player_id})
 		# Keep the city label in the gameplay save aligned with the authoritative
 		# account profile for returning players from older builds.
 		if not city_name.strip_edges().is_empty() and GameManager.city_name.strip_edges().is_empty():
