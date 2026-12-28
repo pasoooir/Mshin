@@ -36,6 +36,35 @@ func _run_validation() -> void:
 		push_error("Web export must enable the browser virtual keyboard for Android city-name entry.")
 		quit(1)
 		return
+	var audio_manager := root.get_node_or_null("AudioManager")
+	var music_player := audio_manager.get_node_or_null("BackgroundMusicPlayer") as AudioStreamPlayer if audio_manager != null else null
+	if audio_manager == null or music_player == null or audio_manager.process_mode != Node.PROCESS_MODE_ALWAYS:
+		push_error("AudioManager and its existing background music player must remain available during city registration.")
+		quit(1)
+		return
+	var was_tree_paused := root.get_tree().paused
+	root.get_tree().paused = true
+	var audio_processes_during_pause := audio_manager.can_process() and music_player.can_process()
+	root.get_tree().paused = was_tree_paused
+	if not audio_processes_during_pause:
+		push_error("Background music player must remain processable while the gameplay SceneTree is paused.")
+		quit(1)
+		return
+	var hud_contract_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	for required_contract in [
+		"input.select_all_on_focus = true",
+		"input.caret_blink = true",
+		"input.select_all()",
+		"await PlayerAccountManager.register_city_name(next_name)",
+		"PlayerAccountManager.city_name_updated.connect(_on_city_name_updated)",
+		"previous_save_json",
+		"previous_save_exists",
+		"DirAccess.remove_absolute"
+	]:
+		if not hud_contract_source.contains(required_contract):
+			push_error("City-name edit/save contract is missing: " + required_contract)
+			quit(1)
+			return
 	var account_panel_source := FileAccess.get_file_as_string("res://scripts/ui/PlayerAccountPanel.gd")
 	var account_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/PlayerAccountManager.gd")
 	if account_panel_source.contains("exitFullscreen"):
@@ -80,6 +109,14 @@ func _run_validation() -> void:
 		return
 	if not account_manager_source.contains("GameManager.set_city_name(city_name)"):
 		push_error("Returning accounts must restore their registered city name into the gameplay state.")
+		quit(1)
+		return
+	if not account_manager_source.contains("if api_base.is_empty()"): 
+		push_error("City-name profile sync must fail cleanly when its API endpoint is not configured.")
+		quit(1)
+		return
+	if not account_manager_source.contains("request_node.process_mode = Node.PROCESS_MODE_ALWAYS"):
+		push_error("Authenticated profile requests must complete while the city-name modal pauses the gameplay tree.")
 		quit(1)
 		return
 	for ui_contract in [

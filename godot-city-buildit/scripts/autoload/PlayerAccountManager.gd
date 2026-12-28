@@ -7,6 +7,7 @@ signal authentication_feedback(message: String, success: bool)
 signal profile_identity_changed
 signal city_name_onboarding_required
 signal city_name_registration_feedback(message: String, success: bool)
+signal city_name_updated(city_name: String)
 
 var player_id: int = 0
 var access_token: String = ""
@@ -16,6 +17,7 @@ var google_avatar_url: String = ""
 var google_display_name: String = ""
 var city_name: String = ""
 var city_name_registration_in_flight: bool = false
+var last_city_name_error: String = ""
 var _pending_game_state: Dictionary = {}
 var _save_in_flight: bool = false
 var _last_profile_save_ok: bool = true
@@ -146,6 +148,9 @@ func _request_json(url: String, method: int, headers: PackedStringArray = Packed
 	if url.is_empty():
 		return {"ok": false, "status": 0, "body": {}, "error": "endpoint_not_configured"}
 	var request_node := HTTPRequest.new()
+	# Settings modals pause gameplay while profile writes continue. The HTTP
+	# request must therefore remain processable independently of the SceneTree pause.
+	request_node.process_mode = Node.PROCESS_MODE_ALWAYS
 	request_node.timeout = 15.0
 	add_child(request_node)
 	var request_headers := headers.duplicate()
@@ -282,18 +287,29 @@ static func validate_city_name(value: String) -> String:
 	return ""
 
 func register_city_name(value: String) -> bool:
-	if not is_authenticated() or city_name_registration_in_flight:
+	last_city_name_error = ""
+	if not is_authenticated():
+		last_city_name_error = "Sign in with Google before saving your city name."
+		return false
+	if city_name_registration_in_flight:
+		last_city_name_error = "A city-name save is already in progress. Please wait."
 		return false
 	var normalized := value.strip_edges().replace("\t", " ")
 	while normalized.contains("  "):
 		normalized = normalized.replace("  ", " ")
 	var validation_error := validate_city_name(normalized)
 	if not validation_error.is_empty():
+		last_city_name_error = validation_error
 		city_name_registration_feedback.emit(validation_error, false)
+		return false
+	var api_base := _api_base()
+	if api_base.is_empty():
+		last_city_name_error = "City name service is temporarily unavailable. Please try again."
+		city_name_registration_feedback.emit(last_city_name_error, false)
 		return false
 	city_name_registration_in_flight = true
 	var headers := PackedStringArray(["Authorization: Bearer " + access_token])
-	var response := await _request_json(_api_base() + "/v1/city/name", HTTPClient.METHOD_POST, headers, {"city_name": normalized})
+	var response := await _request_json(api_base + "/v1/city/name", HTTPClient.METHOD_POST, headers, {"city_name": normalized})
 	city_name_registration_in_flight = false
 	if not response.ok:
 		var message := "Could not save your city name. Check your connection and try again."
@@ -304,10 +320,12 @@ func register_city_name(value: String) -> bool:
 				message = "That city name is already taken. Choose another name."
 			_:
 				message = "City name service is temporarily unavailable. Please try again."
+		last_city_name_error = message
 		city_name_registration_feedback.emit(message, false)
 		return false
 	city_name = str(response.body.get("city_name", normalized))
 	profile_revision = maxi(profile_revision, int(response.body.get("revision", profile_revision)))
+	city_name_updated.emit(city_name)
 	city_name_registration_feedback.emit("Your city, %s, is ready." % city_name, true)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")

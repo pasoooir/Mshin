@@ -236,6 +236,7 @@ var _city_registration_previous_tree_paused := false
 var _city_registration_modal_active := false
 var _city_registration_previous_hud_process_mode: int = Node.PROCESS_MODE_INHERIT
 var _city_registration_keyboard_poll_accum := 0.0
+var _city_registration_last_keyboard_request_ms := 0
 var _settings_login_indicator: Control
 var _settings_login_blink_timer: Timer
 var _settings_account_status: Label
@@ -288,6 +289,7 @@ func _ready() -> void:
 	PlayerAccountManager.profile_identity_changed.connect(_refresh_settings_account_section)
 	PlayerAccountManager.profile_loaded.connect(_on_city_banner_profile_loaded)
 	PlayerAccountManager.city_name_registration_feedback.connect(_on_city_name_registration_feedback)
+	PlayerAccountManager.city_name_updated.connect(_on_city_name_updated)
 	_settings_login_blink_timer = Timer.new()
 	_settings_login_blink_timer.wait_time = 0.55
 	_settings_login_blink_timer.one_shot = false
@@ -2513,7 +2515,6 @@ func _process(delta: float) -> void:
 	_level_up_camera.position = _level_up_camera_origin + shake
 
 
-
 func _sync_city_registration_keyboard_layout(delta: float) -> void:
 	if not _city_registration_modal_active:
 		_city_registration_keyboard_poll_accum = 0.0
@@ -2542,7 +2543,6 @@ func _sync_city_registration_keyboard_layout(delta: float) -> void:
 	if keyboard_visible != previous_state:
 		modal_layer.set_meta("mshin_keyboard_visible", keyboard_visible)
 		_update_city_registration_modal_layout(modal_layer, form_scroll, center, panel, heading_style, input)
-
 
 func _sync_status_feedback_visibility() -> void:
 	if not is_instance_valid(status_label):
@@ -4181,7 +4181,9 @@ func _route_native_ui_touch(event: InputEvent) -> bool:
 			_native_ui_touch_dragged[touch_index] = false
 			if target is LineEdit:
 				var line_edit := target as LineEdit
+				line_edit.focus_mode = Control.FOCUS_ALL
 				line_edit.grab_focus()
+				line_edit.select_all()
 				if line_edit.name == "CityNameInput":
 					_request_city_registration_keyboard(line_edit)
 			return true
@@ -8197,6 +8199,11 @@ func _on_city_name_registration_feedback(_message: String, success: bool) -> voi
 	if success:
 		_update_city_name_banner()
 
+func _on_city_name_updated(_city_name: String) -> void:
+	# One authoritative profile signal refreshes every HUD consumer immediately.
+	_update_city_name_banner()
+	_refresh_settings_account_section()
+
 func _build_city_name_banner() -> void:
 	var top_hud := get_node_or_null("TopHUD") as Control
 	if not is_instance_valid(top_hud):
@@ -9130,7 +9137,9 @@ func _show_change_city_name() -> void:
 	if is_instance_valid(existing_modal):
 		var existing_input := existing_modal.find_child("CityNameInput", true, false) as LineEdit
 		if is_instance_valid(existing_input):
+			existing_input.focus_mode = Control.FOCUS_ALL
 			existing_input.grab_focus()
+			existing_input.select_all()
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
 	var compact_landscape := viewport_size.x > viewport_size.y and viewport_size.y < 560.0
@@ -9259,14 +9268,14 @@ func _show_change_city_name() -> void:
 	var input := LineEdit.new()
 	input.name = "CityNameInput"
 	input.text = GameManager.city_name
-	input.max_length = 28
+	input.max_length = 15
 	input.placeholder_text = "Tap here to enter your city name"
 	input.editable = true
 	input.focus_mode = Control.FOCUS_ALL
 	input.mouse_filter = Control.MOUSE_FILTER_STOP
 	input.virtual_keyboard_enabled = true
 	input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
-	input.select_all_on_focus = false
+	input.select_all_on_focus = true
 	input.caret_blink = true
 	input.caret_blink_interval = 0.55
 	input.custom_minimum_size = Vector2(0, 60)
@@ -9287,7 +9296,7 @@ func _show_change_city_name() -> void:
 
 	var validation := Label.new()
 	validation.name = "CityNameValidation"
-	validation.text = "%d / 28 characters" % input.text.length()
+	validation.text = "%d / 15 characters" % input.text.length()
 	validation.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	validation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	validation.add_theme_font_size_override("font_size", _settings_font_size(14))
@@ -9327,7 +9336,7 @@ func _show_change_city_name() -> void:
 	actions.add_child(save_button)
 
 	input.text_changed.connect(func(next_text: String) -> void:
-		validation.text = "%d / 28 characters" % next_text.length()
+		validation.text = "%d / 15 characters" % next_text.length()
 		var valid_name := not next_text.strip_edges().is_empty()
 		save_button.disabled = not valid_name
 		validation.add_theme_color_override("font_color", Color("#A8D7EB") if valid_name else Color("#FFB8A8"))
@@ -9359,7 +9368,11 @@ func _on_city_name_input_gui_input(event: InputEvent, input: LineEdit, form_scro
 	if not pressed or not is_instance_valid(input):
 		return
 	input.editable = true
+	input.focus_mode = Control.FOCUS_ALL
 	input.grab_focus()
+	# A deliberate tap starts a clean replacement edit; the selection and blinking
+	# caret make the active field obvious on both desktop and mobile.
+	input.select_all()
 	_request_city_registration_keyboard(input)
 	if is_instance_valid(form_scroll):
 		form_scroll.call_deferred("ensure_control_visible", input)
@@ -9460,12 +9473,15 @@ func _update_city_registration_modal_layout(modal_layer: Control, form_scroll: S
 	if is_instance_valid(input) and input.has_focus():
 		call_deferred("_ensure_city_registration_input_visible", form_scroll, input)
 
-
 func _request_city_registration_keyboard(input: LineEdit) -> void:
 	if not is_instance_valid(input) or not input.is_visible_in_tree():
 		return
 	if not (OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web")):
 		return
+	var now_ms := Time.get_ticks_msec()
+	if now_ms - _city_registration_last_keyboard_request_ms < 500:
+		return
+	_city_registration_last_keyboard_request_ms = now_ms
 	input.set_caret_column(input.text.length())
 	DisplayServer.virtual_keyboard_show(
 		input.text,
@@ -9475,7 +9491,6 @@ func _request_city_registration_keyboard(input: LineEdit) -> void:
 		input.caret_column,
 		input.caret_column
 	)
-
 
 func _ensure_city_registration_input_visible(form_scroll: ScrollContainer, input: LineEdit) -> void:
 	if is_instance_valid(form_scroll) and is_instance_valid(input) and input.is_visible_in_tree():
@@ -9493,47 +9508,95 @@ func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: 
 	if save_button.disabled:
 		validation.text = "Please enter a city name before saving."
 		return
-	save_button.disabled = true
+
+	var next_name := input.text.strip_edges()
 	var previous_name := GameManager.city_name
-	if not GameManager.set_city_name(input.text):
+	var modal_canvas_layer := modal_layer.get_parent() as CanvasLayer
+	var cancel_button := modal_layer.find_child("CityNameCancel", true, false) as Button
+	var close_button := modal_layer.find_child("CityNameClose", true, false) as Button
+	var active_save_path := SaveManager.get_active_save_path()
+	var previous_save_exists := FileAccess.file_exists(active_save_path)
+	var previous_save_json := FileAccess.get_file_as_string(active_save_path) if previous_save_exists else ""
+	save_button.disabled = true
+	save_button.text = "Saving…"
+	if is_instance_valid(cancel_button):
+		cancel_button.disabled = true
+	if is_instance_valid(close_button):
+		close_button.disabled = true
+	validation.text = "Saving your city name to your player profile…"
+	validation.add_theme_color_override("font_color", Color("#A8D7EB"))
+
+	if not GameManager.set_city_name(next_name):
 		save_button.disabled = false
+		save_button.text = "Save City"
+		if is_instance_valid(cancel_button):
+			cancel_button.disabled = false
+		if is_instance_valid(close_button):
+			close_button.disabled = false
 		validation.text = "Please enter a valid city name."
 		validation.add_theme_color_override("font_color", Color("#FFB8A8"))
 		input.grab_focus()
+		input.select_all()
 		return
+	# Write the player-scoped local JSON first. The server is not changed unless
+	# this durable local snapshot succeeds.
 	if not SaveManager.save_game(false):
 		GameManager.city_name = previous_name
 		save_button.disabled = false
+		save_button.text = "Save City"
+		if is_instance_valid(cancel_button):
+			cancel_button.disabled = false
+		if is_instance_valid(close_button):
+			close_button.disabled = false
 		validation.text = "Could not save locally. Your previous city name is unchanged."
 		validation.add_theme_color_override("font_color", Color("#FFB8A8"))
 		input.grab_focus()
+		input.select_all()
 		return
-	if PlayerAccountManager.is_authenticated():
-		var saved_state: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.get_active_save_path()))
-		if saved_state is Dictionary:
-			status_label.text = "City name saved locally. Syncing your player profile…"
-			call_deferred("_sync_city_name_profile", saved_state)
+
+	# Use the existing authenticated city-name endpoint: it updates the same
+	# account-owned profile JSON and revision, without queuing a failed full-state
+	# snapshot that could later overwrite the restored name.
+	var profile_saved: bool = await PlayerAccountManager.register_city_name(next_name)
+	var modal_still_open := is_instance_valid(modal_layer) and not modal_layer.is_queued_for_deletion() and is_instance_valid(modal_canvas_layer) and not modal_canvas_layer.is_queued_for_deletion()
+	if not profile_saved:
+		GameManager.city_name = previous_name
+		if previous_save_exists:
+			var rollback_file := FileAccess.open(active_save_path, FileAccess.WRITE)
+			if rollback_file != null:
+				rollback_file.store_string(previous_save_json)
+				rollback_file.close()
+			else:
+				push_error("City name sync failed and the previous local player JSON could not be restored.")
 		else:
-			status_label.text = "City name saved locally, but the profile snapshot could not be prepared."
-	else:
-		status_label.text = "City name saved on this device. Sign in with Google to sync it across devices."
-	_hide_city_registration_keyboard()
-	var modal_canvas_layer := modal_layer.get_parent() as CanvasLayer
-	if is_instance_valid(modal_canvas_layer):
-		modal_canvas_layer.queue_free()
-	else:
-		modal_layer.queue_free()
-	_release_city_registration_modal_state()
-
-
-func _sync_city_name_profile(saved_state: Dictionary) -> void:
-	var synced := await PlayerAccountManager.save_profile_now(saved_state)
-	if not is_instance_valid(status_label):
+			var remove_error := DirAccess.remove_absolute(ProjectSettings.globalize_path(active_save_path))
+			if remove_error != OK and FileAccess.file_exists(active_save_path):
+				push_error("City name sync failed and the uncommitted local player JSON could not be removed.")
+		var failure_message := PlayerAccountManager.last_city_name_error if not PlayerAccountManager.last_city_name_error.is_empty() else "Could not sync your city name. Your previous name has been restored."
+		if modal_still_open and is_instance_valid(validation):
+			validation.text = failure_message
+			validation.add_theme_color_override("font_color", Color("#FFB8A8"))
+		if modal_still_open and is_instance_valid(save_button):
+			save_button.disabled = false
+			save_button.text = "Save City"
+		if modal_still_open and is_instance_valid(cancel_button):
+			cancel_button.disabled = false
+		if modal_still_open and is_instance_valid(close_button):
+			close_button.disabled = false
+		if modal_still_open and is_instance_valid(input):
+			input.grab_focus()
+			input.select_all()
+		elif is_instance_valid(_settings_account_status):
+			_settings_account_status.text = "City name was not changed: " + failure_message
 		return
-	if synced:
+
+	if is_instance_valid(status_label):
 		status_label.text = "City name updated and securely synced to your player profile."
-	else:
-		status_label.text = "City name saved on this device. Online sync failed; please retry when connected."
+	if not modal_still_open:
+		return
+	_hide_city_registration_keyboard()
+	modal_canvas_layer.queue_free()
+	_release_city_registration_modal_state()
 
 
 func _apply_notification_preference(key: String, enabled: bool) -> void:

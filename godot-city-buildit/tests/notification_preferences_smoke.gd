@@ -452,12 +452,18 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] City name input must expose a visible caret, readable text and a strong focus border.")
 		quit(1)
 		return
-	if city_name_input.max_length != 28:
-		push_error("[NotificationPreferencesSmoke] City name must enforce its 28-character limit.")
+	if city_name_input.max_length != 15:
+		push_error("[NotificationPreferencesSmoke] City name must match the authenticated profile API 15-character limit.")
 		quit(1)
 		return
 	if city_name_input.has_focus():
 		push_error("[NotificationPreferencesSmoke] Opening the modal must not force the mobile keyboard before a deliberate field tap.")
+		quit(1)
+		return
+	city_name_input.text = "Existing City"
+	await _tap_native_touch_control(city_name_input)
+	if not city_name_input.has_focus() or city_name_input.get_selected_text() != "Existing City":
+		push_error("[NotificationPreferencesSmoke] A native mobile touch must focus the LineEdit and select its complete existing value.")
 		quit(1)
 		return
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
@@ -520,6 +526,7 @@ func _run() -> void:
 		return
 	city_name_input = city_dialog.find_child("CityNameInput", true, false) as LineEdit
 	city_name_save = city_dialog.find_child("CityNameSave", true, false) as Button
+	city_name_cancel = city_dialog.find_child("CityNameCancel", true, false) as Button
 	city_validation = city_dialog.find_child("CityNameValidation", true, false) as Label
 	city_name_input.text = ""
 	city_name_input.text_changed.emit("")
@@ -540,52 +547,48 @@ func _run() -> void:
 		quit(1)
 		return
 
-	# Force the offline branch for this UI smoke. The account-scoped local JSON
-	# write is asserted here; the online profile contract is tested by Worker tests.
+	# Force the offline branch. A failed authenticated profile write must roll
+	# back the exact player JSON and keep the modal open; local-only success is
+	# not an acceptable confirmation for an authenticated account.
 	var original_api_base := str(ProjectSettings.get_setting("mshin/account/api_base_url", ""))
 	ProjectSettings.set_setting("mshin/account/api_base_url", "")
+	var original_save_json := FileAccess.get_file_as_string(save_manager.get_active_save_path())
 	var save_events := [0]
 	save_manager.save_completed.connect(func(_path: String) -> void: save_events[0] += 1, CONNECT_ONE_SHOT)
 	await _tap_native_touch_control(city_name_save)
 	await process_frame
 	await process_frame
 	ProjectSettings.set_setting("mshin/account/api_base_url", original_api_base)
-	if str(game_manager.city_name) != "Test Harbor":
-		push_error("[NotificationPreferencesSmoke] Authenticated city name was not applied and trimmed.")
+	if str(game_manager.city_name) != original_city_name:
+		push_error("[NotificationPreferencesSmoke] Failed profile sync must preserve the previous authoritative city name.")
 		quit(1)
 		return
 	if save_events[0] != 1:
-		push_error("[NotificationPreferencesSmoke] Save City must trigger one successful local JSON save event.")
+		push_error("[NotificationPreferencesSmoke] Rename must attempt one local JSON snapshot before profile sync.")
 		quit(1)
 		return
 	if save_manager.get_active_save_path() != "user://players/987654/pasoo_city_buildit_save.json":
-		push_error("[NotificationPreferencesSmoke] Registered city must save under the authenticated numeric player ID.")
+		push_error("[NotificationPreferencesSmoke] Registered city must remain scoped to the authenticated numeric player ID.")
 		quit(1)
 		return
-	var saved_city: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_manager.get_active_save_path()))
-	if not saved_city is Dictionary or str(saved_city.get("game", {}).get("city_name", "")) != "Test Harbor":
-		push_error("[NotificationPreferencesSmoke] City name was not persisted in the authenticated player's local JSON.")
+	if FileAccess.get_file_as_string(save_manager.get_active_save_path()) != original_save_json:
+		push_error("[NotificationPreferencesSmoke] Failed profile sync must restore the exact previous player JSON.")
 		quit(1)
 		return
-	if current_scene.find_child("ChangeCityNameDialog", true, false) != null:
-		push_error("[NotificationPreferencesSmoke] Successful city registration must close the modal.")
+	if current_scene.find_child("ChangeCityNameDialog", true, false) == null or city_name_save.disabled or city_validation.text.is_empty():
+		push_error("[NotificationPreferencesSmoke] Failed profile sync must keep the modal open, re-enable Save and show an error.")
 		quit(1)
 		return
-	if not hud.settings_overlay.visible or paused:
-		push_error("[NotificationPreferencesSmoke] Successful registration must restore Settings and unpause the underlying scene.")
+	if hud.settings_overlay.visible or not root.get_tree().paused:
+		push_error("[NotificationPreferencesSmoke] Failed profile sync must retain modal ownership until the user cancels.")
 		quit(1)
 		return
-
-	rename_button.pressed.emit()
+	await _tap_native_touch_control(city_name_cancel)
 	await process_frame
-	city_dialog = current_scene.find_child("ChangeCityNameDialog", true, false) as Control
-	city_name_input = city_dialog.find_child("CityNameInput", true, false) as LineEdit
-	if city_name_input.text != "Test Harbor":
-		push_error("[NotificationPreferencesSmoke] Reopening city registration must load the saved city name.")
+	if current_scene.find_child("ChangeCityNameDialog", true, false) != null or not hud.settings_overlay.visible or root.get_tree().paused:
+		push_error("[NotificationPreferencesSmoke] Cancel after a failed profile sync must restore Settings and unpause the game.")
 		quit(1)
 		return
-	await _tap_native_touch_control(city_dialog.find_child("CityNameCancel", true, false) as Control)
-	await process_frame
 
 	# Help must reopen the interactive tutorial instead of doing nothing.
 	var help_button := hud.find_child("SettingsHelpButton", true, false) as Button

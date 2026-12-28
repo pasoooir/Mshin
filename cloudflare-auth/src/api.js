@@ -155,11 +155,9 @@ export class MshinApiCoordinator {
           });
           const current = await readProfile(playerId);
           const currentName = typeof current.city_name === "string" ? current.city_name : "";
-          if (currentName) {
-            if (currentName.normalize("NFC").toLocaleLowerCase("en-US") === normalized.key) {
-              return jsonResponse(200, { ok: true, city_name: currentName, revision: current.revision });
-            }
-            return jsonResponse(409, { error: "city_name_already_set" });
+          const previousNormalized = currentName ? normalizeCityName(currentName) : null;
+          if (previousNormalized && previousNormalized.key === normalized.key) {
+            return jsonResponse(200, { ok: true, city_name: currentName, revision: current.revision });
           }
           const indexPath = "city-names/index.json";
           const index = await storage.readJson(indexPath) || { schema_version: 1, names: {} };
@@ -171,14 +169,35 @@ export class MshinApiCoordinator {
             return jsonResponse(409, { error: "city_name_taken" });
           }
           const now = new Date().toISOString();
+          // A rename releases only this player's previous reservation. Names
+          // owned by other player IDs remain protected by the shared index.
+          if (previousNormalized && previousNormalized.key !== normalized.key) {
+            const previousOwner = index.names[previousNormalized.key];
+            if (previousOwner && Number(previousOwner.player_id) === playerId) {
+              delete index.names[previousNormalized.key];
+            }
+          }
+          index.names[normalized.key] = {
+            player_id: playerId,
+            city_name: normalized.name,
+            created_at: owner?.created_at || now
+          };
+          const gameState = current.game_state && typeof current.game_state === "object"
+            ? structuredClone(current.game_state)
+            : {};
+          const game = gameState.game && typeof gameState.game === "object"
+            ? structuredClone(gameState.game)
+            : {};
+          game.city_name = normalized.name;
+          gameState.game = game;
           const nextProfile = {
             ...current,
             city_name: normalized.name,
+            game_state: gameState,
             revision: current.revision + 1,
             created_at: current.created_at || now,
             updated_at: now
           };
-          index.names[normalized.key] = { player_id: playerId, city_name: normalized.name, created_at: now };
           await storage.writeMany([
             { path: "players/" + playerId + ".json", value: nextProfile },
             { path: indexPath, value: index }
