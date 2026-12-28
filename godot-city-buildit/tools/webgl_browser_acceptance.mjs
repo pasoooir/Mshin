@@ -243,6 +243,7 @@ const reloadGameFrameWithSyntheticAuth = async url => {
     throw new Error('Acceptance reload must select exactly one camera mode: ' + activeCameraFlags.join(', '));
   }
   stageLog('reload: navigating game iframe');
+  await page.evaluate(() => { window.__mshinAuthenticated = false; });
   await gameFrame.evaluate((frame, src) => { frame.src = src; }, url);
   stageLog('reload: iframe navigation assigned');
   await page.waitForFunction(expectedUrl => {
