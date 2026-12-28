@@ -7,6 +7,7 @@ var _boot_started_usec: int = 0
 var _active_stages: Dictionary = {}
 var _records: Array[Dictionary] = []
 var _ready_reported := false
+var _world_ready_at_usec: int = 0
 var _playable_reported := false
 var _playable_report: Dictionary = {}
 
@@ -80,6 +81,7 @@ func mark_ready() -> void:
 		return
 	_ready_reported = true
 	var now_usec := Time.get_ticks_usec()
+	_world_ready_at_usec = now_usec
 	var report := {
 		"event": "world_ready",
 		"total_ms": snappedf(float(now_usec - _boot_started_usec) / 1000.0, 0.1),
@@ -104,7 +106,7 @@ func mark_playable(details: Dictionary = {}) -> void:
 	_playable_report = {
 		"event": "playable",
 		"total_ms": snappedf(float(now_usec - _boot_started_usec) / 1000.0, 0.1),
-		"since_world_ready_ms": snappedf(float(now_usec - _boot_started_usec) / 1000.0, 0.1),
+		"since_world_ready_ms": snappedf(float(now_usec - _world_ready_at_usec) / 1000.0, 0.1),
 		"runtime_metrics": _capture_runtime_metrics(),
 		"details": details.duplicate(true)
 	}
