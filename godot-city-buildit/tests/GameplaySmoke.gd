@@ -7314,28 +7314,29 @@ func _run_gameplay_test() -> void:
 		hud._unhandled_input(cancel_key)
 		_check(hud.get_node_or_null("BulldozerModeIndicator") == null or not hud.get_node("BulldozerModeIndicator").visible, "X did not hide the bulldozer indicator.")
 		_check(not input_node.bulldoze_mode and not input_node.bulldoze_road_mode, "X/Cancel did not exit bulldozer mode.")
-		# Exercise road-only demolition: one asphalt tile disappears, nothing else changes.
-		var test_road_cell := Vector2i(18, 0)
-		_check(road_system.place_road(test_road_cell), "Could not create test road tile for demolition.")
-		input_node.set_bulldoze_road_mode(true)
-		input_node._handle_bulldoze_cell(test_road_cell, road_system)
-		_check(not road_system.has_road(test_road_cell), "Road-only bulldozer did not remove the selected straight road run.")
-		input_node.set_bulldoze_road_mode(false)
-		# Road demolition now removes the complete straight run. Restore the
-		# Gateway-connected fixture before exercising the general bulldozer,
-		# otherwise the first assertion would intentionally disconnect the city.
-		for restore_x in range(2, 19):
-			_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after road-only demolition." % restore_x)
-		# The general bulldozer must apply the same complete-run behavior.
-		var general_road_cell := Vector2i(18, 0)
-		_check(road_system.has_road(general_road_cell), "General bulldozer fixture must be restored and connected.")
-		input_node.set_bulldoze_mode(true)
-		input_node._handle_bulldoze_cell(general_road_cell, road_system)
-		_check(not road_system.has_road(general_road_cell), "General bulldozer did not remove the selected straight road run.")
-		input_node.set_bulldoze_mode(false)
-		# Keep later building-placement tests on a valid connected street graph.
-		for restore_x in range(2, 19):
-			_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after general demolition." % restore_x)
+		if not _is_ui_capture_only():
+			# Exercise road-only demolition: one asphalt tile disappears, nothing else changes.
+			var test_road_cell := Vector2i(18, 0)
+			_check(road_system.place_road(test_road_cell), "Could not create test road tile for demolition.")
+			input_node.set_bulldoze_road_mode(true)
+			input_node._handle_bulldoze_cell(test_road_cell, road_system)
+			_check(not road_system.has_road(test_road_cell), "Road-only bulldozer did not remove the selected straight road run.")
+			input_node.set_bulldoze_road_mode(false)
+			# Road demolition now removes the complete straight run. Restore the
+			# Gateway-connected fixture before exercising the general bulldozer,
+			# otherwise the first assertion would intentionally disconnect the city.
+			for restore_x in range(2, 19):
+				_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after road-only demolition." % restore_x)
+			# The general bulldozer must apply the same complete-run behavior.
+			var general_road_cell := Vector2i(18, 0)
+			_check(road_system.has_road(general_road_cell), "General bulldozer fixture must be restored and connected.")
+			input_node.set_bulldoze_mode(true)
+			input_node._handle_bulldoze_cell(general_road_cell, road_system)
+			_check(not road_system.has_road(general_road_cell), "General bulldozer did not remove the selected straight road run.")
+			input_node.set_bulldoze_mode(false)
+			# Keep later building-placement tests on a valid connected street graph.
+			for restore_x in range(2, 19):
+				_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after general demolition." % restore_x)
 		# General building demolition requires a second tap and unregisters the whole footprint.
 		var demo_cell := Vector2i(-6, 2)
 		_check(BuildManager.can_place_at(demo_cell, "residential_villa"), "Demolition villa fixture must use a valid Gateway-connected roadside plot.")
