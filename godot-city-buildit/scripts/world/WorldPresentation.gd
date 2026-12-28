@@ -15,7 +15,7 @@ var is_world_geometry_ready := false
 var _optional_world_ready := false
 var _authored_nature_ready := false
 var _optional_world_build_started := false
-var _authored_nature_build_started := false
+var _authored_nature_build_in_progress := false
 var _startup_stage_started_msec := 0
 var _startup_completed_phase_count := 0
 signal world_geometry_ready
@@ -413,9 +413,11 @@ func _on_land_expansion_changed() -> void:
 
 
 func build_authored_nature_after_restore() -> void:
-	if _authored_nature_build_started:
+	if _authored_nature_build_in_progress:
 		return
-	_authored_nature_build_started = true
+	_authored_nature_build_in_progress = true
+	_authored_nature_ready = false
+	is_presentation_ready = false
 	# The first city frame is already visible. Build saved-city-aware nature later.
 	await get_tree().process_frame
 	StartupProfiler.begin_stage("world.authored_turf")
@@ -425,6 +427,7 @@ func build_authored_nature_after_restore() -> void:
 	StartupProfiler.begin_stage("world.locked_foliage")
 	_rebuild_locked_land_foliage()
 	StartupProfiler.end_stage("world.locked_foliage")
+	_authored_nature_build_in_progress = false
 	_authored_nature_ready = true
 	_try_mark_presentation_ready()
 
