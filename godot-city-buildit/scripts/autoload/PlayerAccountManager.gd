@@ -59,8 +59,10 @@ func _ready() -> void:
 							event.data.nonce || "",
 							event.data.authResponseJson || "",
 							event.data.profileResponseJson || "",
+							event.data.rewardsResponseJson || "",
 							typeof event.data.credential === "string" ? event.data.credential : "",
-							event.data.bootstrapError || ""
+							event.data.bootstrapError || "",
+							event.data.rewardsError || ""
 						);
 						window.parent.postMessage({
 							type: "mshin-google-boot-auth-response-ack",
@@ -79,14 +81,16 @@ func _ready() -> void:
 	)
 
 func _on_launcher_boot_auth_response(args: Array) -> void:
-	if args.size() < 6:
+	if args.size() < 8:
 		return
 	var request_id := str(args[0])
 	var nonce := str(args[1])
 	var auth_json := str(args[2])
 	var profile_json := str(args[3])
-	var credential := str(args[4]) if args[4] is String else ""
-	var bootstrap_error := str(args[5])
+	var rewards_json := str(args[4])
+	var credential := str(args[5]) if args[5] is String else ""
+	var bootstrap_error := str(args[6])
+	var rewards_error := str(args[7])
 	var nonce_regex := RegEx.new()
 	nonce_regex.compile("^[A-Za-z0-9_-]{40,60}$")
 	if request_id.is_empty() or nonce_regex.search(nonce) == null:
@@ -97,6 +101,7 @@ func _on_launcher_boot_auth_response(args: Array) -> void:
 	_google_pending_nonces[nonce] = false
 	var auth_variant: Variant = JSON.parse_string(auth_json) if not auth_json.is_empty() else {}
 	var profile_variant: Variant = JSON.parse_string(profile_json) if not profile_json.is_empty() else {}
+	var rewards_variant: Variant = JSON.parse_string(rewards_json) if not rewards_json.is_empty() else {}
 	if bootstrap_error.is_empty():
 		if not auth_variant is Dictionary or not profile_variant is Dictionary:
 			bootstrap_error = "invalid_bootstrap_response"
@@ -104,12 +109,22 @@ func _on_launcher_boot_auth_response(args: Array) -> void:
 			bootstrap_error = "invalid_verified_identity"
 		elif int(profile_variant.get("user_id", 0)) != int(auth_variant.get("user_id", 0)):
 			bootstrap_error = "profile_identity_mismatch"
+	if rewards_error.is_empty() and not rewards_json.is_empty():
+		if not rewards_variant is Dictionary:
+			rewards_error = "invalid_login_rewards_response"
+		else:
+			var balances: Variant = rewards_variant.get("balances")
+			if not balances is Dictionary or not balances.has("simoleons") or not balances.has("sim_cash"):
+				rewards_error = "invalid_login_rewards_balances"
+			elif int(rewards_variant.get("revision", -1)) < 0:
+				rewards_error = "invalid_login_rewards_revision"
 	var auth_body: Dictionary = auth_variant if auth_variant is Dictionary else {}
 	var profile_body: Dictionary = profile_variant if profile_variant is Dictionary else {}
-	print("[MshinStartupTrace] launcher_boot_auth_received request_id=%s nonce_length=%d credential_present=%s verified_identity=%s profile_prefetched=%s error=%s" % [
-		request_id, nonce.length(), not credential.is_empty(), not auth_body.is_empty(), not profile_body.is_empty(), bootstrap_error
+	var rewards_body: Dictionary = rewards_variant if rewards_variant is Dictionary and rewards_error.is_empty() else {}
+	print("[MshinStartupTrace] launcher_boot_auth_received request_id=%s nonce_length=%d credential_present=%s verified_identity=%s profile_prefetched=%s rewards_prefetched=%s bootstrap_error=%s rewards_error=%s" % [
+		request_id, nonce.length(), not credential.is_empty(), not auth_body.is_empty(), not profile_body.is_empty(), not rewards_body.is_empty(), bootstrap_error, rewards_error
 	])
-	call_deferred("_complete_google_sign_in", credential, nonce, auth_body, profile_body, bootstrap_error)
+	call_deferred("_complete_google_sign_in", credential, nonce, auth_body, profile_body, rewards_body, bootstrap_error, rewards_error)
 
 func _set_google_auto_sign_in(enabled: bool) -> void:
 	var preferences := ConfigFile.new()
