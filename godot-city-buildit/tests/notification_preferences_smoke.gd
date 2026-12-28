@@ -578,13 +578,13 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] Failed profile sync must keep the modal open, re-enable Save and show an error.")
 		quit(1)
 		return
-	if hud.settings_overlay.visible or not get_tree().paused:
+	if hud.settings_overlay.visible or not root.get_tree().paused:
 		push_error("[NotificationPreferencesSmoke] Failed profile sync must retain modal ownership until the user cancels.")
 		quit(1)
 		return
 	await _tap_native_touch_control(city_name_cancel)
 	await process_frame
-	if current_scene.find_child("ChangeCityNameDialog", true, false) != null or not hud.settings_overlay.visible or get_tree().paused:
+	if current_scene.find_child("ChangeCityNameDialog", true, false) != null or not hud.settings_overlay.visible or root.get_tree().paused:
 		push_error("[NotificationPreferencesSmoke] Cancel after a failed profile sync must restore Settings and unpause the game.")
 		quit(1)
 		return
