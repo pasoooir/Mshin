@@ -592,21 +592,27 @@ const inspectSkyPixels = async () => mobileCanvas.evaluate(async canvas => {
   const context = sample.getContext('2d', { willReadFrequently: true });
   context.drawImage(image, 0, 0);
   const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
-  const x0 = Math.floor(sample.width * 0.30);
-  const x1 = Math.floor(sample.width * 0.78);
-  // The top strip is unobstructed sky: use it to detect the actual
-  // sky background, not ocean pixels that made the earlier test pass.
+  // Sample only the two clear sky windows beside the centered HUD plaque.
+  // The city-name banner intentionally occupies the top-center sky in the
+  // production UI; including it in a sky-color metric falsely classified its
+  // pearl background as a white-sky rendering regression.
+  const sampleWindows = [
+    [Math.floor(sample.width * 0.30), Math.floor(sample.width * 0.37)],
+    [Math.floor(sample.width * 0.63), Math.floor(sample.width * 0.78)]
+  ];
   const y0 = Math.floor(sample.height * 0.015);
   const y1 = Math.floor(sample.height * 0.075);
   let count = 0, blue = 0, darkBlue = 0, white = 0;
   for (let y = y0; y < y1; y++) {
-    for (let x = x0; x < x1; x++) {
-      const i = (y * sample.width + x) * 4;
-      const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
-      count++;
-      if (r > 225 && g > 225 && b > 225) white++;
-      if (b > r * 1.12 && b > g * 1.02 && b > 35) blue++;
-      if (r < 60 && g < 90 && b < 150 && b > r * 1.15) darkBlue++;
+    for (const [x0, x1] of sampleWindows) {
+      for (let x = x0; x < x1; x++) {
+        const i = (y * sample.width + x) * 4;
+        const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+        count++;
+        if (r > 225 && g > 225 && b > 225) white++;
+        if (b > r * 1.12 && b > g * 1.02 && b > 35) blue++;
+        if (r < 60 && g < 90 && b < 150 && b > r * 1.15) darkBlue++;
+      }
     }
   }
   // Twilight colors and stars sit closer to the mountain skyline.
@@ -674,7 +680,7 @@ const inspectSkyPixels = async () => mobileCanvas.evaluate(async canvas => {
     // Ignore isolated single-pixel noise; a visible star must form a blob.
     if (clusterSize >= 2) starClusters++;
   }
-  return { blueRatio: blue / count, darkBlueRatio: darkBlue / count, whiteRatio: white / count, warmHorizonRatio: warmHorizon / horizonCount, starPixels, starClusters, sample: { x0, x1, y0, y1, horizonY0, horizonY1 } };
+  return { blueRatio: blue / count, darkBlueRatio: darkBlue / count, whiteRatio: white / count, warmHorizonRatio: warmHorizon / horizonCount, starPixels, starClusters, sample: { windows: sampleWindows, y0, y1, horizonY0, horizonY1 } };
 });
 const capture = async path => {
   stageLog('capturing ' + path);
