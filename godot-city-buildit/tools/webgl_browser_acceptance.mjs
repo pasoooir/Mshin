@@ -364,24 +364,8 @@ if (earlyChooserState.cityReady || !earlyChooserState.buttonVisible || earlyChoo
   throw new Error('Google chooser must be ready while the city is loading, without granting game fullscreen before authentication: ' + JSON.stringify(earlyChooserState));
 }
 stageLog('Google account chooser became available before essential city geometry was ready');
-// The launcher retries delivery while Godot imports the project. Verify that
-// the account autoload has installed its secure message receiver before
-// exercising the credential hand-off; this does not delay the visible chooser.
-await page.waitForFunction(() => {
-  const frame = document.getElementById('game-frame');
-  return frame?.contentWindow?.__mshinGoogleBootAuthListenerInstalled === true
-    && typeof frame.contentWindow.mshinGoogleBootAuthResponseCallback === 'function';
-}, null, { timeout: 45000, polling: 100 });
-const authBridgeReadyState = await page.evaluate(() => {
-  const frame = document.getElementById('game-frame');
-  return {
-    listenerInstalled: frame?.contentWindow?.__mshinGoogleBootAuthListenerInstalled === true,
-    callbackType: typeof frame?.contentWindow?.mshinGoogleBootAuthResponseCallback
-  };
-});
-stageLog('Godot secure credential receiver is ready: ' + JSON.stringify(authBridgeReadyState));
-// Verify that the actual Google button is tappable while the game is still
-// hidden, and that its nonce-bound credential returns to the requesting iframe.
+// Click immediately, as a real player can. The launcher must retain and retry
+// the nonce-bound credential while the Godot iframe finishes its own boot.
 await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
   window.__mshinGoogleBridgeDiagnostics = {
@@ -436,7 +420,19 @@ const bridgeResponse = await page.evaluate(() => document.getElementById('game-f
 if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' || String(bridgeResponse.nonce || '').length !== 43 || !String(bridgeResponse.requestId || '').startsWith('boot_')) {
   throw new Error('Top-level Google chooser did not return its nonce-bound credential to the game iframe: ' + JSON.stringify(bridgeResponse));
 }
-await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.credentialAck === true, null, { timeout: 15000, polling: 50 });
+await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.credentialAck === true, null, { timeout: 30000, polling: 50 });
+const authBridgeReadyState = await page.evaluate(() => {
+  const frame = document.getElementById('game-frame');
+  return {
+    listenerInstalled: frame?.contentWindow?.__mshinGoogleBootAuthListenerInstalled === true,
+    callbackType: typeof frame?.contentWindow?.mshinGoogleBootAuthResponseCallback,
+    credentialAck: window.__mshinGoogleBridgeDiagnostics?.credentialAck === true
+  };
+});
+if (!authBridgeReadyState.listenerInstalled || authBridgeReadyState.callbackType !== 'function' || !authBridgeReadyState.credentialAck) {
+  throw new Error('Godot did not acknowledge the early nonce-bound credential through its secure receiver: ' + JSON.stringify(authBridgeReadyState));
+}
+stageLog('Godot secure credential receiver acknowledged the early credential: ' + JSON.stringify(authBridgeReadyState));
 await Promise.race([
   googleAuthRequestObserved,
   new Promise((_, reject) => setTimeout(() => reject(new Error('Cloudflare Google token verification did not start from the early credential: ' + JSON.stringify({ googleAuthRequestSeen }))), 20000))
