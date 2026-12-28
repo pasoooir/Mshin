@@ -169,7 +169,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
       status: 200,
       contentType: 'application/json',
       headers: corsHeaders,
-      body: JSON.stringify({ user_id: 100001, revision: 0, city_name: '', game_state: null })
+      body: JSON.stringify({ user_id: 100001, revision: 0, city_name: 'Acceptance City', game_state: null })
     });
     return;
   }
@@ -179,6 +179,15 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
       contentType: 'application/json',
       headers: corsHeaders,
       body: JSON.stringify({ revision: 1 })
+    });
+    return;
+  }
+  if (url.pathname === '/v1/rewards/claim' && request.method === 'POST') {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: corsHeaders,
+      body: JSON.stringify({ revision: 1, balances: {}, rewards: [] })
     });
     return;
   }
