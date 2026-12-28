@@ -84,6 +84,9 @@
           return {
             pageToEngineReadyMs: this.engineStartedAt === null ? null : Math.round((this.engineStartedAt - pageStartedAt) * 10) / 10,
             pageToGameReadyMs: this.gameReadyAt === null ? null : Math.round((this.gameReadyAt - pageStartedAt) * 10) / 10,
+            pageToFirstRenderMs: this.firstRenderAt === null ? null : Math.round((this.firstRenderAt - pageStartedAt) * 10) / 10,
+            pageToCityVisibleMs: this.cityVisibleAt === null ? null : Math.round((this.cityVisibleAt - pageStartedAt) * 10) / 10,
+            pageToPlayableMs: this.playableAt === null ? null : Math.round((this.playableAt - pageStartedAt) * 10) / 10,
             engineToGameReadyMs: this.engineStartedAt === null || this.gameReadyAt === null ? null : Math.round((this.gameReadyAt - this.engineStartedAt) * 10) / 10,
             progressEvents: progressSamples.length,
             firstProgress: progressSamples[0] || null,
@@ -187,6 +190,12 @@
         startupProfile.gameReadyAt = performance.now();
         startupProfile.ready = engineStarted;
         if (engineStarted) hideSplash();
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (startupProfile.cityVisibleAt === null) {
+            startupProfile.cityVisibleAt = performance.now();
+            window.__mshinCityVisible = true;
+          }
+        }));
       }
       window.mshinGameReady = markGameReady;
 
