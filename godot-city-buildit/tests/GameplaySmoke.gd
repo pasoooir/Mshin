@@ -7895,8 +7895,16 @@ func _run_gameplay_test() -> void:
 			get_tree().quit(1)
 			return
 		print("[FactoryVisualAcceptance] PASS: saved factory-production-panel.png at 844x390")
-		# The full headless integration suite runs in its own CI step. Exit this
-		# visual-only pass immediately after capture to avoid unrelated timing-sensitive assertions.
+		# The screenshot is already captured. Now validate deferred world geometry
+		# independently so it cannot delay the first city or the UI capture itself.
+		var deferred_presentation := world.get_node_or_null("WorldPresentation")
+		if is_instance_valid(deferred_presentation):
+			deferred_presentation.call("start_background_presentation")
+			if not bool(deferred_presentation.get("_optional_world_ready")):
+				await deferred_presentation.optional_world_ready
+			_check(deferred_presentation.get_node_or_null("CoastalHighway") != null, "Deferred coastal highway was not generated.")
+			_check(deferred_presentation.get_node_or_null("CargoShipVisual") != null, "Deferred cargo ship visual was not generated.")
+		# The full headless integration suite runs in its own CI step.
 		get_tree().quit(0)
 		return
 	_check(is_instance_valid(production_hud.production_overlay), "Opening a factory must show the dimmed city production overlay.")
