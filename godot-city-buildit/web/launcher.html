@@ -557,6 +557,7 @@
         }
         if (request.type === 'mshin-authenticated') {
           window.__mshinAuthenticated = true;
+          window.__mshinAuthenticatedAt = Date.now();
           document.getElementById('mshin-google-signin-overlay')?.remove();
           startupTrace('authenticated_game_revealed');
           // Do not let Godot enter the browser's fullscreen top layer before
