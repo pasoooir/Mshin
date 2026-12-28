@@ -292,6 +292,8 @@
 
         let authBody = {};
         let profileBody = {};
+        let rewardsBody = {};
+        let rewardsError = '';
         let bootstrapError = '';
         if (!credential) {
           bootstrapError = 'google_sign_in_cancelled';
@@ -355,6 +357,52 @@
               revision: profileBody.revision,
               hasCity: Boolean(profileBody.city_name)
             });
+
+            // Reward claim is non-critical to identity/profile restoration. Try
+            // it in the launcher while Godot finishes booting, but cap the wait
+            // so a slow rewards service can never delay the first city frame.
+            const rewardsStartedAt = performance.now();
+            try {
+              rewardsBody = await fetchJson(GOOGLE_AUTH_BASE_URL + '/v1/rewards/claim', {
+                method: 'POST',
+                headers: {
+                  Accept: 'application/json',
+                  Authorization: 'Bearer ' + authBody.access_token,
+                  'Content-Type': 'application/json'
+                },
+                body: '{}'
+              }, 1200, 'login_rewards');
+              const balances = rewardsBody.balances;
+              if (!Number.isSafeInteger(rewardsBody.revision) || rewardsBody.revision < 0
+                || !balances || typeof balances !== 'object' || Array.isArray(balances)
+                || !Number.isSafeInteger(balances.simoleons) || balances.simoleons < 0
+                || !Number.isSafeInteger(balances.sim_cash) || balances.sim_cash < 0) {
+                throw new Error('invalid_login_rewards_response');
+              }
+              // GET was deliberately completed before the idempotent reward POST.
+              // If it returned a real saved city, use the post-reward game state;
+              // if it returned null for a new player, keep null so Godot can
+              // migrate the guest snapshot rather than mistaking reward defaults
+              // for a previously saved city.
+              if (profileBody.game_state && typeof profileBody.game_state === 'object'
+                && !Array.isArray(profileBody.game_state)
+                && rewardsBody.game_state && typeof rewardsBody.game_state === 'object'
+                && !Array.isArray(rewardsBody.game_state)) {
+                profileBody.game_state = rewardsBody.game_state;
+              }
+              profileBody.revision = Math.max(profileBody.revision, rewardsBody.revision);
+              startupTrace('login_rewards_prefetch_complete', {
+                elapsedMs: Math.round(performance.now() - rewardsStartedAt),
+                revision: rewardsBody.revision
+              });
+            } catch (error) {
+              rewardsBody = {};
+              rewardsError = String(error && error.message || 'login_rewards_prefetch_failed').slice(0, 120);
+              startupTrace('login_rewards_prefetch_deferred', {
+                elapsedMs: Math.round(performance.now() - rewardsStartedAt),
+                reason: rewardsError
+              });
+            }
           } catch (error) {
             bootstrapError = String(error && error.message || 'google_bootstrap_failed').slice(0, 120);
             startupTrace('google_startup_bootstrap_failed', { reason: bootstrapError });
@@ -367,6 +415,8 @@
         pendingStartupAuthPayload = {
           authResponseJson: bootstrapError ? '' : JSON.stringify(authBody),
           profileResponseJson: bootstrapError ? '' : JSON.stringify(profileBody),
+          rewardsResponseJson: bootstrapError || !Object.keys(rewardsBody).length ? '' : JSON.stringify(rewardsBody),
+          rewardsError,
           credential: typeof credential === 'string' ? credential : '',
           bootstrapError
         };
@@ -374,6 +424,8 @@
           requestId,
           verified: !bootstrapError && Boolean(authBody.access_token),
           profilePrefetched: !bootstrapError && Number.isSafeInteger(profileBody.user_id),
+          rewardsPrefetched: !bootstrapError && Number.isSafeInteger(rewardsBody.revision),
+          rewardsError: rewardsError || null,
           error: bootstrapError || null
         });
         let attempts = 0;
@@ -392,6 +444,8 @@
             nonce,
             authResponseJson: payload.authResponseJson,
             profileResponseJson: payload.profileResponseJson,
+            rewardsResponseJson: payload.rewardsResponseJson,
+            rewardsError: payload.rewardsError,
             credential: payload.credential,
             bootstrapError: payload.bootstrapError
           }, location.origin);
