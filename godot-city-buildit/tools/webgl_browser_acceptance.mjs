@@ -405,7 +405,7 @@ if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token'
 }
 await Promise.race([
   Promise.all([googleAuthRequestObserved, profileRequestObserved]),
-  new Promise((_, reject) => setTimeout(() => reject(new Error('Synthetic Google auth did not complete its Worker auth and profile requests: ' + JSON.stringify({ googleAuthRequestSeen, profileRequestSeen })), 20000))
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Synthetic Google auth did not complete its Worker auth and profile requests: ' + JSON.stringify({ googleAuthRequestSeen, profileRequestSeen }))), 20000))
 ]);
 stageLog('Google credential accepted by the isolated Worker fixture and player profile restored with CORS headers');
 // CI continues with a synthetic authenticated event after proving the real
