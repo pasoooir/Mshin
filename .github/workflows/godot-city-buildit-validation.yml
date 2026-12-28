@@ -183,6 +183,14 @@ jobs:
             exit 1
           fi
 
+      - name: City keyboard layout policy smoke test
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/CityKeyboardLayoutSmoke.gd 2>&1 | tee /tmp/godot-city-keyboard-layout.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-city-keyboard-layout.log; then exit 1; fi
+          grep -F "[CityKeyboardLayoutSmoke] PASS" /tmp/godot-city-keyboard-layout.log
+
       - name: City name calligraphy banner smoke test
         shell: bash
         run: |
