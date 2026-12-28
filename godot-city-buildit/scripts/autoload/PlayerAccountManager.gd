@@ -77,11 +77,14 @@ func _ready() -> void:
 	)
 
 func _on_launcher_boot_auth_response(args: Array) -> void:
-	if args.size() < 3:
+	if args.size() < 6:
 		return
 	var request_id := str(args[0])
 	var nonce := str(args[1])
-	var credential := str(args[2]) if args[2] is String else ""
+	var auth_json := str(args[2])
+	var profile_json := str(args[3])
+	var credential := str(args[4]) if args[4] is String else ""
+	var bootstrap_error := str(args[5])
 	var nonce_regex := RegEx.new()
 	nonce_regex.compile("^[A-Za-z0-9_-]{40,60}$")
 	if request_id.is_empty() or nonce_regex.search(nonce) == null:
@@ -90,8 +93,21 @@ func _on_launcher_boot_auth_response(args: Array) -> void:
 		return
 	_handled_launcher_auth_request_ids[request_id] = true
 	_google_pending_nonces[nonce] = false
-	print("[MshinStartupTrace] launcher_boot_auth_received request_id=%s nonce_length=%d credential_present=%s" % [request_id, nonce.length(), not credential.is_empty()])
-	call_deferred("_complete_google_sign_in", credential, nonce)
+	var auth_variant: Variant = JSON.parse_string(auth_json) if not auth_json.is_empty() else {}
+	var profile_variant: Variant = JSON.parse_string(profile_json) if not profile_json.is_empty() else {}
+	if bootstrap_error.is_empty():
+		if not auth_variant is Dictionary or not profile_variant is Dictionary:
+			bootstrap_error = "invalid_bootstrap_response"
+		elif int(auth_variant.get("user_id", 0)) < 1 or str(auth_variant.get("access_token", "")).is_empty():
+			bootstrap_error = "invalid_verified_identity"
+		elif int(profile_variant.get("user_id", 0)) != int(auth_variant.get("user_id", 0)):
+			bootstrap_error = "profile_identity_mismatch"
+	var auth_body: Dictionary = auth_variant if auth_variant is Dictionary else {}
+	var profile_body: Dictionary = profile_variant if profile_variant is Dictionary else {}
+	print("[MshinStartupTrace] launcher_boot_auth_received request_id=%s nonce_length=%d credential_present=%s verified_identity=%s profile_prefetched=%s error=%s" % [
+		request_id, nonce.length(), not credential.is_empty(), not auth_body.is_empty(), not profile_body.is_empty(), bootstrap_error
+	])
+	call_deferred("_complete_google_sign_in", credential, nonce, auth_body, profile_body, bootstrap_error)
 
 func _set_google_auto_sign_in(enabled: bool) -> void:
 	var preferences := ConfigFile.new()
@@ -264,7 +280,12 @@ func bootstrap() -> bool:
 	await fetch_remote_profile()
 	return true
 
-func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
+func sign_in_with_google_id_token(
+	id_token: String,
+	nonce: String,
+	prefetched_auth_response: Dictionary = {},
+	prefetched_profile: Dictionary = {}
+) -> bool:
 	_last_auth_error = ""
 	_last_login_reward_error = ""
 	_last_login_rewards.clear()
@@ -278,17 +299,24 @@ func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
 	if is_authenticated():
 		_last_auth_error = "Sign out of the current Mayor before switching Google accounts."
 		return false
-	StartupProfiler.begin_stage("auth.google_token_verification")
-	var response := await _request_json(
-		_auth_url() + "/v1/auth/google",
-		HTTPClient.METHOD_POST,
-		PackedStringArray(),
-		{"id_token": id_token, "nonce": nonce}
-	)
-	StartupProfiler.end_stage("auth.google_token_verification", {
-		"success": response.ok,
-		"status": int(response.get("status", 0))
-	})
+	var response: Dictionary
+	if prefetched_auth_response.is_empty():
+		StartupProfiler.begin_stage("auth.google_token_verification")
+		response = await _request_json(
+			_auth_url() + "/v1/auth/google",
+			HTTPClient.METHOD_POST,
+			PackedStringArray(),
+			{"id_token": id_token, "nonce": nonce}
+		)
+		StartupProfiler.end_stage("auth.google_token_verification", {
+			"success": response.ok,
+			"status": int(response.get("status", 0))
+		})
+	else:
+		# The top-level launcher performed this same nonce-bound Cloudflare
+		# exchange while Godot was still importing/constructing the world.
+		# The signed Worker token is still required for every profile operation.
+		response = {"ok": true, "status": 200, "body": prefetched_auth_response, "error": ""}
 	if not response.ok:
 		_last_auth_error = "Google authentication failed: " + response.error
 		push_warning(_last_auth_error)
@@ -322,18 +350,21 @@ func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
 	if not is_authenticated():
 		_last_auth_error = "Mshin could not create a player session from the Google response."
 		return false
-	StartupProfiler.begin_stage("auth.private_profile_fetch")
-	if not await fetch_remote_profile():
-		StartupProfiler.end_stage("auth.private_profile_fetch", {
+	var profile_stage := "auth.private_profile_apply" if not prefetched_profile.is_empty() else "auth.private_profile_fetch"
+	StartupProfiler.begin_stage(profile_stage)
+	if not await fetch_remote_profile(prefetched_profile):
+		StartupProfiler.end_stage(profile_stage, {
 			"success": false,
+			"prefetched": not prefetched_profile.is_empty(),
 			"player_id": player_id,
 			"revision": profile_revision
 		})
 		_last_auth_error = "Google was verified, but the private player JSON profile could not be created or loaded. Check Cloudflare/GitHub storage and retry."
 		_clear_failed_session()
 		return false
-	StartupProfiler.end_stage("auth.private_profile_fetch", {
+	StartupProfiler.end_stage(profile_stage, {
 		"success": true,
+		"prefetched": not prefetched_profile.is_empty(),
 		"player_id": player_id,
 		"revision": profile_revision
 	})
@@ -459,16 +490,23 @@ func _apply_player_scope() -> void:
 		if tutorial != null and tutorial.has_method("set_player_scope"):
 			tutorial.set_player_scope(get_player_file_path("tutorial_progress.cfg"))
 
-func fetch_remote_profile() -> bool:
+func fetch_remote_profile(prefetched_profile: Dictionary = {}) -> bool:
 	_remote_profile_has_game_state = false
 	if not is_authenticated() or _api_base().is_empty():
 		return false
-	var headers := PackedStringArray(["Authorization: Bearer " + access_token])
-	var response := await _request_json(_api_base() + "/v1/profile", HTTPClient.METHOD_GET, headers)
-	if not response.ok:
-		push_warning("Could not restore online player profile: " + response.error)
-		return false
-	var data: Dictionary = response.body
+	var data: Dictionary
+	if prefetched_profile.is_empty():
+		var headers := PackedStringArray(["Authorization: Bearer " + access_token])
+		var response := await _request_json(_api_base() + "/v1/profile", HTTPClient.METHOD_GET, headers)
+		if not response.ok:
+			push_warning("Could not restore online player profile: " + response.error)
+			return false
+		data = response.body
+	else:
+		# The Worker profile GET is safe to prefetch: it only reads/initializes
+		# the player-scoped JSON. Guest save snapshotting still happens before
+		# this data is activated or any game-state migration is written.
+		data = prefetched_profile
 	if int(data.get("user_id", 0)) != player_id:
 		push_error("Profile service returned a mismatched player id.")
 		return false
@@ -949,19 +987,33 @@ func _on_google_credential(args: Array) -> void:
 	var returned_nonce := str(args[1]) if args.size() > 1 else ""
 	call_deferred("_complete_google_sign_in", credential, returned_nonce)
 
-func _complete_google_sign_in(id_token: String, nonce: String) -> void:
+func _complete_google_sign_in(
+	id_token: String,
+	nonce: String,
+	prefetched_auth_response: Dictionary = {},
+	prefetched_profile: Dictionary = {},
+	bootstrap_error: String = ""
+) -> void:
 	if nonce.is_empty() or not _google_pending_nonces.has(nonce):
 		return
 	var auth_flow_started_ms := Time.get_ticks_msec()
-	print("[MshinStartupTrace] google_credential_received token_present=%s" % str(not id_token.is_empty()))
+	print("[MshinStartupTrace] google_credential_received token_present=%s verified_identity=%s profile_prefetched=%s" % [
+		str(not id_token.is_empty()), str(not prefetched_auth_response.is_empty()), str(not prefetched_profile.is_empty())
+	])
 	var silent_attempt := bool(_google_pending_nonces[nonce])
 	_google_pending_nonces.erase(nonce)
+	if not bootstrap_error.is_empty():
+		_last_auth_error = "Google sign-in could not finish securely: " + bootstrap_error
+		_notify_web_login_gate(false)
+		if not silent_attempt:
+			authentication_feedback.emit(_last_auth_error, false)
+		return
 	if id_token.is_empty():
 		_notify_web_login_gate(false)
 		if not silent_attempt:
 			authentication_feedback.emit("Google sign-in was cancelled. Reload the page to try again.", false)
 		return
-	var success := await sign_in_with_google_id_token(id_token, nonce)
+	var success := await sign_in_with_google_id_token(id_token, nonce, prefetched_auth_response, prefetched_profile)
 	print("[MshinStartupTrace] google_auth_flow_complete success=%s elapsed_ms=%d" % [str(success), Time.get_ticks_msec() - auth_flow_started_ms])
 	if success:
 		# Authentication and private profile restoration may finish before the
