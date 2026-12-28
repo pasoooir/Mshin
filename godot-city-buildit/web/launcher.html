@@ -223,6 +223,7 @@
         if (playStarted || !frame) return;
         startupTrace('play_started');
         playStarted = true;
+        window.__mshinAuthenticated = false;
         const landing = document.getElementById('landing');
         if (landing) landing.style.display = 'none';
         frame.style.opacity = '1';
@@ -316,7 +317,9 @@
             await document.exitFullscreen().catch(() => {});
           }
           window.__mshinLoginReadyMessageReceived = true;
-          if (playStarted) ensureGoogleSignInOverlay();
+          // Auth and world readiness are independent. If the auth branch wins
+          // the race, a later world-ready message must not reopen the login UI.
+          if (playStarted && window.__mshinAuthenticated !== true) ensureGoogleSignInOverlay();
           return;
         }
         if (request.type === 'mshin-google-auth-unavailable') {
@@ -331,6 +334,8 @@
           return;
         }
         if (request.type === 'mshin-authenticated') {
+          window.__mshinAuthenticated = true;
+          document.getElementById('mshin-google-signin-overlay')?.remove();
           startupTrace('authenticated_game_revealed');
           // Do not let Godot enter the browser's fullscreen top layer before
           // the parent-owned Google chooser has completed authentication.
@@ -343,6 +348,8 @@
           return;
         }
         if (request.type === 'mshin-auth-failed') {
+          window.__mshinAuthenticated = false;
+          document.getElementById('mshin-google-signin-overlay')?.remove();
           playStarted = false;
           frame.style.opacity = '0';
           frame.style.pointerEvents = 'none';
