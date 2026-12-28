@@ -25,5 +25,11 @@ func _initialize() -> void:
 	assert(portrait_layout.keyboard_visible, "Portrait IME must be detected")
 	assert(not portrait_layout.landscape_ime_layout, "Portrait IME must not use landscape split layout")
 
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	assert(hud_source.contains("DisplayServer.virtual_keyboard_show("), "City name field must request the native/browser keyboard")
+	assert(hud_source.contains("DisplayServer.virtual_keyboard_get_height()"), "Layout must read the platform-reported keyboard height")
+	assert(hud_source.contains("DisplayServer.virtual_keyboard_hide()"), "Closing the modal must dismiss the virtual keyboard")
+	assert(hud_source.contains("OS.has_feature(\"android\")") and hud_source.contains("OS.has_feature(\"web\")"), "Android and WebGL must remain explicit runtime paths")
+
 	print("[CityKeyboardLayoutSmoke] PASS")
 	quit(0)
