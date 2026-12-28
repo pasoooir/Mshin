@@ -39,6 +39,10 @@ func _attempt_reentrant_land_expansion() -> void:
 	_land_reentry_attempt_result = LandExpansionManager.expand_tile(_land_reentry_attempt_tile)
 
 
+func _is_ui_capture_only() -> bool:
+	return OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") == "1" or OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") == "1" or OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1"
+
+
 class FireHazardTestBuilding extends Node3D:
 	var building_id: String = ""
 	var building_type: String = ""
@@ -6432,7 +6436,7 @@ func _test_settings_panel_contract() -> void:
 	if panel != null:
 		panel_surface = panel.get_theme_stylebox("panel") as StyleBoxFlat
 	_check(panel_surface != null and panel_surface.bg_color.is_equal_approx(Color("#10243A")) and panel_surface.border_color.is_equal_approx(Color("#3B91B5")), "Settings panel must use the premium navy surface and cyan accent border.")
-	if not is_ui_capture:
+	if not _is_ui_capture_only():
 		_check(panel != null and panel.scale.x < 1.0 and panel.modulate.a < 1.0, "Settings panel must enter with a subtle scale-and-fade transition.")
 	var gmail_content := hud.find_child("GmailButtonContent", true, false) as HBoxContainer
 	_check(gmail_content != null and google_action.text.is_empty() and gmail_content.visible, "Guest sign-in must show the custom Gmail-branded content without duplicate Button text.")
