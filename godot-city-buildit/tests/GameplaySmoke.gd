@@ -7303,72 +7303,73 @@ func _run_gameplay_test() -> void:
 		_check(not BuildManager.is_placing and is_instance_valid(hud._unlock_advisor_root) and hud._unlock_advisor_root.visible, "Level-unlocked Small Park must explain its missing construction materials instead of entering placement.")
 		_check(hud._unlock_advisor_message.text.contains("Missing construction materials"), "Small Park advisor must identify its actual construction-material blocker.")
 		BuildManager.cancel_placement()
-		hud._on_category_pressed("bulldoze")
-		_check(input_node.bulldoze_mode and not input_node.bulldoze_road_mode, "Main bulldozer category did not activate demolition mode.")
-		_check(hud.submenu_scroll.visible and hud.get_node_or_null("CatalogCloseButton") != null, "Bulldoze mode must show its indicator and Cancel action.")
-		var bulldozer_badge = hud.get_node_or_null("BulldozerModeIndicator")
-		_check(bulldozer_badge != null and bulldozer_badge.visible, "Bulldozer active indicator was not shown.")
-		var cancel_key := InputEventKey.new()
-		cancel_key.pressed = true
-		cancel_key.keycode = KEY_X
-		hud._unhandled_input(cancel_key)
-		_check(hud.get_node_or_null("BulldozerModeIndicator") == null or not hud.get_node("BulldozerModeIndicator").visible, "X did not hide the bulldozer indicator.")
-		_check(not input_node.bulldoze_mode and not input_node.bulldoze_road_mode, "X/Cancel did not exit bulldozer mode.")
-		if not _is_ui_capture_only():
-			# Exercise road-only demolition: one asphalt tile disappears, nothing else changes.
-			var test_road_cell := Vector2i(18, 0)
-			_check(road_system.place_road(test_road_cell), "Could not create test road tile for demolition.")
-			input_node.set_bulldoze_road_mode(true)
-			input_node._handle_bulldoze_cell(test_road_cell, road_system)
-			_check(not road_system.has_road(test_road_cell), "Road-only bulldozer did not remove the selected straight road run.")
-			input_node.set_bulldoze_road_mode(false)
-			# Road demolition now removes the complete straight run. Restore the
-			# Gateway-connected fixture before exercising the general bulldozer,
-			# otherwise the first assertion would intentionally disconnect the city.
-			for restore_x in range(2, 19):
-				_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after road-only demolition." % restore_x)
-			# The general bulldozer must apply the same complete-run behavior.
-			var general_road_cell := Vector2i(18, 0)
-			_check(road_system.has_road(general_road_cell), "General bulldozer fixture must be restored and connected.")
+		if not ui_capture_only:
+			hud._on_category_pressed("bulldoze")
+			_check(input_node.bulldoze_mode and not input_node.bulldoze_road_mode, "Main bulldozer category did not activate demolition mode.")
+			_check(hud.submenu_scroll.visible and hud.get_node_or_null("CatalogCloseButton") != null, "Bulldoze mode must show its indicator and Cancel action.")
+			var bulldozer_badge = hud.get_node_or_null("BulldozerModeIndicator")
+			_check(bulldozer_badge != null and bulldozer_badge.visible, "Bulldozer active indicator was not shown.")
+			var cancel_key := InputEventKey.new()
+			cancel_key.pressed = true
+			cancel_key.keycode = KEY_X
+			hud._unhandled_input(cancel_key)
+			_check(hud.get_node_or_null("BulldozerModeIndicator") == null or not hud.get_node("BulldozerModeIndicator").visible, "X did not hide the bulldozer indicator.")
+			_check(not input_node.bulldoze_mode and not input_node.bulldoze_road_mode, "X/Cancel did not exit bulldozer mode.")
+			if not _is_ui_capture_only():
+				# Exercise road-only demolition: one asphalt tile disappears, nothing else changes.
+				var test_road_cell := Vector2i(18, 0)
+				_check(road_system.place_road(test_road_cell), "Could not create test road tile for demolition.")
+				input_node.set_bulldoze_road_mode(true)
+				input_node._handle_bulldoze_cell(test_road_cell, road_system)
+				_check(not road_system.has_road(test_road_cell), "Road-only bulldozer did not remove the selected straight road run.")
+				input_node.set_bulldoze_road_mode(false)
+				# Road demolition now removes the complete straight run. Restore the
+				# Gateway-connected fixture before exercising the general bulldozer,
+				# otherwise the first assertion would intentionally disconnect the city.
+				for restore_x in range(2, 19):
+					_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after road-only demolition." % restore_x)
+				# The general bulldozer must apply the same complete-run behavior.
+				var general_road_cell := Vector2i(18, 0)
+				_check(road_system.has_road(general_road_cell), "General bulldozer fixture must be restored and connected.")
+				input_node.set_bulldoze_mode(true)
+				input_node._handle_bulldoze_cell(general_road_cell, road_system)
+				_check(not road_system.has_road(general_road_cell), "General bulldozer did not remove the selected straight road run.")
+				input_node.set_bulldoze_mode(false)
+				# Keep later building-placement tests on a valid connected street graph.
+				for restore_x in range(2, 19):
+					_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after general demolition." % restore_x)
+			# General building demolition requires a second tap and unregisters the whole footprint.
+			var demo_cell := Vector2i(-6, 2)
+			_check(BuildManager.can_place_at(demo_cell, "residential_villa"), "Demolition villa fixture must use a valid Gateway-connected roadside plot.")
+			_check(BuildManager.place_building(demo_cell, "residential_villa", 1, "completed"), "Could not create test building for demolition.")
+			var demo_building = BuildManager.building_at_cell(demo_cell)
+			var population_before_demo := GameManager.population
+			print("[GameplaySmoke] demolition before=%d house_pop=%d city=%d" % [population_before_demo, demo_building.current_population if demo_building else -1, GameManager.population])
 			input_node.set_bulldoze_mode(true)
-			input_node._handle_bulldoze_cell(general_road_cell, road_system)
-			_check(not road_system.has_road(general_road_cell), "General bulldozer did not remove the selected straight road run.")
-			input_node.set_bulldoze_mode(false)
-			# Keep later building-placement tests on a valid connected street graph.
-			for restore_x in range(2, 19):
-				_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after general demolition." % restore_x)
-		# General building demolition requires a second tap and unregisters the whole footprint.
-		var demo_cell := Vector2i(-6, 2)
-		_check(BuildManager.can_place_at(demo_cell, "residential_villa"), "Demolition villa fixture must use a valid Gateway-connected roadside plot.")
-		_check(BuildManager.place_building(demo_cell, "residential_villa", 1, "completed"), "Could not create test building for demolition.")
-		var demo_building = BuildManager.building_at_cell(demo_cell)
-		var population_before_demo := GameManager.population
-		print("[GameplaySmoke] demolition before=%d house_pop=%d city=%d" % [population_before_demo, demo_building.current_population if demo_building else -1, GameManager.population])
-		input_node.set_bulldoze_mode(true)
-		input_node._handle_bulldoze_cell(demo_cell, road_system)
-		_check(BuildManager.building_at_cell(demo_cell) == demo_building, "First bulldozer tap should only request confirmation.")
-		if is_instance_valid(demo_building):
-			_check(demo_building.demolition_highlight_active, "First bulldozer tap did not highlight the selected building.")
 			input_node._handle_bulldoze_cell(demo_cell, road_system)
-			_check(BuildManager.building_at_cell(demo_cell) == null, "Second bulldozer tap did not remove the building footprint.")
-			_check(not demo_building.demolition_highlight_active, "Demolition highlight was not cleared after removal.")
-		print("[GameplaySmoke] demolition after=%d" % GameManager.population)
-		_check(GameManager.population < population_before_demo, "Demolishing a residential building did not remove its population.")
-		input_node.set_bulldoze_mode(false)
-		# Factory removal must release its factory slot as well as its occupied cells.
-		var factories_before_demo := BuildManager.factory_count
-		var factory_demo_cell := Vector2i(-8, 2)
-		_check(BuildManager.can_place_at(factory_demo_cell, "industrial_1"), "Demolition factory fixture must use a valid Gateway-connected roadside plot.")
-		_check(BuildManager.place_building(factory_demo_cell, "industrial_1", 1, "completed"), "Could not create test factory for demolition.")
-		var factory_demo = BuildManager.building_at_cell(factory_demo_cell)
-		_check(BuildManager.factory_count == factories_before_demo + 1, "Test factory did not reserve a factory slot.")
-		input_node.set_bulldoze_mode(true)
-		input_node._handle_bulldoze_cell(factory_demo_cell, road_system)
-		input_node._handle_bulldoze_cell(factory_demo_cell, road_system)
-		_check(BuildManager.building_at_cell(factory_demo_cell) == null, "Bulldozer did not remove the factory footprint.")
-		_check(BuildManager.factory_count == factories_before_demo, "Demolishing a factory did not release its factory slot.")
-		input_node.set_bulldoze_mode(false)
-		hud._close_building_submenu(false)
+			_check(BuildManager.building_at_cell(demo_cell) == demo_building, "First bulldozer tap should only request confirmation.")
+			if is_instance_valid(demo_building):
+				_check(demo_building.demolition_highlight_active, "First bulldozer tap did not highlight the selected building.")
+				input_node._handle_bulldoze_cell(demo_cell, road_system)
+				_check(BuildManager.building_at_cell(demo_cell) == null, "Second bulldozer tap did not remove the building footprint.")
+				_check(not demo_building.demolition_highlight_active, "Demolition highlight was not cleared after removal.")
+			print("[GameplaySmoke] demolition after=%d" % GameManager.population)
+			_check(GameManager.population < population_before_demo, "Demolishing a residential building did not remove its population.")
+			input_node.set_bulldoze_mode(false)
+			# Factory removal must release its factory slot as well as its occupied cells.
+			var factories_before_demo := BuildManager.factory_count
+			var factory_demo_cell := Vector2i(-8, 2)
+			_check(BuildManager.can_place_at(factory_demo_cell, "industrial_1"), "Demolition factory fixture must use a valid Gateway-connected roadside plot.")
+			_check(BuildManager.place_building(factory_demo_cell, "industrial_1", 1, "completed"), "Could not create test factory for demolition.")
+			var factory_demo = BuildManager.building_at_cell(factory_demo_cell)
+			_check(BuildManager.factory_count == factories_before_demo + 1, "Test factory did not reserve a factory slot.")
+			input_node.set_bulldoze_mode(true)
+			input_node._handle_bulldoze_cell(factory_demo_cell, road_system)
+			input_node._handle_bulldoze_cell(factory_demo_cell, road_system)
+			_check(BuildManager.building_at_cell(factory_demo_cell) == null, "Bulldozer did not remove the factory footprint.")
+			_check(BuildManager.factory_count == factories_before_demo, "Demolishing a factory did not release its factory slot.")
+			input_node.set_bulldoze_mode(false)
+			hud._close_building_submenu(false)
 		# Verify the City Storage modal matches the reference inventory layout.
 		var storage_before_panel: Dictionary = StorageManager.to_save_dict()
 		StorageManager.capacity = 60
