@@ -132,6 +132,8 @@ func mark_city_name_onboarding_completed() -> bool:
 	if error != OK:
 		push_warning("Could not persist the one-time city-name onboarding marker: %s" % error)
 		return false
+	if OS.has_feature("web"):
+		StartupProfiler.mark_playable({"platform": "web", "authenticated": true, "player_id": player_id, "city_name_onboarding_completed": true})
 	return true
 
 func get_local_save_path() -> String:
@@ -379,6 +381,7 @@ func register_city_name(value: String) -> bool:
 	city_name_updated.emit(city_name)
 	city_name_registration_feedback.emit("Your city, %s, is ready." % city_name, true)
 	if OS.has_feature("web"):
+		StartupProfiler.mark_playable({"platform": "web", "authenticated": true, "player_id": player_id, "city_name_saved": true})
 		JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 	return true
 
@@ -944,8 +947,7 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 				StartupProfiler.begin_stage("auth.wait_essential_world_geometry")
 				await essential_world.world_geometry_ready
 				StartupProfiler.end_stage("auth.wait_essential_world_geometry", {"ready": bool(essential_world.get("is_world_geometry_ready"))})
-		StartupProfiler.mark_playable({"platform": "web", "authenticated": true, "player_id": player_id})
-		# Keep the city label in the gameplay save aligned with the authoritative
+			# Keep the city label in the gameplay save aligned with the authoritative
 		# account profile for returning players from older builds.
 		if not city_name.strip_edges().is_empty() and GameManager.city_name.strip_edges().is_empty():
 			GameManager.set_city_name(city_name)
@@ -986,6 +988,8 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		if should_show_city_name_onboarding():
 			_show_city_name_onboarding_panel()
 			city_name_onboarding_required.emit()
+		else:
+			StartupProfiler.mark_playable({"platform": "web", "authenticated": true, "player_id": player_id})
 	else:
 		_notify_web_login_gate(false)
 		if not silent_attempt:
