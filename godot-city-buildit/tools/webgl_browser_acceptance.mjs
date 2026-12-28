@@ -289,6 +289,18 @@ await page.locator('#play').waitFor({ state: 'visible', timeout: 10000 });
 if (await page.locator('#play').isDisabled()) throw new Error('Play must be available before city startup');
 await page.locator('#play').click();
 playClickedAt = Date.now();
+await page.waitForFunction(() => {
+  const overlay = document.getElementById('mshin-google-signin-overlay');
+  return overlay?.getAttribute('role') === 'dialog' && overlay.getAttribute('aria-busy') === 'true';
+}, null, { timeout: 5000, polling: 50 });
+const playLoadingSurface = await page.evaluate(() => ({
+  visible: Boolean(document.getElementById('mshin-google-signin-overlay')),
+  busy: document.getElementById('mshin-google-signin-overlay')?.getAttribute('aria-busy') ?? null,
+  subtitle: document.getElementById('mshin-google-signin-subtitle')?.textContent ?? null
+}));
+if (!playLoadingSurface.visible || playLoadingSurface.busy !== 'true') {
+  throw new Error('The secure sign-in loading surface must appear immediately on Play: ' + JSON.stringify(playLoadingSurface));
+}
 await page.waitForFunction(() => document.fullscreenElement === document.documentElement
   && window.matchMedia('(orientation: landscape)').matches, null, { timeout: 10000, polling: 50 });
 stageLog('Play gesture entered top-level fullscreen with landscape viewport');
