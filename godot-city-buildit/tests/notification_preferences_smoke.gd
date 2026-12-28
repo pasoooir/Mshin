@@ -385,9 +385,18 @@ func _run() -> void:
 	var city_name_input := city_dialog.find_child("CityNameInput", true, false) as LineEdit
 	var city_name_save := city_dialog.find_child("CityNameSave", true, false) as Button
 	var city_name_cancel := city_dialog.find_child("CityNameCancel", true, false) as Button
+	var city_name_close := city_dialog.find_child("CityNameClose", true, false) as Button
 	var city_validation := city_dialog.find_child("CityNameValidation", true, false) as Label
-	if city_form_scroll == null or city_name_input == null or city_name_save == null or city_name_cancel == null or city_validation == null:
-		push_error("[NotificationPreferencesSmoke] City registration must expose a scrollable form, input, validation and working Save/Cancel actions.")
+	if city_form_scroll == null or city_name_input == null or city_name_save == null or city_name_cancel == null or city_name_close == null or city_validation == null:
+		push_error("[NotificationPreferencesSmoke] City registration must expose a full-card scroll area, editable input, validation, X close and Save/Cancel actions.")
+		quit(1)
+		return
+	if city_form_scroll.get_parent() != city_dialog or city_name_close.custom_minimum_size.x < 40.0:
+		push_error("[NotificationPreferencesSmoke] The complete registration card must scroll inside the modal and provide a practical close hit target.")
+		quit(1)
+		return
+	if city_dialog.find_child("CityNameModalCenter", true, false) == null:
+		push_error("[NotificationPreferencesSmoke] City registration must retain a responsive centered layout container.")
 		quit(1)
 		return
 	if city_form_scroll.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED or city_form_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED:
@@ -406,6 +415,23 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] City name must enforce its 28-character limit.")
 		quit(1)
 		return
+	if city_name_input.has_focus():
+		push_error("[NotificationPreferencesSmoke] Opening the modal must not force the mobile keyboard before a deliberate field tap.")
+		quit(1)
+		return
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	for responsive_contract in [
+		"func _update_city_registration_modal_layout(",
+		"DisplayServer.virtual_keyboard_get_height()",
+		"get_viewport().size_changed.connect(_update_city_registration_modal_layout.bind(",
+		"form_scroll.ensure_control_visible(input)",
+		"close_button.pressed.connect(_close_city_registration_modal.bind(modal_layer))",
+		"DisplayServer.virtual_keyboard_hide()"
+	]:
+		if not hud_source.contains(responsive_contract):
+			push_error("[NotificationPreferencesSmoke] Responsive city modal contract is missing: " + responsive_contract)
+			quit(1)
+			return
 
 	var original_city_name := str(game_manager.city_name)
 	city_name_input.text = "Discard This Name"
