@@ -183,7 +183,7 @@ jobs:
             exit 1
           fi
 
-      - name: Native keyboard layout and restoration smoke test
+      - name: City keyboard layout policy smoke test
         shell: bash
         run: |
           set -o pipefail
