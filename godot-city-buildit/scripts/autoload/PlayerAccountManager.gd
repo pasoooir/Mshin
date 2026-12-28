@@ -31,12 +31,40 @@ var _last_login_rewards: Dictionary = {}
 var _remote_profile_has_game_state: bool = false
 var _last_auth_error: String = ""
 var _last_login_reward_error: String = ""
+var _launcher_play_callback: Variant
+var _launcher_play_trigger_seen := false
 
 func _ready() -> void:
-	# Web sign-in is started by GameBootstrap only after every city resource,
-	# save and procedural presentation stage has completed. The launcher keeps
-	# this scene hidden until the account is authenticated.
-	pass
+	if not OS.has_feature("web"):
+		return
+	# The top-level launcher owns Play and Google Identity Services. Start the
+	# secure nonce/Google flow on the actual Play gesture while world resources
+	# continue initializing in the Godot iframe.
+	_launcher_play_callback = JavaScriptBridge.create_callback(_on_launcher_play_trigger)
+	var window := JavaScriptBridge.get_interface("window")
+	window.set("mshinPlayTriggerCallback", _launcher_play_callback)
+	JavaScriptBridge.eval("""
+		(function () {
+			if (window.__mshinPlayTriggerListenerInstalled) return;
+			window.__mshinPlayTriggerListenerInstalled = true;
+			window.addEventListener("message", function (event) {
+				if (event.source !== window.parent || event.origin !== window.location.origin) return;
+				if (!event.data || event.data.type !== "mshin-play-trigger") return;
+				if (typeof window.mshinPlayTriggerCallback === "function") {
+					window.mshinPlayTriggerCallback();
+					window.parent.postMessage({ type: "mshin-play-trigger-ack" }, window.location.origin);
+				}
+			});
+		})();
+	""")
+
+func _on_launcher_play_trigger(_args: Array) -> void:
+	if _launcher_play_trigger_seen:
+		return
+	_launcher_play_trigger_seen = true
+	StartupProfiler.begin_stage("auth.play_to_nonce_ready")
+	if not begin_google_sign_in(should_auto_sign_in()):
+		StartupProfiler.end_stage("auth.play_to_nonce_ready", {"started": false})
 
 func _set_google_auto_sign_in(enabled: bool) -> void:
 	var preferences := ConfigFile.new()
@@ -214,18 +242,40 @@ func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
 	if id_token.is_empty() or nonce.is_empty() or _auth_url().is_empty():
 		_last_auth_error = "Google sign-in is not configured. Please retry from Settings."
 		return false
-	if not await _wait_for_save_manager_ready():
-		_last_auth_error = "The city save system is still starting. Please retry Google sign-in."
-		return false
-	# The Settings action is a sign-out while a Mayor is authenticated. Refuse
-	# a second sign-in here so one account can never inherit another account's
-	# in-memory city; logout first saves the old account and restores guest state.
+	# Do not let a second Google identity attach to an already active Mayor.
+	# The verified token exchange is safe to overlap with local world/save setup:
+	# its returned identity is not activated and no profile is fetched until the
+	# guest city has been safely snapshotted below.
 	if is_authenticated():
 		_last_auth_error = "Sign out of the current Mayor before switching Google accounts."
 		return false
+	StartupProfiler.begin_stage("auth.google_token_verification")
+	var response := await _request_json(
+		_auth_url() + "/v1/auth/google",
+		HTTPClient.METHOD_POST,
+		PackedStringArray(),
+		{"id_token": id_token, "nonce": nonce}
+	)
+	StartupProfiler.end_stage("auth.google_token_verification", {
+		"success": response.ok,
+		"status": int(response.get("status", 0))
+	})
+	if not response.ok:
+		_last_auth_error = "Google authentication failed: " + response.error
+		push_warning(_last_auth_error)
+		return false
+	# Keep the verified response in memory only. Wait for the local guest save
+	# to finish before activating the account-scoped path or reading its profile.
+	StartupProfiler.begin_stage("auth.wait_guest_save_ready")
+	if not await _wait_for_save_manager_ready():
+		StartupProfiler.end_stage("auth.wait_guest_save_ready", {"ready": false})
+		_last_auth_error = "The city save system did not become ready in time. Your guest city remains unchanged; retry Google sign-in."
+		return false
+	StartupProfiler.end_stage("auth.wait_guest_save_ready", {"ready": true})
+	if is_authenticated():
+		_last_auth_error = "Another Mayor session became active. Sign out before switching Google accounts."
+		return false
 	# Preserve the guest city before switching the active save path to a Mayor ID.
-	# A first-time account inherits this state once; returning accounts load their
-	# own remote game_state before any post-login autosave can run.
 	if not SaveManager.save_game(false):
 		_last_auth_error = "Your current city could not be saved before Google sign-in."
 		return false
@@ -239,21 +289,18 @@ func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
 	if not guest_snapshot is Dictionary:
 		_last_auth_error = "Your guest city snapshot could not be read safely. Google sign-in was cancelled to protect your city."
 		return false
-	var response := await _request_json(
-		_auth_url() + "/v1/auth/google",
-		HTTPClient.METHOD_POST,
-		PackedStringArray(),
-		{"id_token": id_token, "nonce": nonce}
-	)
-	if not response.ok:
-		_last_auth_error = "Google authentication failed: " + response.error
-		push_warning(_last_auth_error)
-		return false
 	_activate_session(response.body, "Google player")
 	if not is_authenticated():
 		_last_auth_error = "Mshin could not create a player session from the Google response."
 		return false
-	if not await fetch_remote_profile():
+	StartupProfiler.begin_stage("auth.private_profile_fetch")
+	var profile_ok := await fetch_remote_profile()
+	StartupProfiler.end_stage("auth.private_profile_fetch", {
+		"success": profile_ok,
+		"player_id": player_id,
+		"revision": profile_revision
+	})
+	if not profile_ok:
 		_last_auth_error = "Google was verified, but the private player JSON profile could not be created or loaded. Check Cloudflare/GitHub storage and retry."
 		_clear_failed_session()
 		return false
@@ -574,9 +621,10 @@ func _clear_failed_session() -> void:
 func _wait_for_save_manager_ready() -> bool:
 	if not has_node("/root/SaveManager"):
 		return false
-	for _frame in range(180):
-		if SaveManager.persistence_ready:
-			return true
+	# Resource/world startup can legitimately exceed a few seconds on mobile.
+	# Use a bounded wall-clock deadline rather than a fragile 180-frame cutoff.
+	var deadline_msec := Time.get_ticks_msec() + 30000
+	while not SaveManager.persistence_ready and Time.get_ticks_msec() < deadline_msec:
 		await get_tree().process_frame
 	return SaveManager.persistence_ready
 
@@ -636,6 +684,8 @@ func _request_google_nonce_and_launch(client_id: String, auto_select: bool = fal
 	get_tree().create_timer(18.0).timeout.connect(func():
 		if _pending_google_nonce_request_id == nonce_request_id:
 			_pending_google_nonce_request_id = ""
+			if StartupProfiler.is_stage_active("auth.play_to_nonce_ready"):
+				StartupProfiler.end_stage("auth.play_to_nonce_ready", {"nonce_ready": false, "reason": "timeout"})
 			print("[MshinStartupTrace] auth_nonce_bridge_timeout elapsed_ms=18000")
 			_notify_web_login_unavailable("nonce_bridge_timeout")
 			if not _pending_google_auto_select:
@@ -672,6 +722,8 @@ func _on_google_nonce_response(args: Array) -> void:
 		return
 	_pending_google_nonce_request_id = ""
 	if nonce.length() < 32 or nonce.length() > 128:
+		if StartupProfiler.is_stage_active("auth.play_to_nonce_ready"):
+			StartupProfiler.end_stage("auth.play_to_nonce_ready", {"nonce_ready": false, "reason": error})
 		print("[MshinStartupTrace] auth_nonce_bridge_failed reason=%s" % error)
 		push_warning("Secure Google sign-in challenge failed: " + error)
 		_notify_web_login_unavailable(error)
@@ -679,6 +731,8 @@ func _on_google_nonce_response(args: Array) -> void:
 			authentication_feedback.emit("Could not start secure Google sign-in. Please retry.", false)
 		return
 	print("[MshinStartupTrace] auth_nonce_bridge_complete")
+	if StartupProfiler.is_stage_active("auth.play_to_nonce_ready"):
+		StartupProfiler.end_stage("auth.play_to_nonce_ready", {"nonce_ready": true})
 	var request_nonce := nonce
 	var client_id := _pending_google_client_id
 	var auto_select := _pending_google_auto_select
