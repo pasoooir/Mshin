@@ -17,17 +17,24 @@ func _run() -> void:
 	var nonce_fetch_index := launcher.find("GOOGLE_AUTH_BASE_URL + '/v1/auth/nonce'", nonce_flow_index)
 	if start_game_index < 0 or start_auth_call_index < start_game_index or nonce_fetch_index < nonce_flow_index:
 		errors.append("The launcher must fetch the Cloudflare nonce directly from Play without waiting for Godot.")
+	var launcher_auth_verify_index := launcher.find("GOOGLE_AUTH_BASE_URL + '/v1/auth/google'")
+	var launcher_profile_fetch_index := launcher.find("GOOGLE_AUTH_BASE_URL + '/v1/profile'")
+	var boot_response_post_index := launcher.find("type: 'mshin-google-boot-auth-response'")
+	if launcher_auth_verify_index < 0 or launcher_profile_fetch_index <= launcher_auth_verify_index or boot_response_post_index <= launcher_profile_fetch_index:
+		errors.append("The launcher must verify the Google token and prefetch the private profile before handing the result to Godot.")
 	if not launcher.contains("mshin-google-boot-auth-response") or not launcher.contains("mshin-google-boot-auth-response-ack"):
-		errors.append("The launcher must deliver the nonce-bound credential with an acknowledged retry.")
+		errors.append("The launcher must deliver the verified bootstrap payload with an acknowledged retry.")
 	if not account.contains("_on_launcher_boot_auth_response") or not account.contains("mshinGoogleBootAuthResponseCallback"):
 		errors.append("PlayerAccountManager must accept the launcher credential independently of the first scene load.")
 	var auth_request_index := account.find('_auth_url() + "/v1/auth/google"')
 	var save_wait_index := account.find("if not await _wait_for_save_manager_ready()", auth_request_index)
-	var profile_fetch_index := account.find("fetch_remote_profile()", save_wait_index)
+	var profile_apply_index := account.find("fetch_remote_profile(prefetched_profile)", save_wait_index)
 	if auth_request_index < 0 or save_wait_index <= auth_request_index:
-		errors.append("Google token verification must start before waiting for the local SaveManager.")
-	if profile_fetch_index <= save_wait_index:
-		errors.append("Private profile retrieval must remain after the guest-save readiness boundary.")
+		errors.append("The legacy Google verification path must retain its secure Worker exchange before local-save activation.")
+	if profile_apply_index <= save_wait_index:
+		errors.append("A prefetched private profile must only be applied after the guest-save readiness boundary.")
+	if not account.contains("prefetched_auth_response") or not account.contains("prefetched_profile"):
+		errors.append("PlayerAccountManager must accept and validate the launcher's preverified identity/profile payload.")
 	if not bootstrap.contains("window.parent === window"):
 		errors.append("Standalone WebGL acceptance must retain its direct-auth fallback.")
 	var login_ready_index := launcher.find("if (request.type === 'mshin-login-ready')")
