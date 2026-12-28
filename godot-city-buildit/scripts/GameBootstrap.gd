@@ -1,7 +1,13 @@
 extends Node3D
 
+const SymbolFontScript = preload("res://scripts/ui/SymbolFont.gd")
+
 signal city_restored
 var is_city_restored := false
+
+func _enter_tree() -> void:
+	if not SymbolFontScript.install_global_fallback():
+		push_error("Unable to install the shared UI symbol-font fallback.")
 
 func _ready() -> void:
 	if OS.has_feature("web"):

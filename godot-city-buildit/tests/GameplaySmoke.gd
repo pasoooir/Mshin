@@ -349,7 +349,7 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		var first_count := first_group.get_child(1) as Label if first_group != null and first_group.get_child_count() > 1 else null
 		_check(first_count != null and first_count.text.begins_with("0/"), "The selected plot must show live zero stock against the exact required Dozer Wheel quantity.")
 		var first_check := first_group.get_node_or_null("RequirementCheck") as Label if first_group != null else null
-		_check(first_check != null and first_check.text == "＋", "A missing bulldozer item must show a pending marker instead of a green check.")
+		_check(first_check != null and first_check.text == "+", "A missing bulldozer item must show a pending marker instead of a green check.")
 		var wallet := panel.get("wallet_button") as Button
 		_check(requirements_row != null and requirements_row.visible, "Selecting a plot must reveal its inventory row immediately instead of leaving the first-frame blank panel.")
 		var first_icon := first_group.get_node_or_null("ExpansionPartIcon") as TextureRect if first_group != null else null

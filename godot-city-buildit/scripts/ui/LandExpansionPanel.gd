@@ -243,7 +243,7 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 		group.add_child(count)
 		var check := Label.new()
 		check.name = "RequirementCheck"
-		check.text = "✓" if owned >= required else "＋"
+		check.text = "✓" if owned >= required else "+"
 		check.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		check.add_theme_font_size_override("font_size", 23 if _last_layout_compact else 27)
 		check.add_theme_color_override("font_color", Color("#66B83F") if owned >= required else Color("#D59A2A"))

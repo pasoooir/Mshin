@@ -5,6 +5,7 @@ import re
 import sys
 import struct
 import zlib
+import unicodedata
 
 ROOT = Path(__file__).resolve().parents[1]
 errors = []
@@ -2582,3 +2583,66 @@ if overlay_layer_errors:
     for error in overlay_layer_errors:
         print(error)
     sys.exit(1)
+
+# Shared UI symbol-font coverage: scan every UI script, the native touch UI
+# router, and the main scene so newly introduced symbols cannot silently
+# escape the vendored font's required-glyph contract.
+symbol_font_errors = []
+symbol_font_path = ROOT / "scripts/ui/SymbolFont.gd"
+symbol_font_source = symbol_font_path.read_text(encoding="utf-8") if symbol_font_path.is_file() else ""
+bootstrap_source = (ROOT / "scripts/GameBootstrap.gd").read_text(encoding="utf-8")
+city_banner_source = (ROOT / "scripts/ui/CityNameBanner.gd").read_text(encoding="utf-8")
+font_assets = [
+    ROOT / "assets/fonts/NotoSansSymbols2-Regular.ttf",
+    ROOT / "assets/fonts/DejaVuSans-Symbols.ttf",
+    ROOT / "assets/fonts/OFL-NotoSansSymbols2.txt",
+    ROOT / "assets/fonts/NotoSansSymbols2-SOURCE.txt",
+]
+for asset in font_assets:
+    if not asset.is_file() or asset.stat().st_size == 0:
+        symbol_font_errors.append(f"Shared UI symbol-font asset or license is missing: {asset.relative_to(ROOT)}")
+for contract in [
+    "const REQUIRED_UI_GLYPHS: Array[int]",
+    "static func install_global_fallback() -> bool:",
+    "static func add_fallback_to_font(target_font: Font) -> bool:",
+    "target_font.set_fallbacks(fallbacks)",
+    "ThemeDB.fallback_font",
+]:
+    if contract not in symbol_font_source:
+        symbol_font_errors.append(f"Shared UI symbol-font contract is missing: {contract}")
+if "SymbolFontScript.install_global_fallback()" not in bootstrap_source:
+    symbol_font_errors.append("Global symbol fallback must be installed in GameBootstrap._enter_tree before UI children enter the tree")
+if "SymbolFontScript.add_fallback_to_font(CITY_CALLIGRAPHY_FONT)" not in city_banner_source:
+    symbol_font_errors.append("The independent Persian/Arabic city-name font must retain symbol fallback support")
+symbol_codepoints = {
+    int(value, 16)
+    for value in re.findall(r"0x([0-9A-Fa-f]{4,6})", symbol_font_source)
+}
+# Any explicit per-control font override bypasses ThemeDB's default font.
+# Require such overrides to opt into the shared symbol chain or explicitly add
+# it to their language font before assigning the font.
+for script_path in (ROOT / "scripts").rglob("*.gd"):
+    for line in script_path.read_text(encoding="utf-8").splitlines():
+        if 'add_theme_font_override("font"' in line and "SYMBOL_FONT.get_font()" not in line and "CITY_CALLIGRAPHY_FONT" not in line:
+            symbol_font_errors.append(f"Custom UI font override must include the shared symbol fallback: {script_path.relative_to(ROOT)}")
+
+ui_source_paths = list((ROOT / "scripts/ui").glob("*.gd")) + [
+    ROOT / "scripts/systems/CityInput.gd",
+    ROOT / "scenes/main.tscn",
+]
+used_ui_symbols = set()
+for ui_path in ui_source_paths:
+    if not ui_path.is_file():
+        continue
+    for character in ui_path.read_text(encoding="utf-8"):
+        if ord(character) > 127 and unicodedata.category(character)[0] in ("S", "P"):
+            used_ui_symbols.add(ord(character))
+missing_ui_symbols = sorted(used_ui_symbols - symbol_codepoints)
+if missing_ui_symbols:
+    symbol_font_errors.append("UI symbol font contract does not cover every symbol used by forms/HUD: " + ", ".join(f"U+{value:04X}" for value in missing_ui_symbols))
+if symbol_font_errors:
+    print("UI SYMBOL FONT VALIDATION FAILED")
+    for error in symbol_font_errors:
+        print(error)
+    sys.exit(1)
+
