@@ -309,17 +309,20 @@
           const timeoutId = window.setTimeout(() => controller.abort(), 12000);
           startupTrace('nonce_fetch_start', { source: 'top_level_play' });
           try {
-            const response = await fetch(GOOGLE_AUTH_BASE_URL + '/v1/auth/nonce', {
+            // Start Google Identity Services download and the Cloudflare nonce
+            // request together; neither waits for the other or for Godot boot.
+            const identityPromise = loadGoogleIdentity();
+            const noncePromise = fetch(GOOGLE_AUTH_BASE_URL + '/v1/auth/nonce', {
               method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store',
               headers: { Accept: 'application/json' }, signal: controller.signal
             });
+            const [response] = await Promise.all([noncePromise, identityPromise]);
             const payload = await response.json().catch(() => ({}));
             if (!response.ok) throw new Error(String(payload.error || 'HTTP ' + response.status));
             const nonce = typeof payload.nonce === 'string' ? payload.nonce : '';
             if (!/^[A-Za-z0-9_-]{40,60}$/.test(nonce)) throw new Error('invalid_nonce_response');
             startupTrace('nonce_fetch_complete', { elapsedMs: Math.round(performance.now() - startedAt), status: response.status });
             activeGoogleNonce = nonce;
-            await loadGoogleIdentity();
             if (!playStarted || activeGoogleNonce !== nonce) return;
             const autoSelect = window.__mshinAutoSelect === true;
             window.google.accounts.id.initialize({
@@ -358,6 +361,7 @@
               showGoogleChooser();
             }
           } catch (error) {
+            controller.abort();
             const reason = error && error.name === 'AbortError' ? 'nonce_request_timeout' : String(error && error.message || 'startup_auth_failed').slice(0, 120);
             startupTrace('startup_google_signin_failed', { elapsedMs: Math.round(performance.now() - startedAt), reason });
             console.error('[Mshin startup Google sign-in]', reason);
