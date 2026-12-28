@@ -20,10 +20,10 @@ permissions:
   id-token: write
 
 concurrency:
-  # Isolate pull-request validation from the main Pages publisher and from
-  # other PRs. Only a newer run for the same PR (or main) may supersede it.
-  # A global group cancels unrelated mobile/desktop browser acceptance jobs.
-  group: github-pages-${{ github.event.pull_request.number || github.ref }}
+  # Keep main Pages deployments serialized. Give each PR validation run its
+  # own group so a runner-stalled browser job cannot hold later commits in the
+  # same PR behind a stale concurrency lock.
+  group: github-pages-${{ github.event.pull_request.number && format('pr-{0}-{1}', github.event.pull_request.number, github.run_id) || github.ref }}
   cancel-in-progress: true
 
 jobs:
