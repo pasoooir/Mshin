@@ -52,6 +52,13 @@ func _run() -> void:
 		errors.append("Account-scoped local snapshots must be applied immediately and uploaded through the background save queue.")
 	if not sign_in_source.contains("queue_profile_save(guest_snapshot)") or not profile_fetch_source.contains("queue_profile_save(existing_local_snapshot)"):
 		errors.append("Guest/offline city migration must remain queued for durable background cloud synchronization.")
+	var reward_start := account.find("func claim_login_rewards")
+	var reward_end := account.find("func _activate_session", reward_start)
+	var reward_source := account.substr(reward_start, reward_end - reward_start)
+	if reward_source.contains("_write_local_game_state(game_state)"):
+		errors.append("Reward synchronization must not overwrite the already-restored player city.")
+	if not account.contains("profile_revision = maxi(profile_revision, int(response.body.get(\"revision\", profile_revision + 1)))"):
+		errors.append("Concurrent profile saves must never move the player revision backwards.")
 	if not bootstrap.contains("window.parent === window"):
 		errors.append("Standalone WebGL acceptance must retain its direct-auth fallback.")
 	var login_ready_index := launcher.find("if (request.type === 'mshin-login-ready')")
