@@ -1348,7 +1348,13 @@ for (const lightingCase of highwayLightingCases) {
   const lightingGameUrl = clearCameraAcceptanceFlags(
     new URL(await gameFrame.getAttribute('src'), page.url())
   );
-  lightingGameUrl.searchParams.delete('mshin_weather');
+  // Each lighting sample must be isolated from the preceding snow-melt
+  // simulation; otherwise its accelerated day/night clock leaks into the
+  // highway fixture and makes the expected solar-time sample nondeterministic.
+  for (const key of ['mshin_weather', 'mshin_snow_cover', 'mshin_precipitation_intensity',
+    'mshin_snow_accumulation_acceptance', 'mshin_snow_melt_acceptance']) {
+    lightingGameUrl.searchParams.delete(key);
+  }
   lightingGameUrl.searchParams.set('highway_acceptance', '1');
   lightingGameUrl.searchParams.set('mshin_time', String(lightingCase.hours));
   await reloadGameFrameWithSyntheticAuth(lightingGameUrl.toString());
