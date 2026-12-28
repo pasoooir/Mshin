@@ -294,16 +294,20 @@ func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
 		_last_auth_error = "Mshin could not create a player session from the Google response."
 		return false
 	StartupProfiler.begin_stage("auth.private_profile_fetch")
-	var profile_ok := await fetch_remote_profile()
-	StartupProfiler.end_stage("auth.private_profile_fetch", {
-		"success": profile_ok,
-		"player_id": player_id,
-		"revision": profile_revision
-	})
-	if not profile_ok:
+	if not await fetch_remote_profile():
+		StartupProfiler.end_stage("auth.private_profile_fetch", {
+			"success": false,
+			"player_id": player_id,
+			"revision": profile_revision
+		})
 		_last_auth_error = "Google was verified, but the private player JSON profile could not be created or loaded. Check Cloudflare/GitHub storage and retry."
 		_clear_failed_session()
 		return false
+	StartupProfiler.end_stage("auth.private_profile_fetch", {
+		"success": true,
+		"player_id": player_id,
+		"revision": profile_revision
+	})
 	if should_seed_guest_city(_remote_profile_has_game_state, guest_snapshot, not _has_completed_guest_city_migration()):
 		if not _write_local_game_state(guest_snapshot) or not await save_profile_now(guest_snapshot):
 			_last_auth_error = "Your new Google profile could not safely receive the guest city. The original guest save has been preserved."
