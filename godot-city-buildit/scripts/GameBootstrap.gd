@@ -62,9 +62,16 @@ func _restore_city() -> void:
 	# without running Google sign-in again. Start the same deferred highway
 	# presentation/fleet path only for those explicit CI camera query modes.
 	var tunnel_visual_acceptance := false
+	var sky_visual_acceptance := false
 	if OS.has_feature("web"):
 		var acceptance_query := str(JavaScriptBridge.eval("window.location.search"))
 		tunnel_visual_acceptance = acceptance_query.contains("tunnel_north_acceptance=1") or acceptance_query.contains("tunnel_south_acceptance=1")
+		sky_visual_acceptance = acceptance_query.contains("mshin_sky_acceptance=1")
+	if sky_visual_acceptance:
+		# The sky acceptance reload simulates an already-authenticated view;
+		# initialize the same optional moon/star visuals normally started after
+		# successful Google sign-in.
+		DayNightWeatherManager.call_deferred("initialize_optional_celestial_visuals")
 	if tunnel_visual_acceptance and is_instance_valid(world_presentation):
 		var start_acceptance_fleet := Callable(HighwayTrafficManager, "start_initial_fleet")
 		if world_presentation.has_signal("highway_ready"):
