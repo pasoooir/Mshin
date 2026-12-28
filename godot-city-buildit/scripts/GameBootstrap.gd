@@ -58,7 +58,7 @@ func _restore_city() -> void:
 			await world_presentation.world_geometry_ready
 		StartupProfiler.end_stage("game.wait_world_geometry", {"ready": bool(world_presentation.get("is_world_geometry_ready"))})
 	# Core city geometry is the startup gate. Optional presentation is not.
-	if not OS.has_feature("web"):
+	if not OS.has_feature("web") and DisplayServer.get_name() != "headless":
 		world_presentation.call_deferred("build_authored_nature_after_restore")
 		world_presentation.call_deferred("start_background_presentation")
 	# Publish 100% for the critical city-ready boundary. Optional scenery is
