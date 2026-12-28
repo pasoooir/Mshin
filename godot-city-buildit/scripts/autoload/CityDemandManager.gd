@@ -117,15 +117,34 @@ func _supplier_for(item_id: String) -> Array:
 				var supplier_status := "catalog_only" if catalog_only and building.status == "completed" else ("available" if building.status == "completed" else "constructing")
 				result.append({"building_id":building.building_id,"building_type":building.building_type,"name":str(building.definition.get("name","Store")),"status":supplier_status})
 	if result.is_empty():
-		var target_type := "factory_small" if ProductionManager.raw_materials.has(item_id) else str(ProductionManager.get_recipe(item_id).get("store", ""))
-		if target_type == "shop_chain":
-			target_type = "building_supplies"
-		if target_type.is_empty():
-			target_type = ProductionManager.get_catalog_supplier_id(item_id)
+		var target_type := ""
+		if ProductionManager.raw_materials.has(item_id):
+			# Resolve the exact factory family from the canonical material catalog.
+			# Never route every unknown raw material to factory_small.
+			var factory_candidates: Array[Dictionary] = []
+			for factory_type_variant in ProductionManager.factory_materials.keys():
+				var factory_type := str(factory_type_variant)
+				if not ProductionManager.get_factory_material_ids(factory_type).has(item_id):
+					continue
+				var factory_definition: Dictionary = BuildManager.building_types.get(factory_type, {})
+				if factory_definition.is_empty() or str(factory_definition.get("category", "")) != "industrial" or bool(factory_definition.get("legacy_only", false)):
+					continue
+				factory_candidates.append({"type":factory_type, "level":int(factory_definition.get("level", 1))})
+			factory_candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				return int(a.level) < int(b.level)
+			)
+			for factory_candidate in factory_candidates:
+				if int(factory_candidate.level) <= GameManager.level:
+					target_type = str(factory_candidate.type)
+					break
+			if target_type.is_empty() and not factory_candidates.is_empty():
+				target_type = str(factory_candidates[0].type)
+		else:
+			var recipe := ProductionManager.get_recipe(item_id)
+			target_type = str(recipe.get("store", "")) if not recipe.is_empty() else ProductionManager.get_catalog_supplier_id(item_id)
+			if target_type == "shop_chain":
+				target_type = "building_supplies"
 		var definition: Dictionary = BuildManager.building_types.get(target_type, {})
-		if definition.is_empty() and ProductionManager.raw_materials.has(item_id):
-			target_type = "factory_small"
-			definition = BuildManager.building_types.get(target_type, {})
 		if not definition.is_empty():
 			result.append({
 				"building_id":"",
