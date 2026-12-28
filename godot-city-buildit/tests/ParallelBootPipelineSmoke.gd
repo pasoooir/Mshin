@@ -26,6 +26,12 @@ func _run() -> void:
 		errors.append("Private profile retrieval must remain after the guest-save readiness boundary.")
 	if not bootstrap.contains("window.parent === window"):
 		errors.append("Standalone WebGL acceptance must retain its direct-auth fallback.")
+	var login_ready_index := launcher.find("if (request.type === 'mshin-login-ready')")
+	var auth_message_index := launcher.find("if (request.type === 'mshin-authenticated')")
+	var auth_state_guard_index := launcher.find("window.__mshinAuthenticated !== true", login_ready_index)
+	var auth_state_set_index := launcher.find("window.__mshinAuthenticated = true", auth_message_index)
+	if login_ready_index < 0 or auth_message_index < login_ready_index or auth_state_guard_index < login_ready_index or auth_state_set_index < auth_message_index:
+		errors.append("A late world-ready message must not reopen the login overlay after authentication.")
 	var auth_success_index := account.find("if success:")
 	var world_gate_index := account.find("essential_world.world_geometry_ready", auth_success_index)
 	var reveal_index := account.find("_notify_web_login_gate(true)", auth_success_index)
