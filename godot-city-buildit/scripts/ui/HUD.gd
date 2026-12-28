@@ -5086,7 +5086,8 @@ func _on_residential_material_pressed(home: Building, item_id: String) -> void:
 			# Selection is informational only: do not silently enqueue a factory
 			# batch or a store order. The player chooses the order in the supplier UI.
 			_show_production_item_details(candidate, item_id, slot_index)
-			status_label.text = "Selected %s. Review the product and place the order when ready." % supplier_name
+			_highlight_production_item_card(item_id)
+			status_label.text = "Selected %s. Review the highlighted product and place the order when ready." % supplier_name
 			return
 
 	if is_instance_valid(constructing_supplier):
