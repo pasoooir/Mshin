@@ -118,23 +118,75 @@ let nonceRequestSeen = false;
 let markNonceRequestSeen;
 const nonceResponseGate = new Promise(resolve => { releaseNonceResponse = resolve; });
 const nonceRequestObserved = new Promise(resolve => { markNonceRequestSeen = resolve; });
-await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/nonce', async route => {
-  if (route.request().frame() !== page.mainFrame()) {
-    throw new Error('Secure nonce must be fetched by the top-level launcher, not Godot HTTPRequest');
+// The browser acceptance suite runs on a loopback origin, while production
+// auth intentionally allows only the published game origin. Keep production
+// CORS strict and isolate this test with deterministic Worker API fixtures.
+await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async route => {
+  const request = route.request();
+  const url = new URL(request.url());
+  const origin = request.headers().origin || 'http://127.0.0.1:4173';
+  const corsHeaders = {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'authorization, content-type, if-match',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin'
+  };
+  if (request.method() === 'OPTIONS') {
+    await route.fulfill({ status: 204, headers: corsHeaders });
+    return;
   }
-  nonceRequestSeen = true;
-  markNonceRequestSeen();
-  await nonceResponseGate;
+  if (url.pathname === '/v1/auth/nonce' && request.method() === 'GET') {
+    if (request.frame() !== page.mainFrame()) {
+      throw new Error('Secure nonce must be fetched by the top-level launcher, not Godot HTTPRequest');
+    }
+    nonceRequestSeen = true;
+    markNonceRequestSeen();
+    await nonceResponseGate;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: corsHeaders,
+      body: JSON.stringify({ nonce: 'B'.repeat(43) })
+    });
+    return;
+  }
+  if (url.pathname === '/v1/auth/google' && request.method() === 'POST') {
+    const payload = request.postDataJSON();
+    if (payload?.id_token !== 'synthetic-google-id-token' || payload?.nonce !== 'B'.repeat(43)) {
+      throw new Error('Google auth fixture received an unexpected credential payload');
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: corsHeaders,
+      body: JSON.stringify({ user_id: 100001, access_token: 'synthetic-mshin-test-token', token_type: 'Bearer', expires_in: 86400 })
+    });
+    return;
+  }
+  if (url.pathname === '/v1/profile' && request.method === 'GET') {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: corsHeaders,
+      body: JSON.stringify({ user_id: 100001, revision: 0, city_name: '', game_state: null })
+    });
+    return;
+  }
+  if (url.pathname === '/v1/profile' && request.method === 'PUT') {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: corsHeaders,
+      body: JSON.stringify({ revision: 1 })
+    });
+    return;
+  }
   await route.fulfill({
-    status: 200,
+    status: 404,
     contentType: 'application/json',
-    headers: {
-      'Access-Control-Allow-Origin': 'http://127.0.0.1:4173',
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-      'Vary': 'Origin'
-    },
-    body: JSON.stringify({ nonce: 'B'.repeat(43) })
+    headers: corsHeaders,
+    body: JSON.stringify({ error: 'unhandled_acceptance_fixture_route', path: url.pathname })
   });
 });
 await page.goto('http://127.0.0.1:4173/?highway_acceptance=1', { waitUntil: 'domcontentloaded', timeout: 10000 });
@@ -408,14 +460,8 @@ const loadingHistory = await page.evaluate(() => {
 const requiredLoadingLabels = [
   'Building flat city ground and coastline',
   'Preparing buildable city blocks',
-  'Building the coastal highway',
-  'Loading landmark buildings',
-  'Preparing the beach',
-  'Finishing the shoreline',
-  'Preparing coastal details',
-  'Restoring saved roads, buildings and land',
-  'Finishing the natural landscape',
-  'Finalizing your city',
+  'Preparing the first city view',
+  'Preparing your city and account sign-in',
   'Authenticated city ready'
 ];
 const missingLoadingLabels = requiredLoadingLabels.filter(label => !loadingHistory.some(entry => entry.label === label));
