@@ -54,7 +54,14 @@ test("allows a player to rename their city and atomically releases the old uniqu
   const names = files.get("city-names/index.json").names;
   assert.equal(names["mshin 2040"], undefined);
   assert.equal(names["harbor 2041"].player_id, 100001);
-  const releasedName = await register(coordinator, 100002, "Mshin 2040");
+  const occupiedName = await register(coordinator, 100002, "Occupied Harbor");
+  assert.equal(occupiedName.status, 200);
+  const duplicateRename = await register(coordinator, 100001, "Occupied Harbor");
+  assert.equal(duplicateRename.status, 409);
+  assert.equal((await duplicateRename.json()).error, "city_name_taken");
+  assert.equal(files.get("players/100001.json").city_name, "Harbor 2041");
+  assert.equal(files.get("city-names/index.json").names["harbor 2041"].player_id, 100001);
+  const releasedName = await register(coordinator, 100003, "Mshin 2040");
   assert.equal(releasedName.status, 200);
 });
 
