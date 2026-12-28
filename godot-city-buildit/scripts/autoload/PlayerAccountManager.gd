@@ -45,6 +45,7 @@ func _ready() -> void:
 	_launcher_boot_auth_response_callback = JavaScriptBridge.create_callback(_on_launcher_boot_auth_response)
 	var window := JavaScriptBridge.get_interface("window")
 	window.set("mshinGoogleBootAuthResponseCallback", _launcher_boot_auth_response_callback)
+	JavaScriptBridge.eval("console.info('[MshinStartupTrace] launcher_boot_auth_listener_ready');")
 	JavaScriptBridge.eval("""
 		(function () {
 			if (window.__mshinGoogleBootAuthListenerInstalled) return;
@@ -86,7 +87,6 @@ func _on_launcher_boot_auth_response(args: Array) -> void:
 	if request_id.is_empty() or nonce_regex.search(nonce) == null:
 		return
 	if _handled_launcher_auth_request_ids.has(request_id):
-		_ack_launcher_boot_auth_response(request_id)
 		return
 	_handled_launcher_auth_request_ids[request_id] = true
 	_google_pending_nonces[nonce] = false
