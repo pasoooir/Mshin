@@ -325,7 +325,8 @@ func sign_in_with_google_id_token(
 		push_warning(_last_auth_error)
 		return false
 	# Keep the verified response in memory only. Wait for the local guest save
-	# to finish before activating the account-scoped path or reading its profile.
+	# to finish before activating the account-scoped path or applying its
+	# already-prefetched profile data.
 	StartupProfiler.begin_stage("auth.wait_guest_save_ready")
 	if not await _wait_for_save_manager_ready():
 		StartupProfiler.end_stage("auth.wait_guest_save_ready", {"ready": false})
