@@ -179,6 +179,7 @@ func mark_city_name_onboarding_completed() -> bool:
 		return false
 	if OS.has_feature("web"):
 		StartupProfiler.mark_playable({"platform": "web", "authenticated": true, "player_id": player_id, "city_name_onboarding_completed": true})
+		JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 	return true
 
 func get_local_save_path() -> String:
@@ -1071,6 +1072,7 @@ func _complete_google_sign_in(
 			city_name_onboarding_required.emit()
 		else:
 			StartupProfiler.mark_playable({"platform": "web", "authenticated": true, "player_id": player_id})
+			JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 	else:
 		_notify_web_login_gate(false)
 		if not silent_attempt:
