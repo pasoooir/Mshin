@@ -148,6 +148,9 @@ func _request_json(url: String, method: int, headers: PackedStringArray = Packed
 	if url.is_empty():
 		return {"ok": false, "status": 0, "body": {}, "error": "endpoint_not_configured"}
 	var request_node := HTTPRequest.new()
+	# Settings modals pause gameplay while profile writes continue. The HTTP
+	# request must therefore remain processable independently of the SceneTree pause.
+	request_node.process_mode = Node.PROCESS_MODE_ALWAYS
 	request_node.timeout = 15.0
 	add_child(request_node)
 	var request_headers := headers.duplicate()
