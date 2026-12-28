@@ -35,6 +35,23 @@ func _run() -> void:
 		errors.append("A prefetched private profile must only be applied after the guest-save readiness boundary.")
 	if not account.contains("prefetched_auth_response") or not account.contains("prefetched_profile"):
 		errors.append("PlayerAccountManager must accept and validate the launcher's preverified identity/profile payload.")
+	var sign_in_start := account.find("func sign_in_with_google_id_token")
+	var sign_in_end := account.find("static func validate_city_name", sign_in_start)
+	var sign_in_source := account.substr(sign_in_start, sign_in_end - sign_in_start)
+	var profile_fetch_start := account.find("func fetch_remote_profile")
+	var profile_fetch_end := account.find("func _read_local_game_state", profile_fetch_start)
+	var profile_fetch_source := account.substr(profile_fetch_start, profile_fetch_end - profile_fetch_start)
+	var profile_restore_start := account.find("func _restore_authenticated_profile_game_state")
+	var profile_restore_end := account.find("func begin_google_sign_in", profile_restore_start)
+	var profile_restore_source := account.substr(profile_restore_start, profile_restore_end - profile_restore_start)
+	if sign_in_source.contains("await save_profile_now") or sign_in_source.contains("await claim_login_rewards"):
+		errors.append("The first playable frame must not wait for profile upload or login-reward network calls.")
+	if profile_fetch_source.contains("await save_profile_now") or profile_restore_source.contains("await save_profile_now"):
+		errors.append("Account-scoped local snapshots must be applied immediately and uploaded through the background save queue.")
+	if not sign_in_source.contains("queue_profile_save(guest_snapshot)") or not profile_fetch_source.contains("queue_profile_save(existing_local_snapshot)"):
+		errors.append("Guest/offline city migration must remain queued for durable background cloud synchronization.")
+	if not account.contains("call_deferred(\"_claim_login_rewards_background\", player_id)"):
+		errors.append("Login rewards must be claimed after the authenticated city is revealed.")
 	if not bootstrap.contains("window.parent === window"):
 		errors.append("Standalone WebGL acceptance must retain its direct-auth fallback.")
 	var login_ready_index := launcher.find("if (request.type === 'mshin-login-ready')")
