@@ -104,7 +104,15 @@
         if (startupProfile.firstRenderAt == null) startupProfile.firstRenderAt = performance.now();
       };
       window.mshinMarkPlayable = () => {
-        if (startupProfile.playableAt == null) startupProfile.playableAt = performance.now();
+        if (startupProfile.playableAt != null) return;
+        const markPlayableAfterCityFrame = () => {
+          if (startupProfile.cityVisibleAt == null) {
+            requestAnimationFrame(markPlayableAfterCityFrame);
+            return;
+          }
+          if (startupProfile.playableAt == null) startupProfile.playableAt = performance.now();
+        };
+        requestAnimationFrame(markPlayableAfterCityFrame);
       };
       window.__mshinLoadingHistory = [];
 
