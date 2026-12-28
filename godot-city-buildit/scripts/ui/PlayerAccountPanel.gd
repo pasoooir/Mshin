@@ -18,6 +18,8 @@ var _city_modal_safe_margin := 16.0
 var _city_modal_ui_scale := 1.0
 var _city_modal_layout_signature := ""
 var _city_keyboard_requested_at_ms := 0
+var _city_modal_ime_height_observed := false
+var _city_modal_viewport_was_resized := false
 var _city_name_skipped_for_session := false
 var _city_updates_were_enabled := false
 var _native_modal_touch_targets: Dictionary = {}
@@ -165,6 +167,8 @@ func _show_city_name_dialog() -> void:
 	_city_modal_ui_scale = clampf(minf(viewport_size.x / 720.0, viewport_size.y / 600.0), 0.68, 1.0)
 	_city_modal_safe_margin = 16.0 * _city_modal_ui_scale
 	_city_modal_layout_signature = ""
+	_city_modal_ime_height_observed = false
+	_city_modal_viewport_was_resized = false
 	var ui_scale := _city_modal_ui_scale
 	var safe_margin := int(_city_modal_safe_margin)
 
@@ -274,6 +278,7 @@ func _show_city_name_dialog() -> void:
 	_city_input.clear_button_enabled = true
 	_city_input.virtual_keyboard_enabled = true
 	_city_input.gui_input.connect(_on_city_name_input_gui_input)
+	_city_input.focus_exited.connect(_on_city_name_input_focus_exited)
 	_city_input.add_theme_font_size_override("font_size", int(19 * ui_scale))
 	_city_input.add_theme_color_override("font_color", Color("#172536"))
 	_city_input.add_theme_color_override("font_placeholder_color", Color("#8797A5"))
@@ -396,18 +401,33 @@ func _on_city_name_input_gui_input(event: InputEvent) -> void:
 			_city_input.caret_column
 		)
 
+func _on_city_name_input_focus_exited() -> void:
+	# Moving from the text field to Save/Cancel closes the IME on most Android
+	# builds. Release the preflight reserve when focus genuinely leaves the field.
+	if DisplayServer.virtual_keyboard_get_height() <= 0 and get_viewport().get_visible_rect().size.y >= _city_modal_initial_viewport_size.y - 32.0:
+		_city_keyboard_requested_at_ms = 0
+		_city_modal_ime_height_observed = false
+	_update_city_modal_ime_layout(true)
+
 func _update_city_modal_ime_layout(force: bool = false) -> void:
 	if not is_instance_valid(_city_overlay) or not is_instance_valid(_city_modal_scroll) or not is_instance_valid(_city_modal_center) or not is_instance_valid(_city_modal_card):
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
 	var ime_height := float(DisplayServer.virtual_keyboard_get_height())
-	# Reserve a conservative first-frame keyboard area before asking Android to
-	# show the IME. This prevents the keyboard's opening animation from covering
-	# the focused LineEdit before the platform reports its final height.
-	if ime_height <= 0.0 and _city_keyboard_requested_at_ms > 0:
-		var request_age_ms := Time.get_ticks_msec() - _city_keyboard_requested_at_ms
-		if request_age_ms < 1400:
+	var viewport_is_resized := viewport_size.y < _city_modal_initial_viewport_size.y - 32.0
+	if ime_height > 0.0:
+		_city_modal_ime_height_observed = true
+	elif _city_keyboard_requested_at_ms > 0:
+		# If this platform has reported an IME height, a later zero means it was
+		# dismissed. Resize-mode browsers are detected by the viewport returning
+		# to its original height. If neither signal exists, keep the safe reserve
+		# rather than allowing a still-visible keyboard to cover the LineEdit.
+		if (_city_modal_ime_height_observed or _city_modal_viewport_was_resized) and not viewport_is_resized:
+			_city_keyboard_requested_at_ms = 0
+			_city_modal_ime_height_observed = false
+		elif not _city_modal_ime_height_observed:
 			ime_height = viewport_size.y * (0.40 if viewport_size.x > viewport_size.y else 0.34)
+	_city_modal_viewport_was_resized = viewport_is_resized
 	var layout := CityKeyboardLayout.calculate(
 		viewport_size,
 		_city_modal_initial_viewport_size,
@@ -691,6 +711,8 @@ func _close_city_name_dialog() -> void:
 	_native_modal_touch_dragged.clear()
 	DisplayServer.virtual_keyboard_hide()
 	_city_keyboard_requested_at_ms = 0
+	_city_modal_ime_height_observed = false
+	_city_modal_viewport_was_resized = false
 	_city_modal_layout_signature = ""
 	_city_modal_scroll = null
 	_city_modal_center = null
