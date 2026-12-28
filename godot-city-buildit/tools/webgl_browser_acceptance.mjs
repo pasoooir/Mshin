@@ -124,17 +124,24 @@ let googleAuthResponseAt = 0;
 let profileRequestSeen = false;
 let profileRequestAt = 0;
 let profileResponseAt = 0;
+let rewardsRequestSeen = false;
+let rewardsRequestAt = 0;
+let rewardsResponseAt = 0;
 let markNonceRequestSeen;
 let markGoogleAuthRequestSeen;
 let markGoogleAuthResponseSeen;
 let markProfileRequestSeen;
 let markProfileResponseSeen;
+let markRewardsRequestSeen;
+let markRewardsResponseSeen;
 const nonceResponseGate = new Promise(resolve => { releaseNonceResponse = resolve; });
 const nonceRequestObserved = new Promise(resolve => { markNonceRequestSeen = resolve; });
 const googleAuthRequestObserved = new Promise(resolve => { markGoogleAuthRequestSeen = resolve; });
 const googleAuthResponseObserved = new Promise(resolve => { markGoogleAuthResponseSeen = resolve; });
 const profileRequestObserved = new Promise(resolve => { markProfileRequestSeen = resolve; });
 const profileResponseObserved = new Promise(resolve => { markProfileResponseSeen = resolve; });
+const rewardsRequestObserved = new Promise(resolve => { markRewardsRequestSeen = resolve; });
+const rewardsResponseObserved = new Promise(resolve => { markRewardsResponseSeen = resolve; });
 // The browser acceptance suite runs on a loopback origin, while production
 // auth intentionally allows only the published game origin. Keep production
 // CORS strict and isolate this test with deterministic Worker API fixtures.
@@ -221,6 +228,13 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
     return;
   }
   if (url.pathname === '/v1/rewards/claim' && request.method() === 'POST') {
+    rewardsRequestSeen = true;
+    rewardsRequestAt = Date.now();
+    markRewardsRequestSeen();
+    const payload = request.postDataJSON();
+    if (payload && Object.keys(payload).length > 0) {
+      throw new Error('Login reward prefetch must not send unneeded player or email identifiers');
+    }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -232,6 +246,8 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
         daily: { granted: false }
       })
     });
+    rewardsResponseAt = Date.now();
+    markRewardsResponseSeen();
     return;
   }
   await route.fulfill({
@@ -458,7 +474,11 @@ await Promise.race([
   profileResponseObserved,
   new Promise((_, reject) => setTimeout(() => reject(new Error('Private player profile prefetch did not complete: ' + JSON.stringify({ profileResponseAt }))), 20000))
 ]);
-stageLog('Cloudflare identity verification and private profile prefetch completed in launcher before the game bridge handoff');
+await Promise.race([
+  rewardsResponseObserved,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Login rewards prefetch did not complete before handoff')), 5000))
+]);
+stageLog('Cloudflare identity, private profile and login rewards were prefetched in the launcher before the game bridge handoff');
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   return frame?.contentWindow?.__mshinGoogleBridgeResult?.credential === 'synthetic-google-id-token';
@@ -478,12 +498,19 @@ if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token'
 }
 const verifiedAuthBody = JSON.parse(bridgeResponse.authResponseJson);
 const prefetchedProfileBody = JSON.parse(bridgeResponse.profileResponseJson);
+const prefetchedRewardsBody = JSON.parse(bridgeResponse.rewardsResponseJson || '{}');
 if (verifiedAuthBody.user_id !== 100001 || !verifiedAuthBody.access_token
-  || prefetchedProfileBody.user_id !== verifiedAuthBody.user_id || prefetchedProfileBody.revision !== 0) {
-  throw new Error('Worker bootstrap payload identity/profile mismatch: ' + JSON.stringify({
+  || prefetchedProfileBody.user_id !== verifiedAuthBody.user_id || prefetchedProfileBody.revision !== 1
+  || bridgeResponse.rewardsError
+  || prefetchedRewardsBody.revision !== 1
+  || prefetchedRewardsBody.balances?.simoleons !== 0
+  || prefetchedRewardsBody.balances?.sim_cash !== 0) {
+  throw new Error('Worker bootstrap identity/profile/reward payload mismatch: ' + JSON.stringify({
     authUserId: verifiedAuthBody.user_id,
     profileUserId: prefetchedProfileBody.user_id,
-    profileRevision: prefetchedProfileBody.revision
+    profileRevision: prefetchedProfileBody.revision,
+    rewardsRevision: prefetchedRewardsBody.revision,
+    rewardsError: bridgeResponse.rewardsError || null
   }));
 }
 await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.credentialAck === true, null, { timeout: 30000, polling: 50 });
