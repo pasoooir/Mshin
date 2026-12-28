@@ -133,27 +133,13 @@
       const startupProgressTrack = document.getElementById('startup-progress-track');
       const startupProgressFill = document.getElementById('startup-progress-fill');
       const startupProgressValue = document.getElementById('startup-progress-value');
-      let startupSplashPollTimer = null;
+      let startupGameProgress = null;
+      let startupGamePhase = '';
       let startupSplashMessage = 'Verifying Google account…';
       const updateStartupSplash = () => {
         if (!startupSplash || startupSplash.hidden) return;
-        let childTrack = null;
-        let childFill = null;
-        let childPhase = '';
-        try {
-          const childDocument = frame && frame.contentDocument;
-          childTrack = childDocument && childDocument.getElementById('progress-track');
-          childFill = childDocument && childDocument.getElementById('progress-fill');
-          childPhase = childDocument && childDocument.getElementById('status-phase')
-            ? childDocument.getElementById('status-phase').textContent.trim()
-            : '';
-        } catch (_) {
-          // The parent splash remains usable while the same-origin game frame initializes.
-        }
-        let rawProgress = childTrack ? Number(childTrack.getAttribute('aria-valuenow')) : NaN;
-        if (!Number.isFinite(rawProgress) && childFill && childFill.style.width) {
-          rawProgress = Number.parseFloat(childFill.style.width);
-        }
+        const rawProgress = Number.isFinite(startupGameProgress) ? startupGameProgress : NaN;
+        const childPhase = startupGamePhase;
         if (Number.isFinite(rawProgress)) {
           // Godot reserves 70% for local engine/world readiness. The final 30%
           // is released only by the authenticated-city-ready event.
@@ -175,8 +161,6 @@
         startupSplash.hidden = false;
         startupSplash.setAttribute('aria-busy', 'true');
         updateStartupSplash();
-        if (startupSplashPollTimer !== null) window.clearInterval(startupSplashPollTimer);
-        startupSplashPollTimer = window.setInterval(updateStartupSplash, 140);
         startupTrace('authenticated_startup_splash_shown');
       };
       const setStartupSplashMessage = message => {
@@ -184,10 +168,6 @@
         updateStartupSplash();
       };
       const finishStartupSplash = success => {
-        if (startupSplashPollTimer !== null) {
-          window.clearInterval(startupSplashPollTimer);
-          startupSplashPollTimer = null;
-        }
         if (!success) {
           startupSplash.hidden = true;
           return;
@@ -648,6 +628,14 @@
         if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin) return;
         const request = event.data;
         if (!request || typeof request.type !== 'string') return;
+        if (request.type === 'mshin-loading-progress') {
+          startupGamePhase = typeof request.label === 'string' ? request.label.slice(0, 180) : '';
+          startupGameProgress = Number.isFinite(request.progress)
+            ? Math.max(0, Math.min(100, request.progress))
+            : null;
+          updateStartupSplash();
+          return;
+        }
         if (request.type === 'mshin-auth-preferences') {
           window.__mshinAutoSelect = request.autoSelect === true;
           return;
