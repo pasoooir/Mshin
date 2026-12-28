@@ -301,6 +301,8 @@ func register_city_name(value: String) -> bool:
 	city_name = str(response.body.get("city_name", normalized))
 	profile_revision = maxi(profile_revision, int(response.body.get("revision", profile_revision)))
 	city_name_registration_feedback.emit("Your city, %s, is ready." % city_name, true)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 	return true
 
 func claim_login_rewards() -> Dictionary:
@@ -841,7 +843,16 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		# On Web, start music only after the authenticated player profile and city are restored.
 		AudioManager.start_background_music()
 		if OS.has_feature("web"):
+			# The account-specific city JSON is restored. Reveal it first, then
+			# start optional meshes and vegetation after the first visible frame.
+			var active_scene := get_tree().current_scene if get_tree() else null
+			var world_presentation := active_scene.get_node_or_null("World/WorldPresentation") if active_scene else null
+			if is_instance_valid(world_presentation):
+				world_presentation.call_deferred("build_authored_nature_after_restore")
+				world_presentation.call_deferred("start_background_presentation")
 			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
+			if not should_show_city_name_onboarding():
+				JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 		_update_google_identity_from_token(id_token)
 		_set_google_auto_sign_in(true)
 		var reward_parts: PackedStringArray = []
