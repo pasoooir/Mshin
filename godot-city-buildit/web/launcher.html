@@ -79,6 +79,7 @@
       let startupAuthRequestSequence = 0;
       let pendingStartupAuthRequestId = '';
       let pendingStartupAuthRetryTimer = null;
+      let pendingStartupAuthPayload = null;
       let playStarted = false;
       let pendingGoogleChooser = false;
       let pendingAuthUnavailable = false;
@@ -212,6 +213,12 @@
 
       const showStartupAuthError = message => {
         document.getElementById('mshin-google-signin-overlay')?.remove();
+        pendingStartupAuthPayload = null;
+        pendingStartupAuthRequestId = '';
+        if (pendingStartupAuthRetryTimer !== null) {
+          window.clearTimeout(pendingStartupAuthRetryTimer);
+          pendingStartupAuthRetryTimer = null;
+        }
         playStarted = false;
         if (frame) {
           frame.style.opacity = '0';
@@ -270,31 +277,123 @@
         }
       };
 
-      const finishStartupGoogleSignIn = (frame, nonce, credential) => {
+      const finishStartupGoogleSignIn = async (frame, nonce, credential) => {
         if (activeGoogleNonce !== nonce) return;
-        startupTrace('google_startup_credential_forwarded', { credentialPresent: typeof credential === 'string' && credential.length > 0 });
+        startupTrace('google_startup_credential_received', { credentialPresent: typeof credential === 'string' && credential.length > 0 });
         if (silentPromptFallbackTimer !== null) {
           window.clearTimeout(silentPromptFallbackTimer);
           silentPromptFallbackTimer = null;
         }
         activeGoogleNonce = '';
-        document.getElementById('mshin-google-signin-overlay')?.remove();
+        const ui = ensureGoogleSignInOverlay();
+        if (ui.subtitle) ui.subtitle.textContent = 'Verifying Google and loading your private city profile…';
+        if (ui.button) ui.button.style.display = 'none';
+        if (ui.overlay) ui.overlay.setAttribute('aria-busy', 'true');
+
+        let authBody = {};
+        let profileBody = {};
+        let bootstrapError = '';
+        if (!credential) {
+          bootstrapError = 'google_sign_in_cancelled';
+        } else {
+          const fetchJson = async (url, options, timeoutMs, stage) => {
+            const controller = new AbortController();
+            const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+            try {
+              const response = await fetch(url, {
+                ...options,
+                mode: 'cors',
+                credentials: 'omit',
+                cache: 'no-store',
+                signal: controller.signal
+              });
+              const body = await response.json().catch(() => ({}));
+              if (!response.ok) throw new Error(String(body.error || 'HTTP ' + response.status));
+              return body;
+            } catch (error) {
+              if (error && error.name === 'AbortError') throw new Error(stage + '_timeout');
+              throw error;
+            } finally {
+              window.clearTimeout(timeoutId);
+            }
+          };
+          try {
+            const authStartedAt = performance.now();
+            startupTrace('google_token_verification_start');
+            authBody = await fetchJson(GOOGLE_AUTH_BASE_URL + '/v1/auth/google', {
+              method: 'POST',
+              headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id_token: credential, nonce })
+            }, 15000, 'google_auth');
+            if (!Number.isSafeInteger(authBody.user_id) || authBody.user_id < 1
+              || typeof authBody.access_token !== 'string' || !authBody.access_token) {
+              throw new Error('invalid_verified_identity');
+            }
+            startupTrace('google_token_verification_complete', {
+              elapsedMs: Math.round(performance.now() - authStartedAt),
+              playerId: authBody.user_id
+            });
+
+            const profileStartedAt = performance.now();
+            startupTrace('private_profile_fetch_start', { playerId: authBody.user_id });
+            profileBody = await fetchJson(GOOGLE_AUTH_BASE_URL + '/v1/profile', {
+              method: 'GET',
+              headers: {
+                Accept: 'application/json',
+                Authorization: 'Bearer ' + authBody.access_token
+              }
+            }, 20000, 'private_profile');
+            if (!Number.isSafeInteger(profileBody.user_id) || profileBody.user_id !== authBody.user_id
+              || !Number.isSafeInteger(profileBody.revision) || profileBody.revision < 0
+              || typeof profileBody.city_name !== 'string'
+              || !(profileBody.game_state === null || (profileBody.game_state && typeof profileBody.game_state === 'object' && !Array.isArray(profileBody.game_state)))) {
+              throw new Error('invalid_private_profile');
+            }
+            startupTrace('private_profile_fetch_complete', {
+              elapsedMs: Math.round(performance.now() - profileStartedAt),
+              playerId: profileBody.user_id,
+              revision: profileBody.revision,
+              hasCity: Boolean(profileBody.city_name)
+            });
+          } catch (error) {
+            bootstrapError = String(error && error.message || 'google_bootstrap_failed').slice(0, 120);
+            startupTrace('google_startup_bootstrap_failed', { reason: bootstrapError });
+            console.error('[Mshin startup Google bootstrap]', bootstrapError);
+          }
+        }
+
         const requestId = 'boot_' + Date.now() + '_' + (++startupAuthRequestSequence);
         pendingStartupAuthRequestId = requestId;
+        pendingStartupAuthPayload = {
+          authResponseJson: bootstrapError ? '' : JSON.stringify(authBody),
+          profileResponseJson: bootstrapError ? '' : JSON.stringify(profileBody),
+          credential: typeof credential === 'string' ? credential : '',
+          bootstrapError
+        };
+        startupTrace('google_startup_bootstrap_ready', {
+          requestId,
+          verified: !bootstrapError && Boolean(authBody.access_token),
+          profilePrefetched: !bootstrapError && Number.isSafeInteger(profileBody.user_id),
+          error: bootstrapError || null
+        });
         let attempts = 0;
         const deliver = () => {
           if (pendingStartupAuthRequestId !== requestId) return;
           if (!frame || !frame.contentWindow || attempts >= 600) {
-            pendingStartupAuthRequestId = '';
             startupTrace('google_startup_credential_delivery_failed', { attempts });
             showStartupAuthError('Secure sign-in could not reach the game. Reload to retry; your city remains locked.');
             return;
           }
+          const payload = pendingStartupAuthPayload;
+          if (!payload) return;
           frame.contentWindow.postMessage({
             type: 'mshin-google-boot-auth-response',
             requestId,
             nonce,
-            credential: typeof credential === 'string' ? credential : null
+            authResponseJson: payload.authResponseJson,
+            profileResponseJson: payload.profileResponseJson,
+            credential: payload.credential,
+            bootstrapError: payload.bootstrapError
           }, location.origin);
           attempts += 1;
           pendingStartupAuthRetryTimer = window.setTimeout(deliver, 100);
@@ -391,6 +490,7 @@
               window.clearTimeout(pendingStartupAuthRetryTimer);
               pendingStartupAuthRetryTimer = null;
             }
+            pendingStartupAuthPayload = null;
             startupTrace('google_startup_credential_acknowledged_by_game');
           }
           return;
