@@ -131,6 +131,13 @@ jobs:
           if grep -q "SCRIPT ERROR" /tmp/godot-startup-profiler.log; then exit 1; fi
           grep -F "[StartupProfilerSmoke] PASS" /tmp/godot-startup-profiler.log
 
+      - name: Parallel Play-to-auth boot orchestration smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/ParallelBootPipelineSmoke.gd 2>&1 | tee /tmp/godot-parallel-boot.log
+          if grep -q "SCRIPT ERROR" /tmp/godot-parallel-boot.log; then exit 1; fi
+          grep -F "[ParallelBootPipelineSmoke] PASS" /tmp/godot-parallel-boot.log
+
       - name: Linear-time saved road restoration performance smoke test
         run: |
           set -o pipefail
