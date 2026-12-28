@@ -193,7 +193,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
     });
     return;
   }
-  if (url.pathname.startsWith('/v1/rewards/') && request.method === 'POST') {
+  if (url.pathname.startsWith('/v1/rewards/') && request.method() === 'POST') {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
