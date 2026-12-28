@@ -130,7 +130,7 @@ const profileRequestObserved = new Promise(resolve => { markProfileRequestSeen =
 await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async route => {
   const request = route.request();
   const url = new URL(request.url());
-  console.log('[auth fixture] ' + request.method + ' ' + url.pathname);
+  console.log('[auth fixture] ' + request.method() + ' ' + url.pathname);
   const origin = request.headers().origin || 'http://127.0.0.1:4173';
   const corsHeaders = {
     'Access-Control-Allow-Origin': origin,
@@ -173,7 +173,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
     });
     return;
   }
-  if (url.pathname.startsWith('/v1/') && request.method === 'GET') {
+  if (url.pathname.startsWith('/v1/') && request.method() === 'GET') {
     profileRequestSeen = true;
     markProfileRequestSeen();
     await route.fulfill({
@@ -184,7 +184,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
     });
     return;
   }
-  if (url.pathname.startsWith('/v1/') && request.method === 'PUT') {
+  if (url.pathname.startsWith('/v1/') && request.method() === 'PUT') {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -206,7 +206,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
     status: 404,
     contentType: 'application/json',
     headers: corsHeaders,
-    body: JSON.stringify({ error: 'unhandled_acceptance_fixture_route', method: request.method, path: url.pathname })
+    body: JSON.stringify({ error: 'unhandled_acceptance_fixture_route', method: request.method(), path: url.pathname })
   });
 });
 await page.goto('http://127.0.0.1:4173/?highway_acceptance=1', { waitUntil: 'domcontentloaded', timeout: 10000 });
