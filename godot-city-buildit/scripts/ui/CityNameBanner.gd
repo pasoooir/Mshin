@@ -68,16 +68,17 @@ func _ready() -> void:
 
 func set_city_name(value: String) -> void:
 	var clean_name := value.strip_edges()
-	visible = not clean_name.is_empty()
+	var display_name := clean_name if not clean_name.is_empty() else "no name"
+	visible = true
 	if not is_instance_valid(_city_label):
 		return
-	_city_label.text = clean_name
+	_city_label.text = display_name
 	var base_size := 27
-	if clean_name.length() > 19:
+	if display_name.length() > 19:
 		base_size = 18
-	elif clean_name.length() > 14:
+	elif display_name.length() > 14:
 		base_size = 21
-	elif clean_name.length() > 10:
+	elif display_name.length() > 10:
 		base_size = 24
 	_city_label.add_theme_font_size_override("font_size", base_size)
 	queue_redraw()

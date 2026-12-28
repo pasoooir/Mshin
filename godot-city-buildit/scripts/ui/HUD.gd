@@ -8169,7 +8169,11 @@ func _build_city_name_banner() -> void:
 func _update_city_name_banner() -> void:
 	if not is_instance_valid(_city_name_banner):
 		return
-	var registered_city := PlayerAccountManager.city_name if PlayerAccountManager.is_authenticated() else ""
+	var registered_city := ""
+	if PlayerAccountManager.is_authenticated():
+		registered_city = PlayerAccountManager.city_name.strip_edges()
+	if registered_city.is_empty():
+		registered_city = GameManager.city_name.strip_edges()
 	_city_name_banner.set_city_name(registered_city)
 
 func _on_settings_profile_loaded(_player_id: int, _revision: int) -> void:

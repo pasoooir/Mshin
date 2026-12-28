@@ -31,8 +31,13 @@ func _run() -> void:
 		quit(1)
 		return
 	banner.set_city_name("   ")
-	if banner.visible:
-		push_error("[CityNameBannerSmoke] Empty city names must hide the banner.")
+	if not banner.visible or city_label.text != "no name":
+		push_error("[CityNameBannerSmoke] Missing city names must keep the banner visible and show the no name fallback.")
+		quit(1)
+		return
+	banner.set_city_name("Paris 2026")
+	if not banner.visible or city_label.text != "Paris 2026":
+		push_error("[CityNameBannerSmoke] Banner did not recover after the no-name fallback.")
 		quit(1)
 		return
 	print("[CityNameBannerSmoke] PASS")

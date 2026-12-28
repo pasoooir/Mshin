@@ -2592,6 +2592,21 @@ symbol_font_path = ROOT / "scripts/ui/SymbolFont.gd"
 symbol_font_source = symbol_font_path.read_text(encoding="utf-8") if symbol_font_path.is_file() else ""
 bootstrap_source = (ROOT / "scripts/GameBootstrap.gd").read_text(encoding="utf-8")
 city_banner_source = (ROOT / "scripts/ui/CityNameBanner.gd").read_text(encoding="utf-8")
+hud_city_banner_source = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
+for city_banner_contract in [
+    'var display_name := clean_name if not clean_name.is_empty() else "no name"',
+    'visible = true',
+    '_city_label.text = display_name',
+]:
+    if city_banner_contract not in city_banner_source:
+        symbol_font_errors.append(f"Persistent top-center city-name banner contract is missing: {city_banner_contract}")
+for hud_city_banner_contract in [
+    'registered_city = PlayerAccountManager.city_name.strip_edges()',
+    'registered_city = GameManager.city_name.strip_edges()',
+    '_city_name_banner.set_city_name(registered_city)',
+]:
+    if hud_city_banner_contract not in hud_city_banner_source:
+        symbol_font_errors.append(f"City-name banner must resolve the active profile/save name: {hud_city_banner_contract}")
 font_assets = [
     ROOT / "assets/fonts/NotoSansSymbols2-Regular.ttf",
     ROOT / "assets/fonts/DejaVuSans-Symbols.ttf",
