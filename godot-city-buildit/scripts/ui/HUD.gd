@@ -9274,7 +9274,7 @@ func _show_change_city_name() -> void:
 	var entrance := modal_layer.create_tween()
 	entrance.tween_property(modal_layer, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_update_city_registration_modal_layout(modal_layer, form_scroll, center, panel, panel_style, input)
-	get_viewport().size_changed.connect(_update_city_registration_modal_layout.bind(modal_layer, form_scroll, center, panel, panel_style, input))
+	modal_layer.resized.connect(_update_city_registration_modal_layout.bind(modal_layer, form_scroll, center, panel, panel_style, input))
 
 
 func _on_city_name_input_gui_input(event: InputEvent, input: LineEdit, form_scroll: ScrollContainer) -> void:
