@@ -4,6 +4,8 @@ signal city_restored
 var is_city_restored := false
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		RenderingServer.frame_post_draw.connect(_mark_first_render, CONNECT_ONE_SHOT)
 	StartupProfiler.begin_stage("game.bootstrap")
 	call_deferred("_restore_city")
 
@@ -55,14 +57,10 @@ func _restore_city() -> void:
 		if not bool(world_presentation.get("is_world_geometry_ready")):
 			await world_presentation.world_geometry_ready
 		StartupProfiler.end_stage("game.wait_world_geometry", {"ready": bool(world_presentation.get("is_world_geometry_ready"))})
-		StartupProfiler.begin_stage("game.authored_nature")
-		if world_presentation.has_method("build_authored_nature_after_restore"):
-			await world_presentation.build_authored_nature_after_restore()
-		StartupProfiler.end_stage("game.authored_nature", {"presentation_ready": bool(world_presentation.get("is_presentation_ready"))})
-		StartupProfiler.begin_stage("game.wait_presentation")
-		if not bool(world_presentation.get("is_presentation_ready")):
-			await world_presentation.presentation_ready
-		StartupProfiler.end_stage("game.wait_presentation", {"ready": bool(world_presentation.get("is_presentation_ready"))})
+	# Core city geometry is the startup gate. Optional presentation is not.
+	if not OS.has_feature("web"):
+		world_presentation.call_deferred("build_authored_nature_after_restore")
+		world_presentation.call_deferred("start_background_presentation")
 	# Publish the final pre-authentication phase only after every presentation
 	# task (including authored foliage) has completed. Earlier phase reporters
 	# must never move the visible progress bar backwards from the 70% gate.
@@ -87,3 +85,8 @@ func _restore_city() -> void:
 	if is_instance_valid(camera_controller) and camera_controller.has_method("play_startup_intro"):
 		camera_controller.play_startup_intro()
 
+
+
+func _mark_first_render() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinMarkFirstRender === 'function') window.mshinMarkFirstRender();")
