@@ -53,11 +53,19 @@ func _ready() -> void:
 				if (event.source !== window.parent || event.origin !== window.location.origin) return;
 				if (!event.data || event.data.type !== "mshin-google-boot-auth-response") return;
 				if (typeof window.mshinGoogleBootAuthResponseCallback === "function") {
-					window.mshinGoogleBootAuthResponseCallback(
-						event.data.requestId || "",
-						event.data.nonce || "",
-						typeof event.data.credential === "string" ? event.data.credential : null
-					);
+					try {
+						window.mshinGoogleBootAuthResponseCallback(
+							event.data.requestId || "",
+							event.data.nonce || "",
+							typeof event.data.credential === "string" ? event.data.credential : null
+						);
+						window.parent.postMessage({
+							type: "mshin-google-boot-auth-response-ack",
+							requestId: event.data.requestId || ""
+						}, window.location.origin);
+					} catch (error) {
+						console.error("[MshinStartupTrace] launcher_boot_auth_callback_failed", error);
+					}
 				}
 			});
 		})();
@@ -82,14 +90,8 @@ func _on_launcher_boot_auth_response(args: Array) -> void:
 		return
 	_handled_launcher_auth_request_ids[request_id] = true
 	_google_pending_nonces[nonce] = false
-	_ack_launcher_boot_auth_response(request_id)
+	print("[MshinStartupTrace] launcher_boot_auth_received request_id=%s nonce_length=%d credential_present=%s" % [request_id, nonce.length(), not credential.is_empty()])
 	call_deferred("_complete_google_sign_in", credential, nonce)
-
-func _ack_launcher_boot_auth_response(request_id: String) -> void:
-	var request_id_literal := JSON.stringify(request_id)
-	JavaScriptBridge.eval(
-		"window.parent.postMessage({type:'mshin-google-boot-auth-response-ack',requestId:%s}, window.location.origin);" % request_id_literal
-	)
 
 func _set_google_auto_sign_in(enabled: bool) -> void:
 	var preferences := ConfigFile.new()
