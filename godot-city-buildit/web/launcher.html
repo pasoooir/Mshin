@@ -75,6 +75,10 @@
       }));
       let activeGoogleNonce = '';
       let silentPromptFallbackTimer = null;
+      let startupGoogleSignInPromise = null;
+      let startupAuthRequestSequence = 0;
+      let pendingStartupAuthRequestId = '';
+      let pendingStartupAuthRetryTimer = null;
       let playStarted = false;
       let pendingGoogleChooser = false;
       let pendingAuthUnavailable = false;
@@ -205,20 +209,6 @@
         pendingGoogleChooser = false;
       };
 
-      const requestEarlyGoogleSignIn = () => {
-        if (!frame || !frame.contentWindow) return;
-        let attempts = 0;
-        const sendPlayTrigger = () => {
-          if (!playStarted || window.__mshinPlayTriggerAcknowledged) return;
-          frame.contentWindow.postMessage({ type: 'mshin-play-trigger' }, location.origin);
-          attempts += 1;
-          // The iframe may still be completing Godot scene startup when Play
-          // is pressed. Retry briefly until its account autoload acknowledges.
-          if (attempts < 600) window.setTimeout(sendPlayTrigger, 100);
-        };
-        sendPlayTrigger();
-      };
-
       const startGame = () => {
         if (playStarted || !frame) return;
         startupTrace('play_started');
@@ -228,7 +218,6 @@
         if (landing) landing.style.display = 'none';
         frame.style.opacity = '1';
         frame.style.pointerEvents = 'auto';
-        requestEarlyGoogleSignIn();
         if (pendingAuthUnavailable) {
           const ui = ensureGoogleSignInOverlay();
           if (ui.subtitle) ui.subtitle.textContent = 'Secure sign-in could not connect. Reload to retry.';
@@ -241,6 +230,9 @@
           // The Google button is enabled as soon as the nonce/GIS handshake
           // completes; it does not wait for city geometry.
           ensureGoogleSignInOverlay();
+          // Start the Cloudflare nonce request directly in the launcher. Do not
+          // wait for the Godot iframe to finish loading or process a JS message.
+          beginStartupGoogleSignIn();
         }
       };
 
@@ -263,14 +255,129 @@
         }
       };
 
+      const finishStartupGoogleSignIn = (frame, nonce, credential) => {
+        if (activeGoogleNonce !== nonce) return;
+        startupTrace('google_startup_credential_forwarded', { credentialPresent: typeof credential === 'string' && credential.length > 0 });
+        if (silentPromptFallbackTimer !== null) {
+          window.clearTimeout(silentPromptFallbackTimer);
+          silentPromptFallbackTimer = null;
+        }
+        activeGoogleNonce = '';
+        document.getElementById('mshin-google-signin-overlay')?.remove();
+        const requestId = 'boot_' + Date.now() + '_' + (++startupAuthRequestSequence);
+        pendingStartupAuthRequestId = requestId;
+        let attempts = 0;
+        const deliver = () => {
+          if (pendingStartupAuthRequestId !== requestId) return;
+          if (!frame || !frame.contentWindow || attempts >= 600) {
+            pendingStartupAuthRequestId = '';
+            const ui = ensureGoogleSignInOverlay();
+            if (ui.subtitle) ui.subtitle.textContent = 'Secure sign-in could not reach the game. Reload to retry.';
+            if (ui.overlay) ui.overlay.setAttribute('aria-busy', 'false');
+            startupTrace('google_startup_credential_delivery_failed', { attempts });
+            return;
+          }
+          frame.contentWindow.postMessage({
+            type: 'mshin-google-boot-auth-response',
+            requestId,
+            nonce,
+            credential: typeof credential === 'string' ? credential : null
+          }, location.origin);
+          attempts += 1;
+          pendingStartupAuthRetryTimer = window.setTimeout(deliver, 100);
+        };
+        deliver();
+      };
+
+      const beginStartupGoogleSignIn = () => {
+        if (startupGoogleSignInPromise) return startupGoogleSignInPromise;
+        startupGoogleSignInPromise = (async () => {
+          const controller = new AbortController();
+          const startedAt = performance.now();
+          const timeoutId = window.setTimeout(() => controller.abort(), 12000);
+          startupTrace('nonce_fetch_start', { source: 'top_level_play' });
+          try {
+            const response = await fetch(GOOGLE_AUTH_BASE_URL + '/v1/auth/nonce', {
+              method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store',
+              headers: { Accept: 'application/json' }, signal: controller.signal
+            });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(String(payload.error || 'HTTP ' + response.status));
+            const nonce = typeof payload.nonce === 'string' ? payload.nonce : '';
+            if (!/^[A-Za-z0-9_-]{40,60}$/.test(nonce)) throw new Error('invalid_nonce_response');
+            startupTrace('nonce_fetch_complete', { elapsedMs: Math.round(performance.now() - startedAt), status: response.status });
+            activeGoogleNonce = nonce;
+            await loadGoogleIdentity();
+            if (!playStarted || activeGoogleNonce !== nonce) return;
+            const autoSelect = window.__mshinAutoSelect === true;
+            window.google.accounts.id.initialize({
+              client_id: GOOGLE_CLIENT_ID,
+              nonce,
+              auto_select: autoSelect,
+              use_fedcm_for_button: true,
+              cancel_on_tap_outside: true,
+              callback: response => {
+                startupTrace('google_credential_callback', { credentialPresent: Boolean(response && response.credential) });
+                finishStartupGoogleSignIn(frame, nonce, response && response.credential ? response.credential : null);
+              }
+            });
+            if (autoSelect) {
+              silentPromptFallbackTimer = window.setTimeout(() => {
+                if (activeGoogleNonce !== nonce) return;
+                silentPromptFallbackTimer = null;
+                startupTrace('google_silent_prompt_fallback', { delayMs: 10000 });
+                const ui = ensureGoogleSignInOverlay();
+                if (ui.subtitle) ui.subtitle.textContent = 'Automatic sign-in did not respond. Choose your Google account to continue.';
+                if (playStarted) showGoogleChooser();
+              }, 10000);
+              window.google.accounts.id.prompt(moment => {
+                if (moment && (moment.isNotDisplayed() || moment.isSkippedMoment())) {
+                  if (silentPromptFallbackTimer !== null) {
+                    window.clearTimeout(silentPromptFallbackTimer);
+                    silentPromptFallbackTimer = null;
+                  }
+                  startupTrace('google_silent_prompt_unavailable');
+                  const ui = ensureGoogleSignInOverlay();
+                  if (ui.subtitle) ui.subtitle.textContent = 'Automatic sign-in is unavailable. Choose your Google account to continue.';
+                  if (playStarted) showGoogleChooser();
+                }
+              });
+            } else {
+              showGoogleChooser();
+            }
+          } catch (error) {
+            const reason = error && error.name === 'AbortError' ? 'nonce_request_timeout' : String(error && error.message || 'startup_auth_failed').slice(0, 120);
+            startupTrace('startup_google_signin_failed', { elapsedMs: Math.round(performance.now() - startedAt), reason });
+            console.error('[Mshin startup Google sign-in]', reason);
+            activeGoogleNonce = '';
+            const ui = ensureGoogleSignInOverlay();
+            if (ui.subtitle) ui.subtitle.textContent = 'Secure sign-in could not connect. Reload to retry.';
+            if (ui.overlay) ui.overlay.setAttribute('aria-busy', 'false');
+          } finally {
+            window.clearTimeout(timeoutId);
+          }
+        })();
+        return startupGoogleSignInPromise;
+      };
+
       window.addEventListener('message', async event => {
         const frame = document.getElementById('game-frame');
         if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin) return;
         const request = event.data;
         if (!request || typeof request.type !== 'string') return;
-        if (request.type === 'mshin-play-trigger-ack') {
-          window.__mshinPlayTriggerAcknowledged = true;
-          startupTrace('play_trigger_acknowledged');
+        if (request.type === 'mshin-auth-preferences') {
+          window.__mshinAutoSelect = request.autoSelect === true;
+          return;
+        }
+        if (request.type === 'mshin-google-boot-auth-response-ack') {
+          if (request.requestId === pendingStartupAuthRequestId) {
+            pendingStartupAuthRequestId = '';
+            if (pendingStartupAuthRetryTimer !== null) {
+              window.clearTimeout(pendingStartupAuthRetryTimer);
+              pendingStartupAuthRetryTimer = null;
+            }
+            startupTrace('google_startup_credential_acknowledged_by_game');
+          }
           return;
         }
         if (request.type === 'mshin-google-nonce-request') {
@@ -486,8 +593,8 @@
       window.addEventListener('resize', refreshImmersiveState);
 
       // Start loading immediately. The game remains invisible and non-interactive
-      // while Godot imports/restores the city; Google sign-in is requested by
-      // GameBootstrap only after all world and foliage resources are ready.
+      // while Godot imports/restores the city. On Play, the launcher starts the
+      // nonce-bound Google flow without waiting for the iframe's first scene.
       frame = document.createElement('iframe');
       frame.id = 'game-frame';
       frame.title = 'Pasoo City BuildIt';
