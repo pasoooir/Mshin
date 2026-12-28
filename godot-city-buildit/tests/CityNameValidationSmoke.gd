@@ -37,8 +37,17 @@ func _run_validation() -> void:
 		quit(1)
 		return
 	var audio_manager := root.get_node_or_null("AudioManager")
-	if audio_manager == null or audio_manager.process_mode != Node.PROCESS_MODE_ALWAYS:
-		push_error("AudioManager must continue processing while the gameplay tree is paused for city registration.")
+	var music_player := audio_manager.get_node_or_null("BackgroundMusicPlayer") as AudioStreamPlayer if audio_manager != null else null
+	if audio_manager == null or music_player == null or audio_manager.process_mode != Node.PROCESS_MODE_ALWAYS:
+		push_error("AudioManager and its existing background music player must remain available during city registration.")
+		quit(1)
+		return
+	var was_tree_paused := root.get_tree().paused
+	root.get_tree().paused = true
+	var audio_processes_during_pause := audio_manager.can_process() and music_player.can_process()
+	root.get_tree().paused = was_tree_paused
+	if not audio_processes_during_pause:
+		push_error("Background music player must remain processable while the gameplay SceneTree is paused.")
 		quit(1)
 		return
 	var hud_contract_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
