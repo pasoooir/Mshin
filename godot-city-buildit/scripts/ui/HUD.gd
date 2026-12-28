@@ -9429,13 +9429,15 @@ func _update_city_registration_modal_layout(modal_layer: Control, form_scroll: S
 	var window_size := Vector2(DisplayServer.window_get_size())
 	var input_focused := is_instance_valid(input) and input.has_focus()
 	var layout_policy := CityKeyboardLayout.calculate(viewport_size, window_size, keyboard_height, input_focused, safe_margin)
-	var keyboard_visible := bool(layout_policy.keyboard_visible)
 	var available_height := float(layout_policy.available_height)
 	var landscape_ime_layout := bool(layout_policy.landscape_ime_layout)
+	# If the IME overlays the app instead of resizing it, shorten the scroll
+	# viewport itself so the centered card cannot sit behind the keyboard.
+	var overlay_keyboard_height := keyboard_height if keyboard_height > 0.0 and viewport_size.y >= window_size.y - 2.0 else 0.0
 	form_scroll.offset_left = safe_margin
 	form_scroll.offset_right = -safe_margin
 	form_scroll.offset_top = safe_margin
-	form_scroll.offset_bottom = -safe_margin
+	form_scroll.offset_bottom = -safe_margin - overlay_keyboard_height
 	if landscape_ime_layout:
 		# Keep the Godot form in the left portion of the app-owned viewport.
 		# The native IME remains OS-owned; its width and position cannot be
