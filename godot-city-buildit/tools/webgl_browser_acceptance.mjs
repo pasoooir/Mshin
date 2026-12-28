@@ -218,6 +218,20 @@ const gameFrame = page.locator('#game-frame');
 // requires Google authentication for every fresh game session, so CI replays its
 // synthetic authenticated completion after proving the initial real launcher
 // and credential bridge. The 70% authentication gate remains mandatory.
+const CAMERA_ACCEPTANCE_FLAGS = [
+  'highway_acceptance',
+  'foliage_acceptance',
+  'tunnel_north_acceptance',
+  'tunnel_south_acceptance',
+  'mshin_sky_acceptance'
+];
+const clearCameraAcceptanceFlags = (url, keep = []) => {
+  for (const flag of CAMERA_ACCEPTANCE_FLAGS) {
+    if (!keep.includes(flag)) url.searchParams.delete(flag);
+  }
+  return url;
+};
+
 const reloadGameFrameWithSyntheticAuth = async url => {
   stageLog('reload: navigating game iframe');
   await gameFrame.evaluate((frame, src) => { frame.src = src; }, url);
@@ -1059,9 +1073,9 @@ const waitForTunnelGameReady = async side => {
 };
 const loadTunnelView = async side => {
   stageLog('loading ' + side + ' tunnel visual acceptance view');
-  const tunnelUrl = new URL(await gameFrame.getAttribute('src'), page.url());
-  tunnelUrl.searchParams.delete('tunnel_north_acceptance');
-  tunnelUrl.searchParams.delete('tunnel_south_acceptance');
+  const tunnelUrl = clearCameraAcceptanceFlags(
+    new URL(await gameFrame.getAttribute('src'), page.url())
+  );
   // Tunnel framing and highway overview are independent acceptance
   // modes. Do not let the highway camera command overwrite the
   // deterministic tunnel camera in the same WebGL scene.
@@ -1124,8 +1138,9 @@ const skyTimeCases = [
 ];
 for (const skyCase of skyTimeCases) {
   stageLog('loading sky capture: ' + skyCase.label);
-  const timedGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
-  timedGameUrl.searchParams.delete('highway_acceptance');
+  const timedGameUrl = clearCameraAcceptanceFlags(
+    new URL(await gameFrame.getAttribute('src'), page.url())
+  );
   // Tunnel acceptance flags schedule a delayed camera focus. Remove
   // both before sky capture so that delayed tunnel framing cannot
   // overwrite the dedicated celestial-horizon camera.
@@ -1202,8 +1217,9 @@ const weatherCases = [
 ];
 for (const weatherCase of weatherCases) {
   stageLog('loading weather capture: ' + weatherCase.label);
-  const weatherGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
-  weatherGameUrl.searchParams.delete('highway_acceptance');
+  const weatherGameUrl = clearCameraAcceptanceFlags(
+    new URL(await gameFrame.getAttribute('src'), page.url())
+  );
   weatherGameUrl.searchParams.set('mshin_time', '12');
   weatherGameUrl.searchParams.set('mshin_weather', weatherCase.weather);
   weatherGameUrl.searchParams.delete('mshin_snow_cover');
@@ -1265,9 +1281,11 @@ for (const weatherCase of weatherCases) {
 
 // Exercise real time-driven snow accumulation on terrain, foliage and roofs.
 stageLog('loading live snow accumulation acceptance view');
-const snowAccumulationUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+const snowAccumulationUrl = clearCameraAcceptanceFlags(
+  new URL(await gameFrame.getAttribute('src'), page.url())
+);
 for (const key of ['mshin_weather', 'mshin_snow_cover', 'mshin_precipitation_intensity',
-  'mshin_snow_melt_acceptance', 'highway_acceptance']) snowAccumulationUrl.searchParams.delete(key);
+  'mshin_snow_melt_acceptance']) snowAccumulationUrl.searchParams.delete(key);
 snowAccumulationUrl.searchParams.set('mshin_time', '12');
 snowAccumulationUrl.searchParams.set('mshin_snow_accumulation_acceptance', '1');
 await reloadGameFrameWithSyntheticAuth(snowAccumulationUrl.toString());
@@ -1290,9 +1308,11 @@ console.log('[snow accumulation visual capture] ' + JSON.stringify(accumulationS
 // Verify that accumulated snow remains visible and then melts gradually
 // after snowfall stops, using a faster deterministic acceptance clock.
 stageLog('loading gradual snow melting acceptance view');
-const snowMeltUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+const snowMeltUrl = clearCameraAcceptanceFlags(
+  new URL(await gameFrame.getAttribute('src'), page.url())
+);
 for (const key of ['mshin_weather', 'mshin_snow_cover', 'mshin_precipitation_intensity',
-  'mshin_snow_accumulation_acceptance', 'highway_acceptance']) snowMeltUrl.searchParams.delete(key);
+  'mshin_snow_accumulation_acceptance']) snowMeltUrl.searchParams.delete(key);
 snowMeltUrl.searchParams.set('mshin_time', '12');
 snowMeltUrl.searchParams.set('mshin_snow_melt_acceptance', '1');
 await reloadGameFrameWithSyntheticAuth(snowMeltUrl.toString());
@@ -1320,7 +1340,9 @@ const highwayLightingCases = [
 let dayRoadPixelMetrics = null;
 for (const lightingCase of highwayLightingCases) {
   stageLog('loading highway lighting capture: ' + lightingCase.label);
-  const lightingGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+  const lightingGameUrl = clearCameraAcceptanceFlags(
+    new URL(await gameFrame.getAttribute('src'), page.url())
+  );
   lightingGameUrl.searchParams.delete('mshin_weather');
   lightingGameUrl.searchParams.set('highway_acceptance', '1');
   lightingGameUrl.searchParams.set('mshin_time', String(lightingCase.hours));
@@ -1394,11 +1416,11 @@ for (const lightingCase of highwayLightingCases) {
 // Capture a real generated locked-land forest cluster from the live
 // WebGL canvas. The query flag only frames the generated cluster for CI.
 stageLog('loading locked-land foliage wind acceptance view');
-const foliageGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
-for (const key of ['mshin_time', 'mshin_weather', 'highway_acceptance',
-  'tunnel_north_acceptance', 'tunnel_south_acceptance', 'mshin_sky_acceptance']) {
-  foliageGameUrl.searchParams.delete(key);
-}
+const foliageGameUrl = clearCameraAcceptanceFlags(
+  new URL(await gameFrame.getAttribute('src'), page.url())
+);
+foliageGameUrl.searchParams.delete('mshin_time');
+foliageGameUrl.searchParams.delete('mshin_weather');
 foliageGameUrl.searchParams.set('foliage_acceptance', '1');
 foliageGameUrl.searchParams.set('foliage_zoom', '110');
 await reloadGameFrameWithSyntheticAuth(foliageGameUrl.toString());
@@ -1436,7 +1458,10 @@ for (const foliageView of [
   { label: 'medium-distance', zoom: 70 },
   { label: 'close-up', zoom: 45 }
 ]) {
-  const viewUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+  const viewUrl = clearCameraAcceptanceFlags(
+    new URL(await gameFrame.getAttribute('src'), page.url()),
+    ['foliage_acceptance']
+  );
   viewUrl.searchParams.set('foliage_acceptance', '1');
   viewUrl.searchParams.set('foliage_zoom', String(foliageView.zoom));
   await reloadGameFrameWithSyntheticAuth(viewUrl.toString());
