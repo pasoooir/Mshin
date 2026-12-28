@@ -22,6 +22,7 @@ var _startup_completed_phase_count := 0
 signal world_geometry_ready
 signal presentation_ready
 signal optional_world_ready
+signal highway_ready
 var _permanent_highway_centerline := PackedVector3Array()
 
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
@@ -128,6 +129,7 @@ func _build_optional_world_scenery() -> void:
 	StartupProfiler.begin_stage("world.highway")
 	_build_coastal_highway()
 	StartupProfiler.end_stage("world.highway", {"children": get_child_count()})
+	highway_ready.emit()
 	await _yield_startup_frame("highway")
 
 	StartupProfiler.begin_stage("world.landmarks")
