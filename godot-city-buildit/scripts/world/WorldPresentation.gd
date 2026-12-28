@@ -23,15 +23,9 @@ signal world_geometry_ready
 signal presentation_ready
 var _permanent_highway_centerline := PackedVector3Array()
 
-const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
-const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
-const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
-const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
-const LockedLandFoliageScript = preload("res://scripts/world/LockedLandFoliage.gd")
-const Dense3DTurfScript = preload("res://scripts/world/Dense3DTurf.gd")
 
 # Cover the complete mobile pan/zoom envelope with continuous terrain.
 # The old 238 x 288 m patch was narrower than the 844x390 overview frustum,
@@ -449,7 +443,11 @@ func _rebuild_dense_3d_turf() -> void:
 		previous.free()
 	if DisplayServer.get_name() == "headless":
 		return
-	var turf := Dense3DTurfScript.new()
+	var turf_script := load("res://scripts/world/Dense3DTurf.gd") as Script
+	if turf_script == null:
+		push_warning("[WorldPresentation] Dense turf script could not be loaded after city reveal.")
+		return
+	var turf := turf_script.new() as Node3D
 	turf.name = "Dense3DTurfLayer"
 	add_child(turf)
 	turf.build(self)
@@ -462,7 +460,11 @@ func _rebuild_locked_land_foliage() -> void:
 		return
 	if is_instance_valid(previous):
 		previous.free()
-	var foliage := LockedLandFoliageScript.new()
+	var foliage_script := load("res://scripts/world/LockedLandFoliage.gd") as Script
+	if foliage_script == null:
+		push_warning("[WorldPresentation] Locked-land foliage script could not be loaded after city reveal.")
+		return
+	var foliage := foliage_script.new() as Node3D
 	foliage.name = "LockedLandFoliage"
 	add_child(foliage)
 	foliage.build(self)
@@ -893,8 +895,12 @@ func _is_build_overlay_active() -> bool:
 
 
 func _build_highway_landmark_district() -> void:
-	# Reuse locally authored LA showcase tower archetypes in a permanent 3D campus.
-	HighwayLandmarkDistrictScript.build(self)
+	# This script preloads three tower scenes; load it only after the city is visible.
+	var landmark_script := load("res://scripts/world/HighwayLandmarkDistrict.gd") as Script
+	if landmark_script == null:
+		push_warning("[WorldPresentation] Highway landmark district script could not be loaded.")
+		return
+	landmark_script.call("build", self)
 
 
 func _build_coastal_highway() -> void:
@@ -1455,7 +1461,10 @@ func _build_meadow_livestock() -> void:
 		Vector3(-80.0, 0.0, -85.0), Vector3(1.0, 0.0, 85.0), Vector3(27.0, 0.0, -85.0)
 	]
 
-	var flock := MeadowLivestockScript.new()
+	var livestock_script := load("res://scripts/world/MeadowLivestock.gd") as Script
+	if livestock_script == null:
+		return
+	var flock := livestock_script.new()
 	flock.name = "MeadowLivestock"
 	flock.configure(sheep_positions, cattle_positions)
 	add_child(flock)
@@ -1874,7 +1883,11 @@ func _shoreline_pebble_color(index: int) -> Color:
 
 func _build_cargo_ship_visual() -> void:
 	_build_passenger_harbor()
-	var ship := CargoShipVisualScript.new()
+	var ship_script := load("res://scripts/world/CargoShipVisual.gd") as Script
+	if ship_script == null:
+		push_warning("[WorldPresentation] Cargo ship script could not be loaded.")
+		return
+	var ship := ship_script.new() as Node3D
 	ship.name = "CargoShipVisual"
 	add_child(ship)
 
@@ -1883,7 +1896,11 @@ func _build_passenger_harbor() -> void:
 	# CoastalPier builds one continuous shore-to-sea deck, terminal plaza,
 	# protected approach, lighting, structural piles and FerryGangway.
 	# PassengerHarbor remains the stable scene root used by harbor smoke tests.
-	CoastalPierScript.build(self)
+	var pier_script := load("res://scripts/world/CoastalPier.gd") as Script
+	if pier_script == null:
+		push_warning("[WorldPresentation] Coastal pier script could not be loaded.")
+		return
+	pier_script.call("build", self)
 
 func _add_harbor_box(parent: Node3D, node_name: String, box_position: Vector3, dimensions: Vector3, material: Material) -> void:
 	var instance := MeshInstance3D.new()
