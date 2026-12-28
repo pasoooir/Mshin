@@ -460,6 +460,12 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] Opening the modal must not force the mobile keyboard before a deliberate field tap.")
 		quit(1)
 		return
+	city_name_input.text = "Existing City"
+	await _tap_native_touch_control(city_name_input)
+	if not city_name_input.has_focus() or city_name_input.get_selected_text() != "Existing City":
+		push_error("[NotificationPreferencesSmoke] A native mobile touch must focus the LineEdit and select its complete existing value.")
+		quit(1)
+		return
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
 	for responsive_contract in [
 		"func _update_city_registration_modal_layout(",
