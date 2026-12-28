@@ -134,6 +134,17 @@
         requestAnimationFrame(markPlayableAfterCityFrame);
       };
       window.__mshinLoadingHistory = [];
+      function publishLoadingProgress(label, progress) {
+        if (window.parent === window) return;
+        const numericProgress = Number(progress);
+        window.parent.postMessage({
+          type: 'mshin-loading-progress',
+          label: String(label || 'Preparing your city…'),
+          progress: Number.isFinite(numericProgress) ? Math.max(0, Math.min(100, numericProgress)) : null,
+          wallTime: Date.now()
+        }, location.origin);
+      }
+      publishLoadingProgress('Loading game files…', 0);
 
       function formatElapsed(milliseconds) {
         const totalSeconds = Math.floor(Math.max(0, milliseconds) / 1000);
@@ -151,6 +162,7 @@
         progressTrack.classList.remove('indeterminate');
         progressTrack.setAttribute('aria-valuenow', String(Math.round(percent)));
         progressFill.style.width = percent.toFixed(1) + '%';
+        publishLoadingProgress(startupPhase.label, percent);
       }
 
       const loadingClock = window.setInterval(() => {
@@ -245,6 +257,7 @@
         progressTrack.classList.remove('indeterminate');
         progressTrack.setAttribute('aria-valuenow', '100');
         progressFill.style.width = '100%';
+        publishLoadingProgress('Authenticated city ready', 100);
         window.__mshinAuthenticatedLoadingComplete = true;
         window.__mshinLoadingHistory.push({
           label: 'Authenticated city ready',
@@ -333,6 +346,7 @@
             progressTrack.classList.remove('indeterminate');
             progressTrack.setAttribute('aria-valuenow', String(Math.round(percent)));
             progressFill.style.width = percent.toFixed(2) + '%';
+            publishLoadingProgress('Loading game files…', percent);
           } else {
             phase.textContent = 'Loading game files…';
             progressTrack.classList.add('indeterminate');
