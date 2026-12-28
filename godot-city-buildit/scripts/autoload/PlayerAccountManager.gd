@@ -934,6 +934,16 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 	var success := await sign_in_with_google_id_token(id_token, nonce)
 	print("[MshinStartupTrace] google_auth_flow_complete success=%s elapsed_ms=%d" % [str(success), Time.get_ticks_msec() - auth_flow_started_ms])
 	if success:
+		# Authentication and private profile restoration may finish before the
+		# essential world geometry. Keep the city hidden until both independent
+		# boot branches are ready; optional scenery remains deferred.
+		if OS.has_feature("web"):
+			var boot_scene := get_tree().current_scene if get_tree() else null
+			var essential_world := boot_scene.get_node_or_null("World/WorldPresentation") if boot_scene else null
+			if is_instance_valid(essential_world) and not bool(essential_world.get("is_world_geometry_ready")):
+				StartupProfiler.begin_stage("auth.wait_essential_world_geometry")
+				await essential_world.world_geometry_ready
+				StartupProfiler.end_stage("auth.wait_essential_world_geometry", {"ready": bool(essential_world.get("is_world_geometry_ready"))})
 		# Keep the city label in the gameplay save aligned with the authoritative
 		# account profile for returning players from older builds.
 		if not city_name.strip_edges().is_empty() and GameManager.city_name.strip_edges().is_empty():
