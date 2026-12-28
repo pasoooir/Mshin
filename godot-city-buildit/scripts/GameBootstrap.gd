@@ -61,9 +61,8 @@ func _restore_city() -> void:
 	if not OS.has_feature("web"):
 		world_presentation.call_deferred("build_authored_nature_after_restore")
 		world_presentation.call_deferred("start_background_presentation")
-	# Publish the final pre-authentication phase only after every presentation
-	# task (including authored foliage) has completed. Earlier phase reporters
-	# must never move the visible progress bar backwards from the 70% gate.
+	# Publish 100% for the critical city-ready boundary. Optional scenery is
+	# deliberately excluded and cannot move the login progress backwards.
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Preparing your city and account sign-in',100);")
 	StartupProfiler.end_stage("game.bootstrap", {"roads": get_node("World/RoadSystem").roads.size(), "buildings": BuildManager.buildings.size()})
