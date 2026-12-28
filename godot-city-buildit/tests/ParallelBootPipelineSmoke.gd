@@ -5,6 +5,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var launcher := FileAccess.get_file_as_string("res://web/launcher.html")
+	var shell := FileAccess.get_file_as_string("res://web/custom_game_shell.html")
 	var account := FileAccess.get_file_as_string("res://scripts/autoload/PlayerAccountManager.gd")
 	var bootstrap := FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd")
 	var errors: Array[String] = []
@@ -30,6 +31,16 @@ func _run() -> void:
 		errors.append("The launcher must verify Google, prefetch the private profile and bounded reward state before handing off to Godot.")
 	if not launcher.contains("mshin-google-boot-auth-response") or not launcher.contains("mshin-google-boot-auth-response-ack"):
 		errors.append("The launcher must deliver the verified bootstrap payload with an acknowledged retry.")
+	if not launcher.contains('id="startup-splash"') or not launcher.contains('src="./game/__GAME_BUILD__/Intro.jpg"'):
+		errors.append("The top-level launcher must provide the original Intro.jpg splash while authenticated startup completes.")
+	if not launcher.contains("startStartupSplash('Verifying Google account") or not launcher.contains("finishStartupSplash(true)"):
+		errors.append("The startup splash must replace the Google chooser after credential selection and finish only after authentication.")
+	if not launcher.contains("mshin-loading-progress") or not launcher.contains("Math.min(70, rawProgress)"):
+		errors.append("The launcher splash must mirror the real Godot progress and reserve 100% for authenticated city readiness.")
+	if not shell.contains("publishLoadingProgress") or not shell.contains("type: 'mshin-loading-progress'"):
+		errors.append("The Godot WebGL shell must publish real loading progress through the authenticated parent bridge.")
+	if launcher.contains("frame.contentDocument") or launcher.contains("gameDocument.createElement"):
+		errors.append("The top-level launcher must not inspect or construct UI inside the Godot iframe.")
 	if not account.contains("_on_launcher_boot_auth_response") or not account.contains("mshinGoogleBootAuthResponseCallback"):
 		errors.append("PlayerAccountManager must accept the launcher credential independently of the first scene load.")
 	var auth_request_index := account.find('_auth_url() + "/v1/auth/google"')
