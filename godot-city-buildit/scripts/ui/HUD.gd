@@ -198,6 +198,7 @@ var _residential_detail_tween: Tween = null
 var _touch_selected_production_item := ""
 var _touch_selected_production_building_id := 0
 var _procurement_home: Building = null
+var _procurement_supplier_building_id := ""
 var _procurement_item_id := ""
 var _procurement_target_type_id := ""
 var _production_touch_drag_active := false
@@ -5074,6 +5075,7 @@ func _on_residential_material_pressed(home: Building, item_id: String) -> void:
 				continue
 
 			_procurement_home = home
+			_procurement_supplier_building_id = supplier_id
 			_procurement_item_id = item_id
 			_close_residential_panel()
 			open_production_panel(candidate)
@@ -5109,6 +5111,8 @@ func _guide_to_missing_supplier(building_type: String, item_id: String) -> void:
 		status_label.text = "The mapped supplier %s is not in the industrial or commercial build catalog." % str(definition.get("name", building_type))
 		return
 
+	_procurement_home = null
+	_procurement_supplier_building_id = ""
 	_procurement_target_type_id = building_type
 	_procurement_item_id = item_id
 	_close_residential_panel()
@@ -5159,7 +5163,9 @@ func _pulse_procurement_catalog_target(building_type: String) -> void:
 
 
 func _add_procurement_return_button() -> void:
-	if not is_instance_valid(_procurement_home) or not is_instance_valid(production_panel):
+	if not is_instance_valid(_procurement_home) or not is_instance_valid(production_panel) or not is_instance_valid(_production_building):
+		return
+	if str(_production_building.building_id) != _procurement_supplier_building_id:
 		return
 	var header := production_panel.find_child("FactoryProductionHeader", true, false)
 	if not is_instance_valid(header):
@@ -5186,6 +5192,7 @@ func _add_procurement_return_button() -> void:
 func _return_to_residential_upgrade() -> void:
 	var home := _procurement_home
 	_procurement_home = null
+	_procurement_supplier_building_id = ""
 	_procurement_item_id = ""
 	if is_instance_valid(home):
 		_close_production_panel()
