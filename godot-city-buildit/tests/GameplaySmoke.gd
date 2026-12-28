@@ -2832,6 +2832,8 @@ func _test_immigration_coefficients() -> void:
 
 func _test_traffic_manager_frame_budget() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_traffic_manager_frame_budget")
+	if DisplayServer.get_name() == "headless":
+		_check(not bool(HighwayTrafficManager.get("_initial_fleet_enabled")), "Headless smoke tests must not start renderer-dependent motorway vehicles.")
 	_check(is_equal_approx(TrafficManager.JUNCTION_CONTROLLER_INTERVAL, 0.1), "Junction signal bookkeeping must run at a bounded 10 Hz cadence, not every render frame.")
 	_check(is_equal_approx(TrafficManager.VEHICLE_PRUNE_INTERVAL, 0.5), "Vehicle-list and reservation pruning must be throttled to twice per second.")
 	_check(is_equal_approx(TrafficManager.EMERGENCY_DISPATCH_SCAN_INTERVAL, 0.5), "Emergency-station scans must not traverse every building on every render frame.")
