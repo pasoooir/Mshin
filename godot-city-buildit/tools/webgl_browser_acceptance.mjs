@@ -115,6 +115,9 @@ page.on('requestfailed', request => console.log('[desktop request failed] ' + re
 stageLog('navigating to launcher');
 let releaseNonceResponse;
 let nonceRequestSeen = false;
+let nonceRequestAt = 0;
+let playClickedAt = 0;
+let nonceBeforeCityReady = false;
 let googleAuthRequestSeen = false;
 let profileRequestSeen = false;
 let markNonceRequestSeen;
@@ -148,6 +151,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
       throw new Error('Secure nonce must be fetched by the top-level launcher, not Godot HTTPRequest');
     }
     nonceRequestSeen = true;
+    nonceRequestAt = Date.now();
     markNonceRequestSeen();
     await nonceResponseGate;
     await route.fulfill({
@@ -284,6 +288,7 @@ await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 await page.locator('#play').waitFor({ state: 'visible', timeout: 10000 });
 if (await page.locator('#play').isDisabled()) throw new Error('Play must be available before city startup');
 await page.locator('#play').click();
+playClickedAt = Date.now();
 await page.waitForFunction(() => document.fullscreenElement === document.documentElement
   && window.matchMedia('(orientation: landscape)').matches, null, { timeout: 10000, polling: 50 });
 stageLog('Play gesture entered top-level fullscreen with landscape viewport');
@@ -297,8 +302,30 @@ await page.waitForFunction(() => {
     && splash.complete && splash.naturalWidth > 0;
 }, null, { timeout: 30000, polling: 100 });
 stageLog('Play button reveals the original Intro.jpg splash before authenticated city loading');
-// The launcher starts Godot automatically and forwards the CI query flags.
-// Sign-in must not be requested until the complete city loading sequence ends.
+// Authentication must begin on Play while the independent world branch is
+// still loading. Hold the nonce response so the later login-surface assertion
+// can continue to inspect the unauthenticated city-readiness boundary.
+await Promise.race([
+  nonceRequestObserved,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Google nonce request did not start from the Play gesture')), 15000))
+]);
+const earlyNonceState = await page.evaluate(() => {
+  const frame = document.getElementById('game-frame');
+  const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+  return {
+    cityReady: history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100),
+    loginReadyMessageReceived: window.__mshinLoginReadyMessageReceived === true,
+    progress: frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow') ?? null
+  };
+});
+const playToNonceMs = nonceRequestAt - playClickedAt;
+nonceBeforeCityReady = !earlyNonceState.cityReady && !earlyNonceState.loginReadyMessageReceived;
+if (!nonceRequestSeen || playToNonceMs < 0 || playToNonceMs > 15000 || !nonceBeforeCityReady) {
+  throw new Error('Google authentication did not start promptly and in parallel with world boot: ' + JSON.stringify({
+    playToNonceMs, earlyNonceState, nonceRequestSeen
+  }));
+}
+stageLog('Google nonce request started ' + playToNonceMs + 'ms after Play while city resources were still loading');
 try {
   await page.waitForFunction(() => {
     const frame = document.getElementById('game-frame');
@@ -318,6 +345,8 @@ try {
     return {
       loginReadyMessageReceived: window.__mshinLoginReadyMessageReceived === true,
       authUnavailableMessageReceived: window.__mshinAuthUnavailableMessageReceived === true,
+      playToNonceMs,
+      nonceBeforeCityReady,
       history: history.slice(-8),
       progress: track?.getAttribute('aria-valuenow') ?? null,
       iframeOpacity: frame?.style.opacity ?? null,
@@ -359,7 +388,7 @@ if (!initialLoginTiming.cityReady || initialLoginTiming.progress !== '70' || !in
     || initialLoginTiming.placeholder !== 'Preparing secure Google sign-in…'
     || initialLoginTiming.iframeOpacity !== '1' || initialLoginTiming.allowFullscreen !== false
     || !initialLoginTiming.allow.split(';').map(value => value.trim()).includes("fullscreen 'none'")
-    || initialLoginTiming.fullscreenElement !== 'html' || !initialLoginTiming.landscape || !nonceRequestSeen) {
+    || initialLoginTiming.fullscreenElement !== 'html' || !initialLoginTiming.landscape || !nonceRequestSeen || !nonceBeforeCityReady || playToNonceMs > 15000) {
   throw new Error('Login surface was not revealed over the visible intro splash at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
 }
 stageLog('login surface displayed immediately after city resources completed; nonce response is deliberately held');
