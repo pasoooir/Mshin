@@ -10,7 +10,6 @@ var _ready_reported := false
 var _world_ready_at_usec: int = 0
 var _playable_reported := false
 var _playable_report: Dictionary = {}
-var _world_ready_usec: int = 0
 
 func _capture_runtime_metrics() -> Dictionary:
 	return {
@@ -82,7 +81,6 @@ func mark_ready() -> void:
 		return
 	_ready_reported = true
 	var now_usec := Time.get_ticks_usec()
-	_world_ready_usec = now_usec
 	_world_ready_at_usec = now_usec
 	var report := {
 		"event": "world_ready",
