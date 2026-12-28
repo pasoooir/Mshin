@@ -193,7 +193,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
     });
     return;
   }
-  if (url.pathname === '/v1/rewards/claim' && request.method === 'POST') {
+  if (url.pathname.startsWith('/v1/rewards/') && request.method === 'POST') {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -233,6 +233,11 @@ const clearCameraAcceptanceFlags = (url, keep = []) => {
 };
 
 const reloadGameFrameWithSyntheticAuth = async url => {
+  const nextUrl = new URL(url);
+  const activeCameraFlags = CAMERA_ACCEPTANCE_FLAGS.filter(flag => nextUrl.searchParams.get(flag) === '1');
+  if (activeCameraFlags.length > 1) {
+    throw new Error('Acceptance reload must select exactly one camera mode: ' + activeCameraFlags.join(', '));
+  }
   stageLog('reload: navigating game iframe');
   await gameFrame.evaluate((frame, src) => { frame.src = src; }, url);
   stageLog('reload: iframe navigation assigned');
