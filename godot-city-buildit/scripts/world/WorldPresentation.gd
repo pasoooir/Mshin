@@ -16,6 +16,7 @@ var _optional_world_ready := false
 var _authored_nature_ready := false
 var _optional_world_build_started := false
 var _authored_nature_build_in_progress := false
+var _authored_nature_rebuild_pending := false
 var _startup_stage_started_msec := 0
 var _startup_completed_phase_count := 0
 signal world_geometry_ready
@@ -414,6 +415,7 @@ func _on_land_expansion_changed() -> void:
 
 func build_authored_nature_after_restore() -> void:
 	if _authored_nature_build_in_progress:
+		_authored_nature_rebuild_pending = true
 		return
 	_authored_nature_build_in_progress = true
 	_authored_nature_ready = false
@@ -430,6 +432,9 @@ func build_authored_nature_after_restore() -> void:
 	_authored_nature_build_in_progress = false
 	_authored_nature_ready = true
 	_try_mark_presentation_ready()
+	if _authored_nature_rebuild_pending:
+		_authored_nature_rebuild_pending = false
+		call_deferred("build_authored_nature_after_restore")
 
 
 func _try_mark_presentation_ready() -> void:
