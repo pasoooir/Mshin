@@ -209,6 +209,20 @@
         pendingGoogleChooser = false;
       };
 
+      const showStartupAuthError = message => {
+        document.getElementById('mshin-google-signin-overlay')?.remove();
+        playStarted = false;
+        if (frame) {
+          frame.style.opacity = '0';
+          frame.style.pointerEvents = 'none';
+        }
+        const landing = document.getElementById('landing');
+        if (landing) landing.style.display = 'grid';
+        play.disabled = false;
+        play.textContent = 'RELOAD TO TRY AGAIN';
+        hint.textContent = message;
+      };
+
       const startGame = () => {
         if (playStarted || !frame) return;
         startupTrace('play_started');
@@ -271,10 +285,8 @@
           if (pendingStartupAuthRequestId !== requestId) return;
           if (!frame || !frame.contentWindow || attempts >= 600) {
             pendingStartupAuthRequestId = '';
-            const ui = ensureGoogleSignInOverlay();
-            if (ui.subtitle) ui.subtitle.textContent = 'Secure sign-in could not reach the game. Reload to retry.';
-            if (ui.overlay) ui.overlay.setAttribute('aria-busy', 'false');
             startupTrace('google_startup_credential_delivery_failed', { attempts });
+            showStartupAuthError('Secure sign-in could not reach the game. Reload to retry; your city remains locked.');
             return;
           }
           frame.contentWindow.postMessage({
@@ -350,9 +362,7 @@
             startupTrace('startup_google_signin_failed', { elapsedMs: Math.round(performance.now() - startedAt), reason });
             console.error('[Mshin startup Google sign-in]', reason);
             activeGoogleNonce = '';
-            const ui = ensureGoogleSignInOverlay();
-            if (ui.subtitle) ui.subtitle.textContent = 'Secure sign-in could not connect. Reload to retry.';
-            if (ui.overlay) ui.overlay.setAttribute('aria-busy', 'false');
+            showStartupAuthError('Secure sign-in could not connect. Reload to retry; your city remains locked.');
           } finally {
             window.clearTimeout(timeoutId);
           }
