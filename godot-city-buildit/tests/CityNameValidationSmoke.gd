@@ -102,6 +102,10 @@ func _run_validation() -> void:
 		push_error("Returning accounts must restore their registered city name into the gameplay state.")
 		quit(1)
 		return
+	if not account_manager_source.contains("if api_base.is_empty()"): 
+		push_error("City-name profile sync must fail cleanly when its API endpoint is not configured.")
+		quit(1)
+		return
 	if not account_manager_source.contains("request_node.process_mode = Node.PROCESS_MODE_ALWAYS"):
 		push_error("Authenticated profile requests must complete while the city-name modal pauses the gameplay tree.")
 		quit(1)
