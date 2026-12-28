@@ -9459,6 +9459,10 @@ func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: 
 	if not GameManager.set_city_name(next_name):
 		save_button.disabled = false
 		save_button.text = "Save City"
+		if is_instance_valid(cancel_button):
+			cancel_button.disabled = false
+		if is_instance_valid(close_button):
+			close_button.disabled = false
 		validation.text = "Please enter a valid city name."
 		validation.add_theme_color_override("font_color", Color("#FFB8A8"))
 		input.grab_focus()
@@ -9470,6 +9474,10 @@ func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: 
 		GameManager.city_name = previous_name
 		save_button.disabled = false
 		save_button.text = "Save City"
+		if is_instance_valid(cancel_button):
+			cancel_button.disabled = false
+		if is_instance_valid(close_button):
+			close_button.disabled = false
 		validation.text = "Could not save locally. Your previous city name is unchanged."
 		validation.add_theme_color_override("font_color", Color("#FFB8A8"))
 		input.grab_focus()
