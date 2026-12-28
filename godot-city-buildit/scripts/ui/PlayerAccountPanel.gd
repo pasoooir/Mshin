@@ -10,6 +10,14 @@ var _city_error: Label
 var _city_submit: Button
 var _city_skip_button: Button
 var _city_submission_started := false
+var _city_modal_scroll: ScrollContainer
+var _city_modal_center: CenterContainer
+var _city_modal_card: PanelContainer
+var _city_modal_initial_viewport_size := Vector2.ZERO
+var _city_modal_safe_margin := 16.0
+var _city_modal_ui_scale := 1.0
+var _city_modal_layout_signature := ""
+var _city_keyboard_requested_at_ms := 0
 var _city_name_skipped_for_session := false
 var _city_updates_were_enabled := false
 var _native_modal_touch_targets: Dictionary = {}
@@ -32,6 +40,11 @@ func _ready() -> void:
 	_refresh()
 	if PlayerAccountManager.should_show_city_name_onboarding():
 		_show_city_name_dialog()
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_city_overlay):
+		return
+	_update_city_modal_ime_layout()
 
 func _build_ui() -> void:
 	_root = Control.new()
@@ -148,13 +161,18 @@ func _show_city_name_dialog() -> void:
 	_city_overlay.add_child(shade)
 
 	var viewport_size := get_viewport().get_visible_rect().size
-	var ui_scale := clampf(minf(viewport_size.x / 720.0, viewport_size.y / 600.0), 0.68, 1.0)
-	var safe_margin := int(16.0 * ui_scale)
+	_city_modal_initial_viewport_size = viewport_size
+	_city_modal_ui_scale = clampf(minf(viewport_size.x / 720.0, viewport_size.y / 600.0), 0.68, 1.0)
+	_city_modal_safe_margin = 16.0 * _city_modal_ui_scale
+	_city_modal_layout_signature = ""
+	var ui_scale := _city_modal_ui_scale
+	var safe_margin := int(_city_modal_safe_margin)
 
 	# Scroll support keeps the whole dialog reachable when the mobile keyboard
 	# reduces the usable viewport height or the device is in landscape.
 	var scroll := ScrollContainer.new()
 	scroll.name = "ModalScroll"
+	_city_modal_scroll = scroll
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scroll.offset_left = safe_margin
 	scroll.offset_right = -safe_margin
@@ -166,9 +184,11 @@ func _show_city_name_dialog() -> void:
 	# PASS lets taps fall through to newly spawned HUD/notification controls.
 	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	_city_overlay.add_child(scroll)
+	_update_city_modal_ime_layout(true)
 
 	var center := CenterContainer.new()
 	center.name = "ModalCenter"
+	_city_modal_center = center
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.custom_minimum_size = Vector2(0, viewport_size.y - safe_margin * 2)
@@ -177,6 +197,7 @@ func _show_city_name_dialog() -> void:
 
 	var card := PanelContainer.new()
 	card.name = "CityNameModalWindow"
+	_city_modal_card = card
 	card.custom_minimum_size = Vector2(minf(560.0 * ui_scale, viewport_size.x - safe_margin * 2), 0)
 	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	card.add_theme_stylebox_override("panel", _city_card_style())
@@ -363,6 +384,8 @@ func _on_city_name_input_gui_input(event: InputEvent) -> void:
 	# from this user gesture without changing the fullscreen state.
 	_city_input.grab_focus()
 	_city_input.set_caret_column(_city_input.text.length())
+	_city_keyboard_requested_at_ms = Time.get_ticks_msec()
+	_update_city_modal_ime_layout(true)
 	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
 		DisplayServer.virtual_keyboard_show(
 			_city_input.text,
@@ -372,6 +395,54 @@ func _on_city_name_input_gui_input(event: InputEvent) -> void:
 			_city_input.caret_column,
 			_city_input.caret_column
 		)
+
+func _update_city_modal_ime_layout(force: bool = false) -> void:
+	if not is_instance_valid(_city_overlay) or not is_instance_valid(_city_modal_scroll) or not is_instance_valid(_city_modal_center) or not is_instance_valid(_city_modal_card):
+		return
+	var viewport_size := get_viewport().get_visible_rect().size
+	var ime_height := float(DisplayServer.virtual_keyboard_get_height())
+	# Reserve a conservative first-frame keyboard area before asking Android to
+	# show the IME. This prevents the keyboard's opening animation from covering
+	# the focused LineEdit before the platform reports its final height.
+	if ime_height <= 0.0 and _city_keyboard_requested_at_ms > 0:
+		var request_age_ms := Time.get_ticks_msec() - _city_keyboard_requested_at_ms
+		if request_age_ms < 1400:
+			ime_height = viewport_size.y * (0.40 if viewport_size.x > viewport_size.y else 0.34)
+	var layout := CityKeyboardLayout.calculate(
+		viewport_size,
+		_city_modal_initial_viewport_size,
+		ime_height,
+		is_instance_valid(_city_input) and _city_input.has_focus(),
+		_city_modal_safe_margin
+	)
+	var signature := "%s|%s|%.1f|%.1f|%.1f" % [
+		str(layout.keyboard_visible),
+		str(layout.landscape_ime_layout),
+		float(layout.available_height),
+		float(layout.overlay_keyboard_height),
+		float(layout.form_width)
+	]
+	if not force and signature == _city_modal_layout_signature:
+		return
+	_city_modal_layout_signature = signature
+	_city_modal_scroll.offset_left = _city_modal_safe_margin
+	_city_modal_scroll.offset_right = -_city_modal_safe_margin
+	_city_modal_scroll.offset_top = _city_modal_safe_margin
+	_city_modal_scroll.offset_bottom = -_city_modal_safe_margin - float(layout.overlay_keyboard_height)
+	_city_modal_center.custom_minimum_size = Vector2(
+		0.0,
+		maxf(120.0, float(layout.available_height) - _city_modal_safe_margin * 2.0)
+	)
+	_city_modal_card.custom_minimum_size.x = minf(
+		560.0 * _city_modal_ui_scale,
+		float(layout.form_width)
+	)
+	if bool(layout.keyboard_visible) and is_instance_valid(_city_input):
+		call_deferred("_ensure_city_modal_input_visible")
+
+func _ensure_city_modal_input_visible() -> void:
+	if is_instance_valid(_city_modal_scroll) and is_instance_valid(_city_input) and _city_input.is_visible_in_tree():
+		_city_modal_scroll.ensure_control_visible(_city_input)
 
 func _city_card_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -514,6 +585,8 @@ func _focus_city_name_input_from_native_touch(input: LineEdit) -> void:
 	input.focus_mode = Control.FOCUS_ALL
 	input.grab_focus()
 	input.set_caret_column(input.text.length())
+	_city_keyboard_requested_at_ms = Time.get_ticks_msec()
+	_update_city_modal_ime_layout(true)
 	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
 		DisplayServer.virtual_keyboard_show(
 			input.text,
@@ -617,6 +690,11 @@ func _close_city_name_dialog() -> void:
 	_native_modal_touch_last_positions.clear()
 	_native_modal_touch_dragged.clear()
 	DisplayServer.virtual_keyboard_hide()
+	_city_keyboard_requested_at_ms = 0
+	_city_modal_layout_signature = ""
+	_city_modal_scroll = null
+	_city_modal_center = null
+	_city_modal_card = null
 	if is_instance_valid(_city_overlay):
 		_city_overlay.queue_free()
 	_city_overlay = null
