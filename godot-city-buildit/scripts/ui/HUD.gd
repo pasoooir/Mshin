@@ -9152,7 +9152,6 @@ func _show_change_city_name() -> void:
 	close_button.name = "CityNameClose"
 	close_button.text = "×"
 	close_button.tooltip_text = "Close city registration"
-	close_button.accessibility_description = "Close city registration without changing the saved city name"
 	close_button.custom_minimum_size = Vector2(46, 46)
 	close_button.focus_mode = Control.FOCUS_ALL
 	close_button.add_theme_font_size_override("font_size", _settings_font_size(28))
@@ -9391,6 +9390,7 @@ func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: 
 			status_label.text = "City name saved locally, but the profile snapshot could not be prepared."
 	else:
 		status_label.text = "City name saved on this device. Sign in with Google to sync it across devices."
+	DisplayServer.virtual_keyboard_hide()
 	modal_layer.queue_free()
 	if is_instance_valid(settings_overlay):
 		settings_overlay.show()
