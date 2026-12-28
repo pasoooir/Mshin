@@ -6996,13 +6996,11 @@ func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
 func _run_gameplay_test() -> void:
 	print("[GameplaySmokeTrace] ENTER _run_gameplay_test")
 	await get_tree().process_frame
-	# Gameplay smoke validates the complete presentation after explicitly advancing
-	# the same deferred stage that production starts after authenticated city restore.
+	# Gameplay smoke validates the city-ready boundary. Optional world scenery
+	# runs independently and is covered by the dedicated presentation smoke tests.
 	var startup_world_presentation := get_node_or_null("World/WorldPresentation")
-	if is_instance_valid(startup_world_presentation):
-		startup_world_presentation.call("start_background_presentation")
-		if not bool(startup_world_presentation.get("is_presentation_ready")):
-			await startup_world_presentation.presentation_ready
+	if is_instance_valid(startup_world_presentation) and not bool(startup_world_presentation.get("is_world_geometry_ready")):
+		await startup_world_presentation.world_geometry_ready
 	# Assert the real entry overview, then move the test camera into a close city view
 	# so touch/building interaction fixtures remain inside the mobile viewport.
 	var entry_camera_rig := get_node_or_null("CameraRig")
