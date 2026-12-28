@@ -121,8 +121,10 @@ func _restore_city() -> void:
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Preparing your city and account sign-in',100);")
 	StartupProfiler.end_stage("game.bootstrap", {"roads": get_node("World/RoadSystem").roads.size(), "buildings": BuildManager.buildings.size()})
 	StartupProfiler.mark_ready()
-	# Native builds have no Google login reveal gate; defer music until the city is fully restored.
+	# Native builds have no Google login reveal gate; their playable boundary is
+	# the completed local city restore and essential world geometry.
 	if not OS.has_feature("web"):
+		StartupProfiler.mark_playable({"platform": "native", "authenticated": PlayerAccountManager.is_authenticated()})
 		AudioManager.start_background_music()
 	# Hold the startup bar at 70% and keep the city hidden until Google login
 	# and the account-specific cloud profile have both been restored.
