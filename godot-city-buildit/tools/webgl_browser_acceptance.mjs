@@ -462,6 +462,11 @@ await Promise.race([
   googleAuthRequestObserved,
   new Promise((_, reject) => setTimeout(() => reject(new Error('Cloudflare Google token verification did not start promptly after the chooser click: ' + JSON.stringify({ googleAuthRequestSeen }))), 20000))
 ]);
+await page.waitForFunction(() => {
+  const splash = document.getElementById('startup-splash');
+  const image = document.getElementById('startup-splash-image');
+  return splash && !splash.hidden && image && image.complete && image.naturalWidth > 0;
+}, null, { timeout: 10000, polling: 50 });
 const selectedAccountSplash = await page.evaluate(() => {
   const splash = document.getElementById('startup-splash');
   const image = document.getElementById('startup-splash-image');
