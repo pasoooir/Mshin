@@ -31,12 +31,100 @@ var _last_login_rewards: Dictionary = {}
 var _remote_profile_has_game_state: bool = false
 var _last_auth_error: String = ""
 var _last_login_reward_error: String = ""
+var _launcher_boot_auth_response_callback: Variant
+var _handled_launcher_auth_request_ids: Dictionary = {}
 
 func _ready() -> void:
-	# Web sign-in is started by GameBootstrap only after every city resource,
-	# save and procedural presentation stage has completed. The launcher keeps
-	# this scene hidden until the account is authenticated.
-	pass
+	if not OS.has_feature("web"):
+		return
+	# The launcher owns the Play-time nonce, Google chooser, Cloudflare token
+	# verification and private-profile prefetch. The iframe receives only the
+	# Worker-verified identity/profile payload plus the in-memory Google token
+	# needed for the existing account display-name/avatar extraction.
+	_launcher_boot_auth_response_callback = JavaScriptBridge.create_callback(_on_launcher_boot_auth_response)
+	var window := JavaScriptBridge.get_interface("window")
+	window.set("mshinGoogleBootAuthResponseCallback", _launcher_boot_auth_response_callback)
+	JavaScriptBridge.eval("console.info('[MshinStartupTrace] launcher_boot_auth_listener_ready');")
+	JavaScriptBridge.eval("""
+		(function () {
+			if (window.__mshinGoogleBootAuthListenerInstalled) return;
+			window.__mshinGoogleBootAuthListenerInstalled = true;
+			window.addEventListener("message", function (event) {
+				if (event.source !== window.parent || event.origin !== window.location.origin) return;
+				if (!event.data || event.data.type !== "mshin-google-boot-auth-response") return;
+				if (typeof window.mshinGoogleBootAuthResponseCallback === "function") {
+					try {
+						window.mshinGoogleBootAuthResponseCallback(
+							event.data.requestId || "",
+							event.data.nonce || "",
+							event.data.authResponseJson || "",
+							event.data.profileResponseJson || "",
+							event.data.rewardsResponseJson || "",
+							typeof event.data.credential === "string" ? event.data.credential : "",
+							event.data.bootstrapError || "",
+							event.data.rewardsError || ""
+						);
+						window.parent.postMessage({
+							type: "mshin-google-boot-auth-response-ack",
+							requestId: event.data.requestId || ""
+						}, window.location.origin);
+					} catch (error) {
+						console.error("[MshinStartupTrace] launcher_boot_auth_callback_failed", error);
+					}
+				}
+			});
+		})();
+	""")
+	var auto_select_literal := "true" if should_auto_sign_in() else "false"
+	JavaScriptBridge.eval(
+		"window.parent.postMessage({type:'mshin-auth-preferences',autoSelect:%s}, window.location.origin);" % auto_select_literal
+	)
+
+func _on_launcher_boot_auth_response(args: Array) -> void:
+	if args.size() < 8:
+		return
+	var request_id := str(args[0])
+	var nonce := str(args[1])
+	var auth_json := str(args[2])
+	var profile_json := str(args[3])
+	var rewards_json := str(args[4])
+	var credential := str(args[5]) if args[5] is String else ""
+	var bootstrap_error := str(args[6])
+	var rewards_error := str(args[7])
+	var nonce_regex := RegEx.new()
+	nonce_regex.compile("^[A-Za-z0-9_-]{40,60}$")
+	if request_id.is_empty() or nonce_regex.search(nonce) == null:
+		return
+	if _handled_launcher_auth_request_ids.has(request_id):
+		return
+	_handled_launcher_auth_request_ids[request_id] = true
+	_google_pending_nonces[nonce] = false
+	var auth_variant: Variant = JSON.parse_string(auth_json) if not auth_json.is_empty() else {}
+	var profile_variant: Variant = JSON.parse_string(profile_json) if not profile_json.is_empty() else {}
+	var rewards_variant: Variant = JSON.parse_string(rewards_json) if not rewards_json.is_empty() else {}
+	if bootstrap_error.is_empty():
+		if not auth_variant is Dictionary or not profile_variant is Dictionary:
+			bootstrap_error = "invalid_bootstrap_response"
+		elif int(auth_variant.get("user_id", 0)) < 1 or str(auth_variant.get("access_token", "")).is_empty():
+			bootstrap_error = "invalid_verified_identity"
+		elif int(profile_variant.get("user_id", 0)) != int(auth_variant.get("user_id", 0)):
+			bootstrap_error = "profile_identity_mismatch"
+	if rewards_error.is_empty() and not rewards_json.is_empty():
+		if not rewards_variant is Dictionary:
+			rewards_error = "invalid_login_rewards_response"
+		else:
+			var balances: Variant = rewards_variant.get("balances")
+			if not balances is Dictionary or not balances.has("simoleons") or not balances.has("sim_cash"):
+				rewards_error = "invalid_login_rewards_balances"
+			elif int(rewards_variant.get("revision", -1)) < 0:
+				rewards_error = "invalid_login_rewards_revision"
+	var auth_body: Dictionary = auth_variant if auth_variant is Dictionary else {}
+	var profile_body: Dictionary = profile_variant if profile_variant is Dictionary else {}
+	var rewards_body: Dictionary = rewards_variant if rewards_variant is Dictionary and rewards_error.is_empty() else {}
+	print("[MshinStartupTrace] launcher_boot_auth_received request_id=%s nonce_length=%d credential_present=%s verified_identity=%s profile_prefetched=%s rewards_prefetched=%s bootstrap_error=%s rewards_error=%s" % [
+		request_id, nonce.length(), not credential.is_empty(), not auth_body.is_empty(), not profile_body.is_empty(), not rewards_body.is_empty(), bootstrap_error, rewards_error
+	])
+	call_deferred("_complete_google_sign_in", credential, nonce, auth_body, profile_body, rewards_body, bootstrap_error, rewards_error)
 
 func _set_google_auto_sign_in(enabled: bool) -> void:
 	var preferences := ConfigFile.new()
@@ -104,6 +192,9 @@ func mark_city_name_onboarding_completed() -> bool:
 	if error != OK:
 		push_warning("Could not persist the one-time city-name onboarding marker: %s" % error)
 		return false
+	if OS.has_feature("web"):
+		StartupProfiler.mark_playable({"platform": "web", "authenticated": true, "player_id": player_id, "city_name_onboarding_completed": true})
+		JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 	return true
 
 func get_local_save_path() -> String:
@@ -207,25 +298,62 @@ func bootstrap() -> bool:
 	await fetch_remote_profile()
 	return true
 
-func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
+func sign_in_with_google_id_token(
+	id_token: String,
+	nonce: String,
+	prefetched_auth_response: Dictionary = {},
+	prefetched_profile: Dictionary = {},
+	prefetched_rewards: Dictionary = {},
+	rewards_error: String = ""
+) -> bool:
 	_last_auth_error = ""
 	_last_login_reward_error = ""
 	_last_login_rewards.clear()
 	if id_token.is_empty() or nonce.is_empty() or _auth_url().is_empty():
 		_last_auth_error = "Google sign-in is not configured. Please retry from Settings."
 		return false
-	if not await _wait_for_save_manager_ready():
-		_last_auth_error = "The city save system is still starting. Please retry Google sign-in."
-		return false
-	# The Settings action is a sign-out while a Mayor is authenticated. Refuse
-	# a second sign-in here so one account can never inherit another account's
-	# in-memory city; logout first saves the old account and restores guest state.
+	# Do not let a second Google identity attach to an already active Mayor.
+	# The launcher may prefetch the Worker-verified identity and private profile
+	# while the world boots, but neither is activated/applied until the guest
+	# city has been safely snapshotted below.
 	if is_authenticated():
 		_last_auth_error = "Sign out of the current Mayor before switching Google accounts."
 		return false
+	var response: Dictionary
+	if prefetched_auth_response.is_empty():
+		StartupProfiler.begin_stage("auth.google_token_verification")
+		response = await _request_json(
+			_auth_url() + "/v1/auth/google",
+			HTTPClient.METHOD_POST,
+			PackedStringArray(),
+			{"id_token": id_token, "nonce": nonce}
+		)
+		StartupProfiler.end_stage("auth.google_token_verification", {
+			"success": response.ok,
+			"status": int(response.get("status", 0))
+		})
+	else:
+		# The top-level launcher performed this same nonce-bound Cloudflare
+		# exchange while Godot was still importing/constructing the world.
+		# The signed Worker token is still required for every profile operation.
+		response = {"ok": true, "status": 200, "body": prefetched_auth_response, "error": ""}
+	if not response.ok:
+		_last_auth_error = "Google authentication failed: " + response.error
+		push_warning(_last_auth_error)
+		return false
+	# Keep the verified response in memory only. Wait for the local guest save
+	# to finish before activating the account-scoped path or applying its
+	# already-prefetched profile data.
+	StartupProfiler.begin_stage("auth.wait_guest_save_ready")
+	if not await _wait_for_save_manager_ready():
+		StartupProfiler.end_stage("auth.wait_guest_save_ready", {"ready": false})
+		_last_auth_error = "The city save system did not become ready in time. Your guest city remains unchanged; retry Google sign-in."
+		return false
+	StartupProfiler.end_stage("auth.wait_guest_save_ready", {"ready": true})
+	if is_authenticated():
+		_last_auth_error = "Another Mayor session became active. Sign out before switching Google accounts."
+		return false
 	# Preserve the guest city before switching the active save path to a Mayor ID.
-	# A first-time account inherits this state once; returning accounts load their
-	# own remote game_state before any post-login autosave can run.
 	if not SaveManager.save_game(false):
 		_last_auth_error = "Your current city could not be saved before Google sign-in."
 		return false
@@ -239,29 +367,36 @@ func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
 	if not guest_snapshot is Dictionary:
 		_last_auth_error = "Your guest city snapshot could not be read safely. Google sign-in was cancelled to protect your city."
 		return false
-	var response := await _request_json(
-		_auth_url() + "/v1/auth/google",
-		HTTPClient.METHOD_POST,
-		PackedStringArray(),
-		{"id_token": id_token, "nonce": nonce}
-	)
-	if not response.ok:
-		_last_auth_error = "Google authentication failed: " + response.error
-		push_warning(_last_auth_error)
-		return false
 	_activate_session(response.body, "Google player")
 	if not is_authenticated():
 		_last_auth_error = "Mshin could not create a player session from the Google response."
 		return false
-	if not await fetch_remote_profile():
+	var profile_stage := "auth.private_profile_apply" if not prefetched_profile.is_empty() else "auth.private_profile_fetch"
+	StartupProfiler.begin_stage(profile_stage)
+	if not await fetch_remote_profile(prefetched_profile):
+		StartupProfiler.end_stage(profile_stage, {
+			"success": false,
+			"prefetched": not prefetched_profile.is_empty(),
+			"player_id": player_id,
+			"revision": profile_revision
+		})
 		_last_auth_error = "Google was verified, but the private player JSON profile could not be created or loaded. Check Cloudflare/GitHub storage and retry."
 		_clear_failed_session()
 		return false
+	StartupProfiler.end_stage(profile_stage, {
+		"success": true,
+		"prefetched": not prefetched_profile.is_empty(),
+		"player_id": player_id,
+		"revision": profile_revision
+	})
 	if should_seed_guest_city(_remote_profile_has_game_state, guest_snapshot, not _has_completed_guest_city_migration()):
-		if not _write_local_game_state(guest_snapshot) or not await save_profile_now(guest_snapshot):
+		if not _write_local_game_state(guest_snapshot):
 			_last_auth_error = "Your new Google profile could not safely receive the guest city. The original guest save has been preserved."
 			_clear_failed_session()
 			return false
+		# The account-scoped local snapshot is durable. Upload it in the
+		# background so cloud latency cannot hold the first interactive frame.
+		queue_profile_save(guest_snapshot)
 		_remote_profile_has_game_state = true
 	if not await _restore_authenticated_profile_game_state():
 		_last_auth_error = "The saved city for this Google account could not be restored. Your guest city has been preserved."
@@ -270,9 +405,10 @@ func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
 	# The shared guest city is a one-time migration source, never a template that
 	# every later Google account on this browser can inherit.
 	_mark_guest_city_migration_completed()
-	var reward_result := await claim_login_rewards()
-	if not bool(reward_result.get("ok", false)):
-		_last_login_reward_error = str(reward_result.get("error", "reward_sync_unavailable"))
+	if not prefetched_rewards.is_empty():
+		_apply_prefetched_login_rewards(prefetched_rewards)
+	elif not rewards_error.is_empty():
+		_last_login_reward_error = rewards_error
 	return true
 
 static func validate_city_name(value: String) -> String:
@@ -328,27 +464,59 @@ func register_city_name(value: String) -> bool:
 	city_name_updated.emit(city_name)
 	city_name_registration_feedback.emit("Your city, %s, is ready." % city_name, true)
 	if OS.has_feature("web"):
+		StartupProfiler.mark_playable({"platform": "web", "authenticated": true, "player_id": player_id, "city_name_saved": true})
 		JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 	return true
 
-func claim_login_rewards() -> Dictionary:
+func _apply_prefetched_login_rewards(rewards: Dictionary) -> void:
+	var balances: Dictionary = rewards.get("balances", {})
+	if balances.has("simoleons"):
+		EconomyManager.simoleons = maxi(0, int(balances.simoleons))
+	if balances.has("sim_cash"):
+		EconomyManager.sim_cash = maxi(0, int(balances.sim_cash))
+	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
+	EconomyManager.sim_cash_changed.emit(EconomyManager.sim_cash)
+	profile_revision = maxi(profile_revision, int(rewards.get("revision", profile_revision)))
+	_last_login_rewards = rewards.duplicate(true)
+	_last_login_reward_error = ""
+	# Persist the updated wallet into the account-scoped local city before the
+	# authenticated view is revealed; cloud upload remains queued asynchronously.
+	if has_node("/root/SaveManager") and SaveManager.persistence_ready:
+		SaveManager.save_game()
+
+func _claim_login_rewards_background(expected_player_id: int) -> void:
+	if not is_authenticated() or player_id != expected_player_id:
+		return
+	var result := await claim_login_rewards(expected_player_id)
+	if not bool(result.get("ok", false)) and player_id == expected_player_id:
+		_last_login_reward_error = str(result.get("error", "reward_sync_unavailable"))
+
+func claim_login_rewards(expected_player_id: int = -1) -> Dictionary:
 	if not is_authenticated() or _api_base().is_empty():
 		return {"ok": false, "error": "sign_in_required"}
+	var claiming_player_id := player_id
+	if expected_player_id > 0 and expected_player_id != claiming_player_id:
+		return {"ok": false, "error": "session_changed"}
+	var starting_simoleons := EconomyManager.simoleons
+	var starting_sim_cash := EconomyManager.sim_cash
 	var headers := PackedStringArray(["Authorization: Bearer " + access_token])
 	var response := await _request_json(_api_base() + "/v1/rewards/claim", HTTPClient.METHOD_POST, headers, {})
 	if not response.ok:
 		push_warning("Could not claim login rewards: " + response.error)
 		return {"ok": false, "error": response.error}
+	if not is_authenticated() or player_id != claiming_player_id:
+		return {"ok": false, "error": "session_changed"}
 	profile_revision = maxi(profile_revision, int(response.body.get("revision", profile_revision)))
 	_last_login_rewards = response.body.duplicate(true)
 	var balances: Dictionary = response.body.get("balances", {})
-	EconomyManager.simoleons = maxi(0, int(balances.get("simoleons", EconomyManager.simoleons)))
-	EconomyManager.sim_cash = maxi(0, int(balances.get("sim_cash", EconomyManager.sim_cash)))
+	var simoleons_delta := int(balances.get("simoleons", starting_simoleons)) - starting_simoleons
+	var sim_cash_delta := int(balances.get("sim_cash", starting_sim_cash)) - starting_sim_cash
+	EconomyManager.simoleons = maxi(0, EconomyManager.simoleons + simoleons_delta)
+	EconomyManager.sim_cash = maxi(0, EconomyManager.sim_cash + sim_cash_delta)
 	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	EconomyManager.sim_cash_changed.emit(EconomyManager.sim_cash)
-	var game_state: Variant = response.body.get("game_state")
-	if game_state is Dictionary:
-		_write_local_game_state(game_state)
+	if has_node("/root/SaveManager") and SaveManager.persistence_ready:
+		SaveManager.save_game()
 	return response.body
 
 func _activate_session(data: Dictionary, label: String) -> void:
@@ -378,16 +546,23 @@ func _apply_player_scope() -> void:
 		if tutorial != null and tutorial.has_method("set_player_scope"):
 			tutorial.set_player_scope(get_player_file_path("tutorial_progress.cfg"))
 
-func fetch_remote_profile() -> bool:
+func fetch_remote_profile(prefetched_profile: Dictionary = {}) -> bool:
 	_remote_profile_has_game_state = false
 	if not is_authenticated() or _api_base().is_empty():
 		return false
-	var headers := PackedStringArray(["Authorization: Bearer " + access_token])
-	var response := await _request_json(_api_base() + "/v1/profile", HTTPClient.METHOD_GET, headers)
-	if not response.ok:
-		push_warning("Could not restore online player profile: " + response.error)
-		return false
-	var data: Dictionary = response.body
+	var data: Dictionary
+	if prefetched_profile.is_empty():
+		var headers := PackedStringArray(["Authorization: Bearer " + access_token])
+		var response := await _request_json(_api_base() + "/v1/profile", HTTPClient.METHOD_GET, headers)
+		if not response.ok:
+			push_warning("Could not restore online player profile: " + response.error)
+			return false
+		data = response.body
+	else:
+		# The Worker profile GET is safe to prefetch: it only reads/initializes
+		# the player-scoped JSON. Guest save snapshotting still happens before
+		# this data is activated or any game-state migration is written.
+		data = prefetched_profile
 	if int(data.get("user_id", 0)) != player_id:
 		push_error("Profile service returned a mismatched player id.")
 		return false
@@ -401,9 +576,9 @@ func fetch_remote_profile() -> bool:
 			# older cloud revision; sync it before exposing the restored session.
 			var newer_local_snapshot: Dictionary = local_state
 			_remote_profile_has_game_state = true
-			if not await save_profile_now(newer_local_snapshot):
-				push_error("Could not sync the newer player-scoped local save before profile restore.")
-				return false
+			# Preserve the newer account-scoped local city immediately; cloud sync
+			# runs through the coalescing background save queue.
+			queue_profile_save(newer_local_snapshot)
 		else:
 			if not _write_local_game_state(game_state):
 				push_error("Could not write the authenticated remote profile to its player-scoped local JSON save.")
@@ -414,9 +589,9 @@ func fetch_remote_profile() -> bool:
 		# session could upload its first save. Keep and sync that local snapshot.
 		var existing_local_snapshot: Dictionary = local_state
 		_remote_profile_has_game_state = true
-		if not await save_profile_now(existing_local_snapshot):
-			push_error("Could not sync the existing player-scoped local save to its new profile.")
-			return false
+		# Keep the existing local account snapshot authoritative and upload it
+		# asynchronously after the account is revealed.
+		queue_profile_save(existing_local_snapshot)
 	elif player_id == 100001 and OS.get_environment("MSHIN_MIGRATE_LEGACY_SAVE") == "1":
 		_migrate_legacy_admin_save()
 	profile_loaded.emit(player_id, profile_revision)
@@ -487,7 +662,7 @@ func _flush_pending_save() -> void:
 			{"expected_revision": profile_revision, "game_state": snapshot}
 		)
 		if response.ok:
-			profile_revision = int(response.body.get("revision", profile_revision + 1))
+			profile_revision = maxi(profile_revision, int(response.body.get("revision", profile_revision + 1)))
 			revision_conflict_retries = 0
 		elif int(response.status) == 409:
 			# A marketplace transaction or another save may have advanced the
@@ -500,8 +675,11 @@ func _flush_pending_save() -> void:
 				var server_state: Dictionary = latest_game_state if latest_game_state is Dictionary else {}
 				var server_economy: Variant = server_state.get("economy", {})
 				var merged_economy: Dictionary = snapshot.get("economy", {}).duplicate(true)
-				if server_economy is Dictionary and server_economy.has("simoleons"):
-					merged_economy["simoleons"] = server_economy.simoleons
+				if server_economy is Dictionary:
+					if server_economy.has("simoleons"):
+						merged_economy["simoleons"] = server_economy.simoleons
+					if server_economy.has("sim_cash"):
+						merged_economy["sim_cash"] = server_economy.sim_cash
 				snapshot["economy"] = merged_economy
 				if server_state.get("storage", {}) is Dictionary:
 					snapshot["storage"] = server_state.storage.duplicate(true)
@@ -574,9 +752,10 @@ func _clear_failed_session() -> void:
 func _wait_for_save_manager_ready() -> bool:
 	if not has_node("/root/SaveManager"):
 		return false
-	for _frame in range(180):
-		if SaveManager.persistence_ready:
-			return true
+	# Resource/world startup can legitimately exceed a few seconds on mobile.
+	# Use a bounded wall-clock deadline rather than a fragile 180-frame cutoff.
+	var deadline_msec := Time.get_ticks_msec() + 30000
+	while not SaveManager.persistence_ready and Time.get_ticks_msec() < deadline_msec:
 		await get_tree().process_frame
 	return SaveManager.persistence_ready
 
@@ -595,15 +774,15 @@ func _restore_authenticated_profile_game_state() -> bool:
 			push_error("Could not persist the clean starter city for the new player.")
 			return false
 		var starter_snapshot: Variant = _read_local_game_state()
-		if not starter_snapshot is Dictionary or not await save_profile_now(starter_snapshot):
+		if not starter_snapshot is Dictionary:
 			push_error("Could not initialize the new player's private city profile.")
 			return false
+		queue_profile_save(starter_snapshot)
 		_remote_profile_has_game_state = true
 		return true
 	if not _remote_profile_has_game_state and local_snapshot is Dictionary:
 		# Recover an account-scoped offline snapshot if it appeared after profile fetch.
-		if not await save_profile_now(local_snapshot):
-			return false
+		queue_profile_save(local_snapshot)
 		_remote_profile_has_game_state = true
 	# fetch_remote_profile wrote this account's remote game_state to the active
 	# player-specific path. Load it before the post-login autosave can run.
@@ -625,6 +804,8 @@ func begin_google_sign_in(auto_select: bool = false) -> bool:
 
 func _request_google_nonce_and_launch(client_id: String, auto_select: bool = false) -> void:
 	if _auth_url().is_empty():
+		if StartupProfiler.is_stage_active("auth.play_to_nonce_ready"):
+			StartupProfiler.end_stage("auth.play_to_nonce_ready", {"nonce_ready": false, "reason": "auth_endpoint_not_configured"})
 		_notify_web_login_unavailable("auth_endpoint_not_configured")
 		return
 	# Fetch the one-time challenge in the top-level launcher, which also owns
@@ -636,6 +817,8 @@ func _request_google_nonce_and_launch(client_id: String, auto_select: bool = fal
 	get_tree().create_timer(18.0).timeout.connect(func():
 		if _pending_google_nonce_request_id == nonce_request_id:
 			_pending_google_nonce_request_id = ""
+			if StartupProfiler.is_stage_active("auth.play_to_nonce_ready"):
+				StartupProfiler.end_stage("auth.play_to_nonce_ready", {"nonce_ready": false, "reason": "timeout"})
 			print("[MshinStartupTrace] auth_nonce_bridge_timeout elapsed_ms=18000")
 			_notify_web_login_unavailable("nonce_bridge_timeout")
 			if not _pending_google_auto_select:
@@ -672,6 +855,8 @@ func _on_google_nonce_response(args: Array) -> void:
 		return
 	_pending_google_nonce_request_id = ""
 	if nonce.length() < 32 or nonce.length() > 128:
+		if StartupProfiler.is_stage_active("auth.play_to_nonce_ready"):
+			StartupProfiler.end_stage("auth.play_to_nonce_ready", {"nonce_ready": false, "reason": error})
 		print("[MshinStartupTrace] auth_nonce_bridge_failed reason=%s" % error)
 		push_warning("Secure Google sign-in challenge failed: " + error)
 		_notify_web_login_unavailable(error)
@@ -679,6 +864,8 @@ func _on_google_nonce_response(args: Array) -> void:
 			authentication_feedback.emit("Could not start secure Google sign-in. Please retry.", false)
 		return
 	print("[MshinStartupTrace] auth_nonce_bridge_complete")
+	if StartupProfiler.is_stage_active("auth.play_to_nonce_ready"):
+		StartupProfiler.end_stage("auth.play_to_nonce_ready", {"nonce_ready": true})
 	var request_nonce := nonce
 	var client_id := _pending_google_client_id
 	var auto_select := _pending_google_auto_select
@@ -859,22 +1046,50 @@ func _on_google_credential(args: Array) -> void:
 	var returned_nonce := str(args[1]) if args.size() > 1 else ""
 	call_deferred("_complete_google_sign_in", credential, returned_nonce)
 
-func _complete_google_sign_in(id_token: String, nonce: String) -> void:
+func _complete_google_sign_in(
+	id_token: String,
+	nonce: String,
+	prefetched_auth_response: Dictionary = {},
+	prefetched_profile: Dictionary = {},
+	prefetched_rewards: Dictionary = {},
+	bootstrap_error: String = "",
+	rewards_error: String = ""
+) -> void:
 	if nonce.is_empty() or not _google_pending_nonces.has(nonce):
 		return
 	var auth_flow_started_ms := Time.get_ticks_msec()
-	print("[MshinStartupTrace] google_credential_received token_present=%s" % str(not id_token.is_empty()))
+	print("[MshinStartupTrace] google_credential_received token_present=%s verified_identity=%s profile_prefetched=%s" % [
+		str(not id_token.is_empty()), str(not prefetched_auth_response.is_empty()), str(not prefetched_profile.is_empty())
+	])
 	var silent_attempt := bool(_google_pending_nonces[nonce])
 	_google_pending_nonces.erase(nonce)
+	if not bootstrap_error.is_empty():
+		_last_auth_error = "Google sign-in could not finish securely: " + bootstrap_error
+		_notify_web_login_gate(false)
+		if not silent_attempt:
+			authentication_feedback.emit(_last_auth_error, false)
+		return
 	if id_token.is_empty():
 		_notify_web_login_gate(false)
 		if not silent_attempt:
 			authentication_feedback.emit("Google sign-in was cancelled. Reload the page to try again.", false)
 		return
-	var success := await sign_in_with_google_id_token(id_token, nonce)
+	var success := await sign_in_with_google_id_token(
+		id_token, nonce, prefetched_auth_response, prefetched_profile, prefetched_rewards, rewards_error
+	)
 	print("[MshinStartupTrace] google_auth_flow_complete success=%s elapsed_ms=%d" % [str(success), Time.get_ticks_msec() - auth_flow_started_ms])
 	if success:
-		# Keep the city label in the gameplay save aligned with the authoritative
+		# Authentication and private profile restoration may finish before the
+		# essential world geometry. Keep the city hidden until both independent
+		# boot branches are ready; optional scenery remains deferred.
+		if OS.has_feature("web"):
+			var boot_scene := get_tree().current_scene if get_tree() else null
+			var essential_world := boot_scene.get_node_or_null("World/WorldPresentation") if boot_scene else null
+			if is_instance_valid(essential_world) and not bool(essential_world.get("is_world_geometry_ready")):
+				StartupProfiler.begin_stage("auth.wait_essential_world_geometry")
+				await essential_world.world_geometry_ready
+				StartupProfiler.end_stage("auth.wait_essential_world_geometry", {"ready": bool(essential_world.get("is_world_geometry_ready"))})
+			# Keep the city label in the gameplay save aligned with the authoritative
 		# account profile for returning players from older builds.
 		if not city_name.strip_edges().is_empty() and GameManager.city_name.strip_edges().is_empty():
 			GameManager.set_city_name(city_name)
@@ -896,6 +1111,11 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
 			if not should_show_city_name_onboarding():
 				JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
+			# Only use the Godot HTTPRequest fallback when the launcher's bounded
+			# reward prefetch was unavailable. It runs after reveal and cannot block
+			# the first interactive city frame.
+			if prefetched_rewards.is_empty():
+				call_deferred("_claim_login_rewards_background", player_id)
 		_update_google_identity_from_token(id_token)
 		_set_google_auto_sign_in(true)
 		var reward_parts: PackedStringArray = []
@@ -915,6 +1135,9 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		if should_show_city_name_onboarding():
 			_show_city_name_onboarding_panel()
 			city_name_onboarding_required.emit()
+		else:
+			StartupProfiler.mark_playable({"platform": "web", "authenticated": true, "player_id": player_id})
+			JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 	else:
 		_notify_web_login_gate(false)
 		if not silent_attempt:

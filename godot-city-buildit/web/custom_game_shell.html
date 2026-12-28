@@ -62,14 +62,21 @@
       let startupPhaseStartedAt = performance.now();
       const startupPhaseCount = 4;
       const pageStartedAt = performance.now();
+      const pageStartedWallTime = Date.now();
       const progressSamples = [];
       const startupProfile = {
         pageStartedAt,
+        pageStartedWallTime,
         engineStartedAt: null,
+        engineStartedWallTime: null,
         gameReadyAt: null,
+        gameReadyWallTime: null,
         firstRenderAt: null,
+        firstRenderWallTime: null,
         cityVisibleAt: null,
+        cityVisibleWallTime: null,
         playableAt: null,
+        playableWallTime: null,
         ready: false,
         failure: null,
         progressSamples,
@@ -86,6 +93,12 @@
             }));
           return {
             pageToEngineReadyMs: this.engineStartedAt === null ? null : Math.round((this.engineStartedAt - pageStartedAt) * 10) / 10,
+            pageStartedWallTime: this.pageStartedWallTime,
+            engineStartedWallTime: this.engineStartedWallTime,
+            gameReadyWallTime: this.gameReadyWallTime,
+            firstRenderWallTime: this.firstRenderWallTime,
+            cityVisibleWallTime: this.cityVisibleWallTime,
+            playableWallTime: this.playableWallTime,
             pageToGameReadyMs: this.gameReadyAt === null ? null : Math.round((this.gameReadyAt - pageStartedAt) * 10) / 10,
             pageToFirstRenderMs: this.firstRenderAt === null ? null : Math.round((this.firstRenderAt - pageStartedAt) * 10) / 10,
             pageToCityVisibleMs: this.cityVisibleAt === null ? null : Math.round((this.cityVisibleAt - pageStartedAt) * 10) / 10,
@@ -101,7 +114,10 @@
       };
       window.__mshinStartupProfile = startupProfile;
       window.mshinMarkFirstRender = () => {
-        if (startupProfile.firstRenderAt == null) startupProfile.firstRenderAt = performance.now();
+        if (startupProfile.firstRenderAt == null) {
+          startupProfile.firstRenderAt = performance.now();
+          startupProfile.firstRenderWallTime = Date.now();
+        }
       };
       window.mshinMarkPlayable = () => {
         if (startupProfile.playableAt != null) return;
@@ -110,7 +126,10 @@
             requestAnimationFrame(markPlayableAfterCityFrame);
             return;
           }
-          if (startupProfile.playableAt == null) startupProfile.playableAt = performance.now();
+          if (startupProfile.playableAt == null) {
+            startupProfile.playableAt = performance.now();
+            startupProfile.playableWallTime = Date.now();
+          }
         };
         requestAnimationFrame(markPlayableAfterCityFrame);
       };
@@ -166,7 +185,8 @@
         window.__mshinLoadingHistory.push({
           label: startupPhase.label,
           progress: startupPhase.progress,
-          sampledAt
+          sampledAt,
+          wallTime: Date.now()
         });
         progressSamples.push({ progress: startupPhase.progress, sampledAt });
         if (progressSamples.length > 256) progressSamples.shift();
@@ -204,11 +224,13 @@
       function markGameReady() {
         gameReady = true;
         startupProfile.gameReadyAt = performance.now();
+        startupProfile.gameReadyWallTime = Date.now();
         startupProfile.ready = engineStarted;
         if (engineStarted) hideSplash();
         requestAnimationFrame(() => requestAnimationFrame(() => {
           if (startupProfile.cityVisibleAt === null) {
             startupProfile.cityVisibleAt = performance.now();
+            startupProfile.cityVisibleWallTime = Date.now();
             window.__mshinCityVisible = true;
           }
         }));
@@ -227,7 +249,8 @@
         window.__mshinLoadingHistory.push({
           label: 'Authenticated city ready',
           progress: 100,
-          sampledAt: performance.now()
+          sampledAt: performance.now(),
+          wallTime: Date.now()
         });
         markGameReady();
       };
@@ -321,6 +344,7 @@
       }).then(() => {
         engineStarted = true;
         startupProfile.engineStartedAt = performance.now();
+        startupProfile.engineStartedWallTime = Date.now();
         startupProfile.ready = gameReady;
         if (startupPhase) {
           renderStartupPhase();

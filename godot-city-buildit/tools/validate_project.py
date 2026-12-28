@@ -1734,7 +1734,7 @@ for contract in [
     "func _restore_authenticated_profile_game_state() -> bool:",
     "static func should_prefer_local_profile_state(local_state: Variant, remote_state: Variant) -> bool:",
     "func _read_local_game_state() -> Variant:",
-    "if not await fetch_remote_profile():",
+    "if not await fetch_remote_profile(prefetched_profile):",
     "if not await _restore_authenticated_profile_game_state():",
     "func _clear_failed_session() -> void:",
     "await save_profile_now(current_snapshot)",

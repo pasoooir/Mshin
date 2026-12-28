@@ -115,15 +115,33 @@ page.on('requestfailed', request => console.log('[desktop request failed] ' + re
 stageLog('navigating to launcher');
 let releaseNonceResponse;
 let nonceRequestSeen = false;
+let nonceRequestAt = 0;
+let playClickedAt = 0;
+let nonceBeforeCityReady = false;
 let googleAuthRequestSeen = false;
+let googleAuthRequestAt = 0;
+let googleAuthResponseAt = 0;
 let profileRequestSeen = false;
+let profileRequestAt = 0;
+let profileResponseAt = 0;
+let rewardsRequestSeen = false;
+let rewardsRequestAt = 0;
+let rewardsResponseAt = 0;
 let markNonceRequestSeen;
 let markGoogleAuthRequestSeen;
+let markGoogleAuthResponseSeen;
 let markProfileRequestSeen;
+let markProfileResponseSeen;
+let markRewardsRequestSeen;
+let markRewardsResponseSeen;
 const nonceResponseGate = new Promise(resolve => { releaseNonceResponse = resolve; });
 const nonceRequestObserved = new Promise(resolve => { markNonceRequestSeen = resolve; });
 const googleAuthRequestObserved = new Promise(resolve => { markGoogleAuthRequestSeen = resolve; });
+const googleAuthResponseObserved = new Promise(resolve => { markGoogleAuthResponseSeen = resolve; });
 const profileRequestObserved = new Promise(resolve => { markProfileRequestSeen = resolve; });
+const profileResponseObserved = new Promise(resolve => { markProfileResponseSeen = resolve; });
+const rewardsRequestObserved = new Promise(resolve => { markRewardsRequestSeen = resolve; });
+const rewardsResponseObserved = new Promise(resolve => { markRewardsResponseSeen = resolve; });
 // The browser acceptance suite runs on a loopback origin, while production
 // auth intentionally allows only the published game origin. Keep production
 // CORS strict and isolate this test with deterministic Worker API fixtures.
@@ -148,6 +166,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
       throw new Error('Secure nonce must be fetched by the top-level launcher, not Godot HTTPRequest');
     }
     nonceRequestSeen = true;
+    nonceRequestAt = Date.now();
     markNonceRequestSeen();
     await nonceResponseGate;
     await route.fulfill({
@@ -160,6 +179,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
   }
   if (url.pathname === '/v1/auth/google' && request.method() === 'POST') {
     googleAuthRequestSeen = true;
+    googleAuthRequestAt = Date.now();
     markGoogleAuthRequestSeen();
     const payload = request.postDataJSON();
     if (payload?.id_token !== 'synthetic-google-id-token' || payload?.nonce !== 'B'.repeat(43)) {
@@ -171,17 +191,31 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
       headers: corsHeaders,
       body: JSON.stringify({ user_id: 100001, access_token: 'synthetic-mshin-test-token', token_type: 'Bearer', expires_in: 86400 })
     });
+    googleAuthResponseAt = Date.now();
+    markGoogleAuthResponseSeen();
     return;
   }
-  if (url.pathname.startsWith('/v1/') && request.method() === 'GET') {
+  if (url.pathname === '/v1/profile' && request.method() === 'GET') {
     profileRequestSeen = true;
+    profileRequestAt = Date.now();
     markProfileRequestSeen();
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       headers: corsHeaders,
-      body: JSON.stringify({ user_id: 100001, revision: 0, city_name: 'Acceptance City', game_state: null })
+      body: JSON.stringify({
+        schema_version: 1,
+        user_id: 100001,
+        revision: 0,
+        created_at: '2026-12-28T00:00:00.000Z',
+        updated_at: '2026-12-28T00:00:00.000Z',
+        market_account: null,
+        city_name: 'Acceptance City',
+        game_state: null
+      })
     });
+    profileResponseAt = Date.now();
+    markProfileResponseSeen();
     return;
   }
   if (url.pathname.startsWith('/v1/') && request.method() === 'PUT') {
@@ -193,13 +227,27 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
     });
     return;
   }
-  if (url.pathname.startsWith('/v1/rewards/') && request.method() === 'POST') {
+  if (url.pathname === '/v1/rewards/claim' && request.method() === 'POST') {
+    rewardsRequestSeen = true;
+    rewardsRequestAt = Date.now();
+    markRewardsRequestSeen();
+    const payload = request.postDataJSON();
+    if (payload && Object.keys(payload).length > 0) {
+      throw new Error('Login reward prefetch must not send unneeded player or email identifiers');
+    }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       headers: corsHeaders,
-      body: JSON.stringify({ revision: 1, balances: {}, rewards: [] })
+      body: JSON.stringify({
+        revision: 1,
+        balances: { simoleons: 0, sim_cash: 0 },
+        welcome: { granted: false },
+        daily: { granted: false }
+      })
     });
+    rewardsResponseAt = Date.now();
+    markRewardsResponseSeen();
     return;
   }
   await route.fulfill({
@@ -239,6 +287,7 @@ const reloadGameFrameWithSyntheticAuth = async url => {
     throw new Error('Acceptance reload must select exactly one camera mode: ' + activeCameraFlags.join(', '));
   }
   stageLog('reload: navigating game iframe');
+  await page.evaluate(() => { window.__mshinAuthenticated = false; });
   await gameFrame.evaluate((frame, src) => { frame.src = src; }, url);
   stageLog('reload: iframe navigation assigned');
   await page.waitForFunction(expectedUrl => {
@@ -284,6 +333,19 @@ await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 await page.locator('#play').waitFor({ state: 'visible', timeout: 10000 });
 if (await page.locator('#play').isDisabled()) throw new Error('Play must be available before city startup');
 await page.locator('#play').click();
+playClickedAt = Date.now();
+await page.waitForFunction(() => {
+  const overlay = document.getElementById('mshin-google-signin-overlay');
+  return overlay?.getAttribute('role') === 'dialog' && overlay.getAttribute('aria-busy') === 'true';
+}, null, { timeout: 5000, polling: 50 });
+const playLoadingSurface = await page.evaluate(() => ({
+  visible: Boolean(document.getElementById('mshin-google-signin-overlay')),
+  busy: document.getElementById('mshin-google-signin-overlay')?.getAttribute('aria-busy') ?? null,
+  subtitle: document.getElementById('mshin-google-signin-subtitle')?.textContent ?? null
+}));
+if (!playLoadingSurface.visible || playLoadingSurface.busy !== 'true') {
+  throw new Error('The secure sign-in loading surface must appear immediately on Play: ' + JSON.stringify(playLoadingSurface));
+}
 await page.waitForFunction(() => document.fullscreenElement === document.documentElement
   && window.matchMedia('(orientation: landscape)').matches, null, { timeout: 10000, polling: 50 });
 stageLog('Play gesture entered top-level fullscreen with landscape viewport');
@@ -297,77 +359,59 @@ await page.waitForFunction(() => {
     && splash.complete && splash.naturalWidth > 0;
 }, null, { timeout: 30000, polling: 100 });
 stageLog('Play button reveals the original Intro.jpg splash before authenticated city loading');
-// The launcher starts Godot automatically and forwards the CI query flags.
-// Sign-in must not be requested until the complete city loading sequence ends.
-try {
-  await page.waitForFunction(() => {
-    const frame = document.getElementById('game-frame');
-    const history = frame?.contentWindow?.__mshinLoadingHistory || [];
-    const overlay = document.getElementById('mshin-google-signin-overlay');
-    return history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100)
-      && frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow') === '70'
-      && !!overlay && overlay.getAttribute('role') === 'dialog'
-      && frame?.style.opacity === '1';
-  }, null, { timeout: 30000, polling: 100 });
-} catch (error) {
-  const diagnostic = await page.evaluate(() => {
-    const frame = document.getElementById('game-frame');
-    const history = frame?.contentWindow?.__mshinLoadingHistory || [];
-    const track = frame?.contentDocument?.getElementById('progress-track');
-    const overlay = document.getElementById('mshin-google-signin-overlay');
-    return {
-      loginReadyMessageReceived: window.__mshinLoginReadyMessageReceived === true,
-      authUnavailableMessageReceived: window.__mshinAuthUnavailableMessageReceived === true,
-      history: history.slice(-8),
-      progress: track?.getAttribute('aria-valuenow') ?? null,
-      iframeOpacity: frame?.style.opacity ?? null,
-      landingVisible: document.getElementById('landing')?.style.display !== 'none',
-      overlay: !!overlay,
-      overlayRole: overlay?.getAttribute('role') ?? null,
-      subtitle: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent ?? null
-    };
-  });
-  throw new Error('Authenticated 70 percent gate was not observable: ' + JSON.stringify(diagnostic) + '; ' + error.message);
-}
-const initialOverlayState = await page.evaluate(() => ({
-  subtitle: document.querySelector('#mshin-google-signin-subtitle')?.textContent ?? null
-}));
-if (initialOverlayState.subtitle !== 'Preparing secure Google sign-in…') {
-  throw new Error('Login placeholder changed before the nonce response was released: ' + JSON.stringify(initialOverlayState));
-}
+// Authentication must begin on Play while the independent world branch is
+// still loading. Observe the early nonce request, then release the deterministic
+// fixture response and require the Google chooser before city readiness.
 await Promise.race([
   nonceRequestObserved,
-  new Promise((_, reject) => setTimeout(() => reject(new Error('Secure nonce request did not start after city readiness')), 15000))
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Google nonce request did not start from the Play gesture')), 15000))
 ]);
-const initialLoginTiming = await page.evaluate(() => {
+const earlyNonceState = await page.evaluate(() => {
+  const frame = document.getElementById('game-frame');
+  const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+  return {
+    cityReady: history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100),
+    loginReadyMessageReceived: window.__mshinLoginReadyMessageReceived === true,
+    progress: frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow') ?? null
+  };
+});
+const playToNonceMs = nonceRequestAt - playClickedAt;
+let googleChooserAt = 0;
+nonceBeforeCityReady = !earlyNonceState.cityReady && !earlyNonceState.loginReadyMessageReceived;
+if (!nonceRequestSeen || playToNonceMs < 0 || playToNonceMs > 15000 || !nonceBeforeCityReady) {
+  throw new Error('Google authentication did not start promptly and in parallel with world boot: ' + JSON.stringify({
+    playToNonceMs, earlyNonceState, nonceRequestSeen
+  }));
+}
+stageLog('Google nonce request started ' + playToNonceMs + 'ms after Play while city resources were still loading');
+releaseNonceResponse();
+await page.waitForFunction(() => !!document.querySelector('#mshin-google-render-button button'), null, { timeout: 15000, polling: 50 });
+googleChooserAt = Date.now();
+const earlyChooserState = await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
   const overlay = document.getElementById('mshin-google-signin-overlay');
   return {
     cityReady: history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100),
-    progress: frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow'),
-    overlay: !!overlay,
-    placeholder: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent,
+    buttonVisible: Boolean(document.querySelector('#mshin-google-render-button button')),
+    subtitle: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent ?? null,
+    ariaBusy: overlay?.getAttribute('aria-busy') ?? null,
     iframeOpacity: frame?.style.opacity,
     allowFullscreen: frame?.allowFullscreen,
     allow: frame?.getAttribute('allow') || '',
-    fullscreenElement: document.fullscreenElement?.id || (document.fullscreenElement === document.documentElement ? 'html' : null),
+    fullscreenElement: document.fullscreenElement === document.documentElement ? 'html' : document.fullscreenElement?.id || null,
     landscape: window.matchMedia('(orientation: landscape)').matches
   };
 });
-if (!initialLoginTiming.cityReady || initialLoginTiming.progress !== '70' || !initialLoginTiming.overlay
-    || initialLoginTiming.placeholder !== 'Preparing secure Google sign-in…'
-    || initialLoginTiming.iframeOpacity !== '1' || initialLoginTiming.allowFullscreen !== false
-    || !initialLoginTiming.allow.split(';').map(value => value.trim()).includes("fullscreen 'none'")
-    || initialLoginTiming.fullscreenElement !== 'html' || !initialLoginTiming.landscape || !nonceRequestSeen) {
-  throw new Error('Login surface was not revealed over the visible intro splash at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
+if (earlyChooserState.cityReady || !earlyChooserState.buttonVisible || earlyChooserState.ariaBusy !== 'false'
+    || earlyChooserState.iframeOpacity !== '1' || earlyChooserState.allowFullscreen !== false
+    || !earlyChooserState.allow.split(';').map(value => value.trim()).includes("fullscreen 'none'")
+    || earlyChooserState.fullscreenElement !== 'html' || !earlyChooserState.landscape) {
+  throw new Error('Google chooser must be ready while the city is loading, without granting game fullscreen before authentication: ' + JSON.stringify(earlyChooserState));
 }
-stageLog('login surface displayed immediately after city resources completed; nonce response is deliberately held');
-releaseNonceResponse();
-await page.waitForFunction(() => !!document.querySelector('#mshin-google-render-button button'), null, { timeout: 15000, polling: 50 });
-stageLog('Google account chooser became available after secure nonce initialization');
-// Verify that the actual Google button is tappable while the game is still
-// hidden, and that its nonce-bound credential returns to the requesting iframe.
+stageLog('Google account chooser became available before essential city geometry was ready');
+// Click immediately, as a real player can. The launcher must retain and retry
+// the nonce-bound credential while the Godot iframe finishes its own boot.
 await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
   window.__mshinGoogleBridgeDiagnostics = {
@@ -377,20 +421,17 @@ await page.evaluate(() => {
     requests: []
   };
   window.addEventListener('message', event => {
-    if (event.data?.type === 'mshin-google-auth-request') {
-      window.__mshinGoogleBridgeDiagnostics.requests.push({
-        sourceMatches: event.source === frame.contentWindow,
-        origin: event.origin,
-        expectedOrigin: location.origin,
-        clientId: event.data.clientId,
-        nonceLength: String(event.data.nonce || '').length
-      });
+    if (event.data?.type === 'mshin-google-boot-auth-response-ack') {
+      window.__mshinGoogleBridgeDiagnostics.credentialAck = event.source === frame.contentWindow
+        && event.origin === location.origin
+        && typeof event.data.requestId === 'string'
+        && event.data.requestId.length > 0;
     }
   });
   frame.contentWindow.__mshinGoogleBridgeResult = null;
   frame.contentWindow.addEventListener('message', event => {
     if (event.source !== frame.contentWindow.parent || event.origin !== location.origin) return;
-    if (event.data?.type === 'mshin-google-auth-response') {
+    if (event.data?.type === 'mshin-google-boot-auth-response') {
       frame.contentWindow.__mshinGoogleBridgeResult = event.data;
     }
   });
@@ -417,36 +458,134 @@ if (!bridgeSurface.overlay || bridgeSurface.role !== 'dialog' || !bridgeSurface.
 // Google control is covered or outside the tappable launcher viewport.
 await page.locator('#mshin-google-render-button button').click({ timeout: 10000 });
 await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.mockButtonClicked === true, null, { timeout: 5000, polling: 50 });
+await Promise.race([
+  googleAuthRequestObserved,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Cloudflare Google token verification did not start promptly after the chooser click: ' + JSON.stringify({ googleAuthRequestSeen }))), 20000))
+]);
+await Promise.race([
+  googleAuthResponseObserved,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Cloudflare Google token verification did not complete: ' + JSON.stringify({ googleAuthResponseAt }))), 20000))
+]);
+await Promise.race([
+  profileRequestObserved,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Private player profile prefetch did not start after identity verification: ' + JSON.stringify({ profileRequestSeen }))), 20000))
+]);
+await Promise.race([
+  profileResponseObserved,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Private player profile prefetch did not complete: ' + JSON.stringify({ profileResponseAt }))), 20000))
+]);
+await Promise.race([
+  rewardsResponseObserved,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Login rewards prefetch did not complete before handoff')), 5000))
+]);
+stageLog('Cloudflare identity, private profile and login rewards were prefetched in the launcher before the game bridge handoff');
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   return frame?.contentWindow?.__mshinGoogleBridgeResult?.credential === 'synthetic-google-id-token';
-}, null, { timeout: 15000, polling: 100 });
+}, null, { timeout: 30000, polling: 100 });
 const bridgeResponse = await page.evaluate(() => document.getElementById('game-frame')?.contentWindow?.__mshinGoogleBridgeResult);
-if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' || String(bridgeResponse.nonce || '').length !== 43) {
-  throw new Error('Top-level Google chooser did not return its nonce-bound credential to the game iframe: ' + JSON.stringify(bridgeResponse));
+if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token'
+  || String(bridgeResponse.nonce || '').length !== 43 || !String(bridgeResponse.requestId || '').startsWith('boot_')
+  || !bridgeResponse.authResponseJson || !bridgeResponse.profileResponseJson || bridgeResponse.bootstrapError) {
+  throw new Error('Launcher did not deliver the Worker-verified identity and private profile to the game iframe: ' + JSON.stringify({
+    credentialPresent: Boolean(bridgeResponse?.credential),
+    nonceLength: String(bridgeResponse?.nonce || '').length,
+    requestId: bridgeResponse?.requestId,
+    hasAuthResponse: Boolean(bridgeResponse?.authResponseJson),
+    hasProfileResponse: Boolean(bridgeResponse?.profileResponseJson),
+    bootstrapError: bridgeResponse?.bootstrapError || null
+  }));
 }
-await Promise.race([
-  Promise.all([googleAuthRequestObserved, profileRequestObserved]),
-  new Promise((_, reject) => setTimeout(() => reject(new Error('Synthetic Google auth did not complete its Worker auth and profile requests: ' + JSON.stringify({ googleAuthRequestSeen, profileRequestSeen }))), 20000))
-]);
-stageLog('Google credential accepted by the isolated Worker fixture and player profile restored with CORS headers');
-// CI continues with a synthetic authenticated event after proving the real
-// launcher gate and the same-origin Google credential message boundary.
-await page.evaluate(() => {
+const verifiedAuthBody = JSON.parse(bridgeResponse.authResponseJson);
+const prefetchedProfileBody = JSON.parse(bridgeResponse.profileResponseJson);
+const prefetchedRewardsBody = JSON.parse(bridgeResponse.rewardsResponseJson || '{}');
+if (verifiedAuthBody.user_id !== 100001 || !verifiedAuthBody.access_token
+  || prefetchedProfileBody.user_id !== verifiedAuthBody.user_id || prefetchedProfileBody.revision !== 1
+  || bridgeResponse.rewardsError
+  || prefetchedRewardsBody.revision !== 1
+  || prefetchedRewardsBody.balances?.simoleons !== 0
+  || prefetchedRewardsBody.balances?.sim_cash !== 0) {
+  throw new Error('Worker bootstrap identity/profile/reward payload mismatch: ' + JSON.stringify({
+    authUserId: verifiedAuthBody.user_id,
+    profileUserId: prefetchedProfileBody.user_id,
+    profileRevision: prefetchedProfileBody.revision,
+    rewardsRevision: prefetchedRewardsBody.revision,
+    rewardsError: bridgeResponse.rewardsError || null
+  }));
+}
+await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.credentialAck === true, null, { timeout: 30000, polling: 50 });
+const authBridgeReadyState = await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
-  frame.contentWindow.mshinCompleteAuthenticatedLoading?.();
-  document.getElementById('mshin-google-signin-overlay')?.remove();
-  frame.contentWindow.eval("window.parent.postMessage({ type: 'mshin-authenticated' }, location.origin);");
+  return {
+    listenerInstalled: frame?.contentWindow?.__mshinGoogleBootAuthListenerInstalled === true,
+    callbackType: typeof frame?.contentWindow?.mshinGoogleBootAuthResponseCallback,
+    credentialAck: window.__mshinGoogleBridgeDiagnostics?.credentialAck === true
+  };
 });
-await page.waitForFunction(() => document.getElementById('game-frame')?.style.pointerEvents === 'auto', null, { timeout: 5000, polling: 50 });
+if (!authBridgeReadyState.listenerInstalled || authBridgeReadyState.callbackType !== 'function' || !authBridgeReadyState.credentialAck) {
+  throw new Error('Godot did not acknowledge the Worker-verified bootstrap through its secure receiver: ' + JSON.stringify(authBridgeReadyState));
+}
+stageLog('Godot secure receiver acknowledged the prefetched Worker identity/profile payload');
+await page.waitForFunction(() => {
+  const frame = document.getElementById('game-frame');
+  const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+  return history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100);
+}, null, { timeout: 90000, polling: 100 });
+const loadingReadyState = await page.evaluate(() => {
+  const frame = document.getElementById('game-frame');
+  const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+  const ready = history.find(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100);
+  return { wallTime: ready?.wallTime ?? 0, history };
+});
+const cityReadyWallTime = Number(loadingReadyState.wallTime || 0);
+const authProfileRewardsBeforeCityReady = cityReadyWallTime > 0
+  && googleAuthRequestAt > 0 && googleAuthResponseAt > 0
+  && profileRequestAt > 0 && profileResponseAt > 0
+  && rewardsRequestAt > 0 && rewardsResponseAt > 0
+  && googleAuthRequestAt < cityReadyWallTime
+  && googleAuthResponseAt < cityReadyWallTime
+  && profileRequestAt < cityReadyWallTime
+  && profileResponseAt < cityReadyWallTime
+  && rewardsRequestAt < cityReadyWallTime
+  && rewardsResponseAt < cityReadyWallTime;
+if (!authProfileRewardsBeforeCityReady) {
+  throw new Error('Google verification, private profile and reward prefetch must finish before essential city readiness: ' + JSON.stringify({
+    googleAuthRequestAt, googleAuthResponseAt, profileRequestAt, profileResponseAt,
+    rewardsRequestAt, rewardsResponseAt, cityReadyWallTime
+  }));
+}
+const playToGoogleChooserMs = googleChooserAt - playClickedAt;
+const playToAuthCompleteMs = googleAuthResponseAt - playClickedAt;
+const playToProfileCompleteMs = profileResponseAt - playClickedAt;
+const playToRewardsCompleteMs = rewardsResponseAt - playClickedAt;
+const playToCityReadyMs = cityReadyWallTime - playClickedAt;
+stageLog('Google auth, private profile and rewards completed before city readiness; city ready at ' + playToCityReadyMs + 'ms after Play');
+await page.waitForFunction(() => window.__mshinAuthenticated === true, null, { timeout: 45000, polling: 50 });
+await page.waitForFunction(() => {
+  const frame = document.getElementById('game-frame');
+  return Number(frame?.contentWindow?.__mshinStartupProfile?.playableWallTime || 0) > 0;
+}, null, { timeout: 45000, polling: 50 });
 const completedLoading = await gameFrame.evaluate(frame => ({
   complete: frame.contentWindow?.__mshinAuthenticatedLoadingComplete === true,
   splashRemoved: !frame.contentDocument?.getElementById('status'),
-  pointerEvents: frame.style.pointerEvents
+  pointerEvents: frame.style.pointerEvents,
+  playableWallTime: Number(frame.contentWindow?.__mshinStartupProfile?.playableWallTime || 0),
+  authenticatedAt: Number(window.parent?.__mshinAuthenticatedAt || 0)
 }));
-if (!completedLoading.complete || !completedLoading.splashRemoved) {
-  throw new Error('Authenticated login must complete the loading bar to 100% and remove the splash: ' + JSON.stringify(completedLoading));
+if (!completedLoading.complete || !completedLoading.splashRemoved || !completedLoading.playableWallTime
+  || !completedLoading.authenticatedAt || completedLoading.pointerEvents !== 'auto') {
+  throw new Error('Authenticated profile restoration must reach a real playable city: ' + JSON.stringify(completedLoading));
 }
+const playToAuthenticatedCityMs = completedLoading.authenticatedAt - playClickedAt;
+const playToInteractiveMs = completedLoading.playableWallTime - playClickedAt;
+console.log('[StartupBenchmark] PLAY_TO_NONCE ' + JSON.stringify({ milliseconds: playToNonceMs }));
+console.log('[StartupBenchmark] PLAY_TO_GOOGLE_CHOOSER ' + JSON.stringify({ milliseconds: playToGoogleChooserMs }));
+console.log('[StartupBenchmark] PLAY_TO_AUTH_COMPLETE ' + JSON.stringify({ milliseconds: playToAuthCompleteMs }));
+console.log('[StartupBenchmark] PLAY_TO_PROFILE_COMPLETE ' + JSON.stringify({ milliseconds: playToProfileCompleteMs }));
+console.log('[StartupBenchmark] PLAY_TO_REWARDS_COMPLETE ' + JSON.stringify({ milliseconds: playToRewardsCompleteMs }));
+console.log('[StartupBenchmark] PLAY_TO_CITY_READY ' + JSON.stringify({ milliseconds: playToCityReadyMs }));
+console.log('[StartupBenchmark] PLAY_TO_AUTHENTICATED_CITY ' + JSON.stringify({ milliseconds: playToAuthenticatedCityMs }));
+console.log('[StartupBenchmark] PLAY_TO_INTERACTIVE_CITY ' + JSON.stringify({ milliseconds: playToInteractiveMs, authProfileRewardsBeforeCityReady }));
 const desktopFramePermissions = (await gameFrame.getAttribute('allow') || '').split(';').map(value => value.trim());
 if (!desktopFramePermissions.includes('identity-credentials-get')) {
   throw new Error('Desktop game iframe must delegate Google FedCM identity-credentials-get permission');
