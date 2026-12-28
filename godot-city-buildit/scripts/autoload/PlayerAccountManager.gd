@@ -613,7 +613,7 @@ func _flush_pending_save() -> void:
 			{"expected_revision": profile_revision, "game_state": snapshot}
 		)
 		if response.ok:
-			profile_revision = int(response.body.get("revision", profile_revision + 1))
+			profile_revision = maxi(profile_revision, int(response.body.get("revision", profile_revision + 1)))
 			revision_conflict_retries = 0
 		elif int(response.status) == 409:
 			# A marketplace transaction or another save may have advanced the
