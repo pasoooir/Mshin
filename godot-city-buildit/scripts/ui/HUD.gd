@@ -234,6 +234,7 @@ var settings_overlay: Control
 var _city_registration_previous_tree_paused := false
 var _city_registration_modal_active := false
 var _city_registration_previous_hud_process_mode: int = Node.PROCESS_MODE_INHERIT
+var _city_registration_keyboard_poll_accum := 0.0
 var _settings_login_indicator: Control
 var _settings_login_blink_timer: Timer
 var _settings_account_status: Label
@@ -2482,6 +2483,7 @@ func _start_next_level_up_effect() -> void:
 		_level_up_shake_elapsed = 0.0
 
 func _process(delta: float) -> void:
+	_sync_city_registration_keyboard_layout(delta)
 	_sync_status_feedback_visibility()
 	_factory_ready_scan_accum += delta
 	if _factory_ready_scan_accum >= 0.5:
@@ -2508,6 +2510,37 @@ func _process(delta: float) -> void:
 		0.0
 	) * envelope
 	_level_up_camera.position = _level_up_camera_origin + shake
+
+
+
+func _sync_city_registration_keyboard_layout(delta: float) -> void:
+	if not _city_registration_modal_active:
+		_city_registration_keyboard_poll_accum = 0.0
+		return
+	_city_registration_keyboard_poll_accum += delta
+	if _city_registration_keyboard_poll_accum < 0.12:
+		return
+	_city_registration_keyboard_poll_accum = 0.0
+	var modal_layer := find_child("ChangeCityNameDialog", true, false) as Control
+	if not is_instance_valid(modal_layer):
+		return
+	var form_scroll := modal_layer.find_child("CityNameFormScroll", true, false) as ScrollContainer
+	var center := modal_layer.find_child("CityNameModalCenter", true, false) as CenterContainer
+	var panel := modal_layer.find_child("CityNameModalPanel", true, false) as PanelContainer
+	var input := modal_layer.find_child("CityNameInput", true, false) as LineEdit
+	var heading_style := panel.get_theme_stylebox("panel") as StyleBoxFlat if is_instance_valid(panel) else null
+	if not is_instance_valid(form_scroll) or not is_instance_valid(center) or not is_instance_valid(panel) or not is_instance_valid(heading_style):
+		return
+	var keyboard_height := 0.0
+	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
+		keyboard_height = float(DisplayServer.virtual_keyboard_get_height())
+	var viewport_size := get_viewport().get_visible_rect().size
+	var window_height := float(DisplayServer.window_get_size().y)
+	var keyboard_visible := keyboard_height > 0.0 or (is_instance_valid(input) and input.has_focus() and viewport_size.y < window_height - 32.0)
+	var previous_state := bool(modal_layer.get_meta("mshin_keyboard_visible", false))
+	if keyboard_visible != previous_state:
+		modal_layer.set_meta("mshin_keyboard_visible", keyboard_visible)
+		_update_city_registration_modal_layout(modal_layer, form_scroll, center, panel, heading_style, input)
 
 
 func _sync_status_feedback_visibility() -> void:
