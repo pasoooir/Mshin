@@ -54,6 +54,9 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	# City registration uses a paused gameplay tree to block world input.
+	# Keep this autoload alive so the active music playback is never paused or restarted.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_settings_save_timer = Timer.new()
 	_settings_save_timer.name = "SettingsSaveDebounce"
 	_settings_save_timer.one_shot = true
