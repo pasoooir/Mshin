@@ -386,7 +386,8 @@ func refresh_region_appearance() -> void:
 		if is_instance_valid(old_node):
 			old_node.free()
 	_build_terrain()
-	_rebuild_dense_3d_turf()
+	if _authored_nature_ready:
+		_rebuild_dense_3d_turf()
 	_build_city_grid()
 
 
@@ -399,11 +400,12 @@ func _on_land_expansion_changed() -> void:
 		if is_instance_valid(old_node):
 			old_node.free()
 	_build_terrain(false)
-	_rebuild_dense_3d_turf()
+	if _authored_nature_ready:
+		_rebuild_dense_3d_turf()
 	_build_city_grid()
 	# Save loading emits land_changed before roads/buildings are fully restored.
 	# The post-restore bootstrap performs the first authoritative foliage build.
-	if SaveManager.persistence_ready:
+	if _authored_nature_ready and SaveManager.persistence_ready:
 		_rebuild_locked_land_foliage()
 
 
