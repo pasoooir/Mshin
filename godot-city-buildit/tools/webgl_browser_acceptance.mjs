@@ -538,23 +538,28 @@ const loadingReadyState = await page.evaluate(() => {
   return { wallTime: ready?.wallTime ?? 0, history };
 });
 const cityReadyWallTime = Number(loadingReadyState.wallTime || 0);
-const authProfileBeforeCityReady = cityReadyWallTime > 0
+const authProfileRewardsBeforeCityReady = cityReadyWallTime > 0
   && googleAuthRequestAt > 0 && googleAuthResponseAt > 0
   && profileRequestAt > 0 && profileResponseAt > 0
+  && rewardsRequestAt > 0 && rewardsResponseAt > 0
   && googleAuthRequestAt < cityReadyWallTime
   && googleAuthResponseAt < cityReadyWallTime
   && profileRequestAt < cityReadyWallTime
-  && profileResponseAt < cityReadyWallTime;
-if (!authProfileBeforeCityReady) {
-  throw new Error('Google verification and private profile prefetch must finish before essential city readiness: ' + JSON.stringify({
-    googleAuthRequestAt, googleAuthResponseAt, profileRequestAt, profileResponseAt, cityReadyWallTime
+  && profileResponseAt < cityReadyWallTime
+  && rewardsRequestAt < cityReadyWallTime
+  && rewardsResponseAt < cityReadyWallTime;
+if (!authProfileRewardsBeforeCityReady) {
+  throw new Error('Google verification, private profile and reward prefetch must finish before essential city readiness: ' + JSON.stringify({
+    googleAuthRequestAt, googleAuthResponseAt, profileRequestAt, profileResponseAt,
+    rewardsRequestAt, rewardsResponseAt, cityReadyWallTime
   }));
 }
 const playToGoogleChooserMs = googleChooserAt - playClickedAt;
 const playToAuthCompleteMs = googleAuthResponseAt - playClickedAt;
 const playToProfileCompleteMs = profileResponseAt - playClickedAt;
+const playToRewardsCompleteMs = rewardsResponseAt - playClickedAt;
 const playToCityReadyMs = cityReadyWallTime - playClickedAt;
-stageLog('Google auth and private profile completed before city readiness; city ready at ' + playToCityReadyMs + 'ms after Play');
+stageLog('Google auth, private profile and rewards completed before city readiness; city ready at ' + playToCityReadyMs + 'ms after Play');
 await page.waitForFunction(() => window.__mshinAuthenticated === true, null, { timeout: 45000, polling: 50 });
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
@@ -577,6 +582,7 @@ console.log('[StartupBenchmark] PLAY_TO_NONCE ' + JSON.stringify({ milliseconds:
 console.log('[StartupBenchmark] PLAY_TO_GOOGLE_CHOOSER ' + JSON.stringify({ milliseconds: playToGoogleChooserMs }));
 console.log('[StartupBenchmark] PLAY_TO_AUTH_COMPLETE ' + JSON.stringify({ milliseconds: playToAuthCompleteMs }));
 console.log('[StartupBenchmark] PLAY_TO_PROFILE_COMPLETE ' + JSON.stringify({ milliseconds: playToProfileCompleteMs }));
+console.log('[StartupBenchmark] PLAY_TO_REWARDS_COMPLETE ' + JSON.stringify({ milliseconds: playToRewardsCompleteMs }));
 console.log('[StartupBenchmark] PLAY_TO_CITY_READY ' + JSON.stringify({ milliseconds: playToCityReadyMs }));
 console.log('[StartupBenchmark] PLAY_TO_AUTHENTICATED_CITY ' + JSON.stringify({ milliseconds: playToAuthenticatedCityMs }));
 console.log('[StartupBenchmark] PLAY_TO_INTERACTIVE_CITY ' + JSON.stringify({ milliseconds: playToInteractiveMs, authProfileBeforeCityReady }));
