@@ -9334,7 +9334,9 @@ func _update_city_registration_modal_layout(modal_layer: Control, form_scroll: S
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
 	var safe_margin := 14.0 if viewport_size.x < 520.0 else 22.0
-	var keyboard_height := float(DisplayServer.virtual_keyboard_get_height())
+	var keyboard_height := 0.0
+	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
+		keyboard_height = float(DisplayServer.virtual_keyboard_get_height())
 	var available_height := viewport_size.y
 	# Some Android/Web builds resize the viewport for the keyboard; others
 	# overlay it. Subtract the reported keyboard height only in the latter case.
