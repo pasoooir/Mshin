@@ -11,12 +11,16 @@ func _run() -> void:
 
 	if launcher.is_empty() or account.is_empty() or bootstrap.is_empty():
 		errors.append("Could not read all boot pipeline source files.")
-	if not launcher.contains("requestEarlyGoogleSignIn") or not launcher.contains("mshin-play-trigger"):
-		errors.append("The launcher must send an early authentication trigger from Play.")
-	if not launcher.contains("mshin-play-trigger-ack") or not launcher.contains("window.__mshinPlayTriggerAcknowledged"):
-		errors.append("The launcher must stop retrying after the iframe acknowledges the Play trigger.")
-	if not account.contains("_on_launcher_play_trigger") or not account.contains("mshinPlayTriggerCallback"):
-		errors.append("PlayerAccountManager must receive the top-level Play trigger.")
+	var start_game_index := launcher.find("const startGame")
+	var start_auth_call_index := launcher.find("beginStartupGoogleSignIn();", start_game_index)
+	var nonce_flow_index := launcher.find("const beginStartupGoogleSignIn")
+	var nonce_fetch_index := launcher.find("GOOGLE_AUTH_BASE_URL + '/v1/auth/nonce'", nonce_flow_index)
+	if start_game_index < 0 or start_auth_call_index < start_game_index or nonce_fetch_index < nonce_flow_index:
+		errors.append("The launcher must fetch the Cloudflare nonce directly from Play without waiting for Godot.")
+	if not launcher.contains("mshin-google-boot-auth-response") or not launcher.contains("mshin-google-boot-auth-response-ack"):
+		errors.append("The launcher must deliver the nonce-bound credential with an acknowledged retry.")
+	if not account.contains("_on_launcher_boot_auth_response") or not account.contains("mshinGoogleBootAuthResponseCallback"):
+		errors.append("PlayerAccountManager must accept the launcher credential independently of the first scene load.")
 	var auth_request_index := account.find('_auth_url() + "/v1/auth/google"')
 	var save_wait_index := account.find("if not await _wait_for_save_manager_ready()", auth_request_index)
 	var profile_fetch_index := account.find("fetch_remote_profile()", save_wait_index)
