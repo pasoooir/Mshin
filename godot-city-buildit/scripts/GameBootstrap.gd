@@ -67,8 +67,8 @@ func _restore_city() -> void:
 		tunnel_visual_acceptance = acceptance_query.contains("tunnel_north_acceptance=1") or acceptance_query.contains("tunnel_south_acceptance=1")
 	if tunnel_visual_acceptance and is_instance_valid(world_presentation):
 		var start_acceptance_fleet := Callable(HighwayTrafficManager, "start_initial_fleet")
-		if world_presentation.has_signal("optional_world_ready"):
-			world_presentation.connect("optional_world_ready", start_acceptance_fleet, CONNECT_ONE_SHOT)
+		if world_presentation.has_signal("highway_ready"):
+			world_presentation.connect("highway_ready", start_acceptance_fleet, CONNECT_ONE_SHOT)
 			world_presentation.call_deferred("start_background_presentation")
 		else:
 			HighwayTrafficManager.call_deferred("start_initial_fleet")
