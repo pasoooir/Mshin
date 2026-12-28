@@ -46,8 +46,12 @@ func _run() -> void:
 	var profile_restore_source := account.substr(profile_restore_start, profile_restore_end - profile_restore_start)
 	if sign_in_source.contains("await save_profile_now"):
 		errors.append("The first playable frame must not wait for a player-profile snapshot upload.")
-	if not sign_in_source.contains("await claim_login_rewards()"):
-		errors.append("The server-owned reward balance must be synchronized before the account is revealed.")
+	if sign_in_source.contains("await claim_login_rewards"):
+		errors.append("Login reward network latency must not block the first playable frame.")
+	if not sign_in_source.contains("_apply_prefetched_login_rewards(prefetched_rewards)"):
+		errors.append("Verified launcher-prefetched reward balances must be applied before the account city is revealed.")
+	if not account.contains("call_deferred(\"_claim_login_rewards_background\", player_id)"):
+		errors.append("A failed or unavailable reward prefetch must use a non-blocking fallback claim.")
 	if profile_fetch_source.contains("await save_profile_now") or profile_restore_source.contains("await save_profile_now"):
 		errors.append("Account-scoped local snapshots must be applied immediately and uploaded through the background save queue.")
 	if not sign_in_source.contains("queue_profile_save(guest_snapshot)") or not profile_fetch_source.contains("queue_profile_save(existing_local_snapshot)"):
