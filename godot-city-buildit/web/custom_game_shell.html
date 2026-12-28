@@ -125,8 +125,7 @@
 
       function renderStartupPhase() {
         if (!engineStarted || !startupPhase) return;
-        const completedStages = Math.min(startupPhaseCount, Math.max(0, Math.round(startupPhase.progress * startupPhaseCount / 100)));
-        const currentStage = Math.min(startupPhaseCount, completedStages + 1);
+        const currentStage = Math.max(1, Math.min(startupPhaseCount, Math.ceil(startupPhase.progress * startupPhaseCount / 100)));
         const percent = Math.max(55, Math.min(70, 55 + startupPhase.progress * 0.15));
         phase.textContent = startupPhase.label + ' · Stage ' + currentStage + '/' + startupPhaseCount
           + ' · ' + Math.round(percent) + '% · ' + formatElapsed(performance.now() - startupPhaseStartedAt);
