@@ -100,6 +100,10 @@ func _run_validation() -> void:
 		push_error("Returning accounts must restore their registered city name into the gameplay state.")
 		quit(1)
 		return
+	if not account_manager_source.contains("request_node.process_mode = Node.PROCESS_MODE_ALWAYS"):
+		push_error("Authenticated profile requests must complete while the city-name modal pauses the gameplay tree.")
+		quit(1)
+		return
 	for ui_contract in [
 		"layer = 127",
 		"process_mode = Node.PROCESS_MODE_ALWAYS",
