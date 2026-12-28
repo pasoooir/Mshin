@@ -18,7 +18,9 @@ func _run() -> void:
 	for record in records:
 		if str(record.get("stage", "")) == "test.stage" and bool(record.get("details", {}).get("fixture", false)):
 			found = true
-	var runtime_metrics: Dictionary = report.get("records", [])[0].get("details", {}).get("runtime_metrics", {})
+	var first_record: Dictionary = records[0] if not records.is_empty() else {}
+	var first_details: Dictionary = first_record.get("details", {})
+	var runtime_metrics: Dictionary = first_details.get("runtime_metrics", {})
 	if duration < 0.0 or not found or float(report.get("total_ms", -1.0)) < 0.0:
 		push_error("[StartupProfilerSmoke] Stage duration/report contract failed.")
 		quit(1)
