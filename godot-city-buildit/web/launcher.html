@@ -205,6 +205,20 @@
         pendingGoogleChooser = false;
       };
 
+      const requestEarlyGoogleSignIn = () => {
+        if (!frame || !frame.contentWindow) return;
+        let attempts = 0;
+        const sendPlayTrigger = () => {
+          if (!playStarted || window.__mshinPlayTriggerAcknowledged) return;
+          frame.contentWindow.postMessage({ type: 'mshin-play-trigger' }, location.origin);
+          attempts += 1;
+          // The iframe may still be completing Godot scene startup when Play
+          // is pressed. Retry briefly until its account autoload acknowledges.
+          if (attempts < 30) window.setTimeout(sendPlayTrigger, 100);
+        };
+        sendPlayTrigger();
+      };
+
       const startGame = () => {
         if (playStarted || !frame) return;
         startupTrace('play_started');
@@ -213,6 +227,7 @@
         if (landing) landing.style.display = 'none';
         frame.style.opacity = '1';
         frame.style.pointerEvents = 'auto';
+        requestEarlyGoogleSignIn();
         if (pendingAuthUnavailable) {
           const ui = ensureGoogleSignInOverlay();
           if (ui.subtitle) ui.subtitle.textContent = 'Secure sign-in could not connect. Reload to retry.';
@@ -249,6 +264,11 @@
         if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin) return;
         const request = event.data;
         if (!request || typeof request.type !== 'string') return;
+        if (request.type === 'mshin-play-trigger-ack') {
+          window.__mshinPlayTriggerAcknowledged = true;
+          startupTrace('play_trigger_acknowledged');
+          return;
+        }
         if (request.type === 'mshin-google-nonce-request') {
           const requestId = typeof request.requestId === 'string' ? request.requestId : '';
           if (!/^[0-9]+_[0-9]+$/.test(requestId)) return;
