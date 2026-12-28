@@ -214,7 +214,7 @@ func capture_region_snapshot() -> Dictionary:
 	for building in BuildManager.buildings.values():
 		# The registry is also used by isolated gameplay smoke fixtures. Only
 		# real Building instances belong in a persistent city snapshot.
-		if not is_instance_valid(building) or not building is Building:
+		if not is_instance_valid(building) or not (building is Building):
 			continue
 		if building.status == "constructing":
 			building.update_construction_access_state()
