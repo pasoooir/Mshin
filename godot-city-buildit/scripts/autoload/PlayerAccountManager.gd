@@ -388,8 +388,9 @@ func sign_in_with_google_id_token(
 	# The shared guest city is a one-time migration source, never a template that
 	# every later Google account on this browser can inherit.
 	_mark_guest_city_migration_completed()
-	# Login rewards are claimed after the city is revealed. A reward API roundtrip
-	# must never hold the first interactive frame.
+	var reward_result := await claim_login_rewards()
+	if not bool(reward_result.get("ok", false)):
+		_last_login_reward_error = str(reward_result.get("error", "reward_sync_unavailable"))
 	return true
 
 static func validate_city_name(value: String) -> String:
@@ -449,44 +450,24 @@ func register_city_name(value: String) -> bool:
 		JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 	return true
 
-func _claim_login_rewards_background(expected_player_id: int) -> void:
-	if not is_authenticated() or player_id != expected_player_id:
-		return
-	var result := await claim_login_rewards(expected_player_id)
-	if not bool(result.get("ok", false)) and player_id == expected_player_id:
-		_last_login_reward_error = str(result.get("error", "reward_sync_unavailable"))
-
-func claim_login_rewards(expected_player_id: int = -1) -> Dictionary:
+func claim_login_rewards() -> Dictionary:
 	if not is_authenticated() or _api_base().is_empty():
 		return {"ok": false, "error": "sign_in_required"}
-	var claiming_player_id := player_id
-	if expected_player_id > 0 and expected_player_id != claiming_player_id:
-		return {"ok": false, "error": "session_changed"}
-	var starting_simoleons := EconomyManager.simoleons
-	var starting_sim_cash := EconomyManager.sim_cash
 	var headers := PackedStringArray(["Authorization: Bearer " + access_token])
 	var response := await _request_json(_api_base() + "/v1/rewards/claim", HTTPClient.METHOD_POST, headers, {})
 	if not response.ok:
 		push_warning("Could not claim login rewards: " + response.error)
 		return {"ok": false, "error": response.error}
-	if not is_authenticated() or player_id != claiming_player_id:
-		return {"ok": false, "error": "session_changed"}
 	profile_revision = maxi(profile_revision, int(response.body.get("revision", profile_revision)))
 	_last_login_rewards = response.body.duplicate(true)
 	var balances: Dictionary = response.body.get("balances", {})
-	# Apply the server balance delta to the current wallet. If the player spent
-	# or earned currency while this background request was in flight, that newer
-	# local activity is preserved instead of being overwritten by a stale reply.
-	var simoleons_delta := int(balances.get("simoleons", starting_simoleons)) - starting_simoleons
-	var sim_cash_delta := int(balances.get("sim_cash", starting_sim_cash)) - starting_sim_cash
-	EconomyManager.simoleons = maxi(0, EconomyManager.simoleons + simoleons_delta)
-	EconomyManager.sim_cash = maxi(0, EconomyManager.sim_cash + sim_cash_delta)
+	EconomyManager.simoleons = maxi(0, int(balances.get("simoleons", EconomyManager.simoleons)))
+	EconomyManager.sim_cash = maxi(0, int(balances.get("sim_cash", EconomyManager.sim_cash)))
 	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	EconomyManager.sim_cash_changed.emit(EconomyManager.sim_cash)
-	# Never replace the live city with the reward endpoint's older game_state.
-	# Persist the current local city and let the normal profile queue coalesce it.
-	if has_node("/root/SaveManager") and SaveManager.persistence_ready:
-		SaveManager.save_game()
+	var game_state: Variant = response.body.get("game_state")
+	if game_state is Dictionary:
+		_write_local_game_state(game_state)
 	return response.body
 
 func _activate_session(data: Dictionary, label: String) -> void:
@@ -1077,10 +1058,6 @@ func _complete_google_sign_in(
 			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
 			if not should_show_city_name_onboarding():
 				JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
-			# Reward claiming is idempotent and now runs after the city is visible.
-			# It updates the local economy by the server-reported delta, never by
-			# replacing a city snapshot that the player may already be editing.
-			call_deferred("_claim_login_rewards_background", player_id)
 		_update_google_identity_from_token(id_token)
 		_set_google_auto_sign_in(true)
 		var reward_parts: PackedStringArray = []
@@ -1092,6 +1069,8 @@ func _complete_google_sign_in(
 		if bool(daily.get("granted", false)):
 			reward_parts.append("+%d daily Simoleons" % int(daily.get("simoleons", 0)))
 		var reward_message := " · " + ", ".join(reward_parts) if not reward_parts.is_empty() else ""
+		if reward_parts.is_empty() and not _last_login_reward_error.is_empty():
+			reward_message = " · city saved; reward sync pending"
 		authentication_feedback.emit("Signed in as Mayor #%d%s" % [player_id, reward_message], true)
 		if has_node("/root/SaveManager") and SaveManager.persistence_ready:
 			SaveManager.save_game()
