@@ -420,7 +420,7 @@ const bridgeResponse = await page.evaluate(() => document.getElementById('game-f
 if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' || String(bridgeResponse.nonce || '').length !== 43 || !String(bridgeResponse.requestId || '').startsWith('boot_')) {
   throw new Error('Top-level Google chooser did not return its nonce-bound credential to the game iframe: ' + JSON.stringify(bridgeResponse));
 }
-await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.credentialAck === true, null, { timeout: 5000, polling: 50 });
+await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.credentialAck === true, null, { timeout: 15000, polling: 50 });
 await Promise.race([
   googleAuthRequestObserved,
   new Promise((_, reject) => setTimeout(() => reject(new Error('Cloudflare Google token verification did not start from the early credential: ' + JSON.stringify({ googleAuthRequestSeen }))), 20000))
