@@ -435,6 +435,25 @@ func _run() -> void:
 
 	var original_city_name := str(game_manager.city_name)
 	city_name_input.text = "Discard This Name"
+	await _tap_control(city_name_close)
+	await process_frame
+	if current_scene.find_child("ChangeCityNameDialog", true, false) != null or str(game_manager.city_name) != original_city_name:
+		push_error("[NotificationPreferencesSmoke] The X close action must dismiss registration without changing the active city.")
+		quit(1)
+		return
+	if not hud.settings_overlay.visible:
+		push_error("[NotificationPreferencesSmoke] The X close action must restore the Settings panel.")
+		quit(1)
+		return
+
+	rename_button.pressed.emit()
+	await process_frame
+	city_dialog = current_scene.find_child("ChangeCityNameDialog", true, false) as Control
+	city_name_input = city_dialog.find_child("CityNameInput", true, false) as LineEdit
+	city_name_save = city_dialog.find_child("CityNameSave", true, false) as Button
+	city_name_cancel = city_dialog.find_child("CityNameCancel", true, false) as Button
+	city_validation = city_dialog.find_child("CityNameValidation", true, false) as Label
+	city_name_input.text = "Discard This Name"
 	await _tap_control(city_name_cancel)
 	await process_frame
 	if current_scene.find_child("ChangeCityNameDialog", true, false) != null or str(game_manager.city_name) != original_city_name:
