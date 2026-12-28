@@ -31,40 +31,65 @@ var _last_login_rewards: Dictionary = {}
 var _remote_profile_has_game_state: bool = false
 var _last_auth_error: String = ""
 var _last_login_reward_error: String = ""
-var _launcher_play_callback: Variant
-var _launcher_play_trigger_seen := false
+var _launcher_boot_auth_response_callback: Variant
+var _handled_launcher_auth_request_ids: Dictionary = {}
 
 func _ready() -> void:
 	if not OS.has_feature("web"):
 		return
-	# The top-level launcher owns Play and Google Identity Services. Start the
-	# secure nonce/Google flow on the actual Play gesture while world resources
-	# continue initializing in the Godot iframe.
-	_launcher_play_callback = JavaScriptBridge.create_callback(_on_launcher_play_trigger)
+	# The launcher owns the Play-time nonce fetch and Google chooser so the
+	# authentication network request does not wait for the Godot iframe to
+	# finish importing or entering its first scene. The iframe receives only the
+	# nonce-bound credential and forwards it through the existing Cloudflare
+	# verification path.
+	_launcher_boot_auth_response_callback = JavaScriptBridge.create_callback(_on_launcher_boot_auth_response)
 	var window := JavaScriptBridge.get_interface("window")
-	window.set("mshinPlayTriggerCallback", _launcher_play_callback)
+	window.set("mshinGoogleBootAuthResponseCallback", _launcher_boot_auth_response_callback)
 	JavaScriptBridge.eval("""
 		(function () {
-			if (window.__mshinPlayTriggerListenerInstalled) return;
-			window.__mshinPlayTriggerListenerInstalled = true;
+			if (window.__mshinGoogleBootAuthListenerInstalled) return;
+			window.__mshinGoogleBootAuthListenerInstalled = true;
 			window.addEventListener("message", function (event) {
 				if (event.source !== window.parent || event.origin !== window.location.origin) return;
-				if (!event.data || event.data.type !== "mshin-play-trigger") return;
-				if (typeof window.mshinPlayTriggerCallback === "function") {
-					window.mshinPlayTriggerCallback();
-					window.parent.postMessage({ type: "mshin-play-trigger-ack" }, window.location.origin);
+				if (!event.data || event.data.type !== "mshin-google-boot-auth-response") return;
+				if (typeof window.mshinGoogleBootAuthResponseCallback === "function") {
+					window.mshinGoogleBootAuthResponseCallback(
+						event.data.requestId || "",
+						event.data.nonce || "",
+						typeof event.data.credential === "string" ? event.data.credential : null
+					);
 				}
 			});
 		})();
 	""")
+	window.parent.postMessage({
+		"type": "mshin-auth-preferences",
+		"autoSelect": should_auto_sign_in()
+	}, window.location.origin)
 
-func _on_launcher_play_trigger(_args: Array) -> void:
-	if _launcher_play_trigger_seen:
+func _on_launcher_boot_auth_response(args: Array) -> void:
+	if args.size() < 3:
 		return
-	_launcher_play_trigger_seen = true
-	StartupProfiler.begin_stage("auth.play_to_nonce_ready")
-	if not begin_google_sign_in(should_auto_sign_in()):
-		StartupProfiler.end_stage("auth.play_to_nonce_ready", {"started": false})
+	var request_id := str(args[0])
+	var nonce := str(args[1])
+	var credential := str(args[2]) if args[2] is String else ""
+	var nonce_regex := RegEx.new()
+	nonce_regex.compile("^[A-Za-z0-9_-]{40,60}$")
+	if request_id.is_empty() or nonce_regex.search(nonce) == null:
+		return
+	if _handled_launcher_auth_request_ids.has(request_id):
+		_ack_launcher_boot_auth_response(request_id)
+		return
+	_handled_launcher_auth_request_ids[request_id] = true
+	_google_pending_nonces[nonce] = false
+	_ack_launcher_boot_auth_response(request_id)
+	call_deferred("_complete_google_sign_in", credential, nonce)
+
+func _ack_launcher_boot_auth_response(request_id: String) -> void:
+	var request_id_literal := JSON.stringify(request_id)
+	JavaScriptBridge.eval(
+		"window.parent.postMessage({type:'mshin-google-boot-auth-response-ack',requestId:%s}, window.location.origin);" % request_id_literal
+	)
 
 func _set_google_auto_sign_in(enabled: bool) -> void:
 	var preferences := ConfigFile.new()
