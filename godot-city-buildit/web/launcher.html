@@ -159,8 +159,9 @@
         return googleIdentityPromise;
       };
 
-      // Google Identity Services and its account chooser remain in the top-level launcher.
-      // Godot receives only the nonce-bound credential response and reports readiness.
+      // Google Identity Services and its account chooser remain in the top-level launcher document.
+      // Godot receives the nonce-bound startup credential response and reports readiness; the
+      // legacy mshin-google-auth-request bridge remains for settings and standalone WebGL flows.
       const ensureGoogleSignInOverlay = () => {
         let overlay = document.getElementById('mshin-google-signin-overlay');
         if (overlay) return {
