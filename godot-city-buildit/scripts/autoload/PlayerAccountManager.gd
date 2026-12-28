@@ -37,11 +37,10 @@ var _handled_launcher_auth_request_ids: Dictionary = {}
 func _ready() -> void:
 	if not OS.has_feature("web"):
 		return
-	# The launcher owns the Play-time nonce fetch and Google chooser so the
-	# authentication network request does not wait for the Godot iframe to
-	# finish importing or entering its first scene. The iframe receives only the
-	# nonce-bound credential and forwards it through the existing Cloudflare
-	# verification path.
+	# The launcher owns the Play-time nonce, Google chooser, Cloudflare token
+	# verification and private-profile prefetch. The iframe receives only the
+	# Worker-verified identity/profile payload plus the in-memory Google token
+	# needed for the existing account display-name/avatar extraction.
 	_launcher_boot_auth_response_callback = JavaScriptBridge.create_callback(_on_launcher_boot_auth_response)
 	var window := JavaScriptBridge.get_interface("window")
 	window.set("mshinGoogleBootAuthResponseCallback", _launcher_boot_auth_response_callback)
@@ -58,7 +57,10 @@ func _ready() -> void:
 						window.mshinGoogleBootAuthResponseCallback(
 							event.data.requestId || "",
 							event.data.nonce || "",
-							typeof event.data.credential === "string" ? event.data.credential : null
+							event.data.authResponseJson || "",
+							event.data.profileResponseJson || "",
+							typeof event.data.credential === "string" ? event.data.credential : "",
+							event.data.bootstrapError || ""
 						);
 						window.parent.postMessage({
 							type: "mshin-google-boot-auth-response-ack",
