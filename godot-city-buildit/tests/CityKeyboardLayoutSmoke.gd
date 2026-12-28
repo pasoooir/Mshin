@@ -40,6 +40,10 @@ func _initialize() -> void:
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
 	assert(hud_source.contains("DisplayServer.virtual_keyboard_show("), "City name field must request the native/browser keyboard")
 	assert(hud_source.contains("DisplayServer.virtual_keyboard_get_height()"), "Layout must read the platform-reported keyboard height")
+	assert(hud_source.contains("_city_registration_keyboard_requested_at_ms"), "Settings rename must reserve space before the keyboard opening animation")
+	assert(hud_source.contains("var viewport_size := get_viewport().get_visible_rect().size"), "Settings rename must use the live Godot viewport")
+	assert(hud_source.contains("form_scroll.offset_bottom = -safe_margin - overlay_keyboard_height"), "Settings rename scroll area must end above an overlay keyboard")
+	assert(hud_source.contains("input.focus_exited.connect(_on_city_registration_input_focus_exited.bind("), "Settings rename must release the keyboard reserve after focus leaves the input")
 	assert(hud_source.contains("DisplayServer.virtual_keyboard_hide()"), "Closing the modal must dismiss the virtual keyboard")
 	assert(hud_source.contains("OS.has_feature(\"android\")") and hud_source.contains("OS.has_feature(\"web\")"), "Android and WebGL must remain explicit runtime paths")
 
