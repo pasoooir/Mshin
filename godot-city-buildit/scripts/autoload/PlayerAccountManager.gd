@@ -850,6 +850,8 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 			if is_instance_valid(world_presentation):
 				world_presentation.call_deferred("build_authored_nature_after_restore")
 				world_presentation.call_deferred("start_background_presentation")
+			DayNightWeatherManager.call_deferred("initialize_optional_celestial_visuals")
+			HighwayTrafficManager.call_deferred("start_initial_fleet")
 			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
 			if not should_show_city_name_onboarding():
 				JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
