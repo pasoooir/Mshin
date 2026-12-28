@@ -7417,6 +7417,15 @@ func _run_gameplay_test() -> void:
 	GameManager.level = saved_level
 	_check(not road_system.place_road(Vector2i(20, 20)), "Disconnected road was incorrectly accepted.")
 	_check(not BuildManager.can_place_at(Vector2i(20, 20), "residential_1"), "Building without road access was incorrectly accepted.")
+
+	# Earlier isolated road/service fixtures intentionally clear and sever their
+	# own graphs. Rebuild a deterministic Gateway-connected player street before
+	# exercising real touch placement and the downstream starter-city fixtures.
+	road_system.clear_roads()
+	road_system.seed_starter_access()
+	for access_x in range(2, 18):
+		_check(road_system.place_road(Vector2i(access_x, 0)), "Could not restore the connected starter street before placement tests at x=%d." % access_x)
+	_check(road_system.is_road_connected_to_gateway(Vector2i(2, 0)) and road_system.is_player_city_road_cell(Vector2i(2, 0)), "Placement fixtures require a player-built road connected to the Gateway.")
 	_test_drag_gestures_do_not_place()
 
 	BuildManager.select_building("residential_1")
