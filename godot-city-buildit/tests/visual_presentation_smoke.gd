@@ -266,8 +266,8 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Landmark district must not generate vegetation meshes")
 		get_tree().quit(1)
 		return
-	if not world_source_for_landmarks.contains("HighwayLandmarkDistrictScript.build(self)"):
-		push_error("[VisualPresentationSmoke] The landmark district must be integrated into the live world presentation")
+	if not world_source_for_landmarks.contains('load("res://scripts/world/HighwayLandmarkDistrict.gd")') or not world_source_for_landmarks.contains('landmark_script.call("build", self)'):
+		push_error("[VisualPresentationSmoke] The landmark district must be lazy-loaded and integrated into the live world presentation")
 		get_tree().quit(1)
 		return
 	var highway_west_clear_edge := HighwaySystemScript.HIGHWAY_CENTER_X - HighwaySystemScript.CARRIAGEWAY_OFFSET - HighwaySystemScript.CARRIAGEWAY_WIDTH * 0.5 - HighwaySystemScript.SHOULDER_WIDTH
