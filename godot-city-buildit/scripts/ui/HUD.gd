@@ -4147,7 +4147,10 @@ func _route_native_ui_touch(event: InputEvent) -> bool:
 			_native_ui_touch_scrolls[touch_index] = target as ScrollContainer if target is ScrollContainer else _find_native_ui_scroll_ancestor(target)
 			_native_ui_touch_dragged[touch_index] = false
 			if target is LineEdit:
-				(target as LineEdit).grab_focus()
+				var line_edit := target as LineEdit
+				line_edit.focus_mode = Control.FOCUS_ALL
+				line_edit.grab_focus()
+				line_edit.select_all()
 			return true
 		if _native_ui_touch_excluded.has(touch_index):
 			_native_ui_touch_excluded.erase(touch_index)
@@ -9099,7 +9102,9 @@ func _show_change_city_name() -> void:
 	if is_instance_valid(existing_modal):
 		var existing_input := existing_modal.find_child("CityNameInput", true, false) as LineEdit
 		if is_instance_valid(existing_input):
+			existing_input.focus_mode = Control.FOCUS_ALL
 			existing_input.grab_focus()
+			existing_input.select_all()
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
 	var compact_landscape := viewport_size.x > viewport_size.y and viewport_size.y < 560.0
