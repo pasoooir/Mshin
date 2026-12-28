@@ -63,10 +63,12 @@ func _restore_city() -> void:
 	# presentation/fleet path only for those explicit CI camera query modes.
 	var tunnel_visual_acceptance := false
 	var sky_visual_acceptance := false
+	var highway_visual_acceptance := false
 	if OS.has_feature("web"):
 		var acceptance_query := str(JavaScriptBridge.eval("window.location.search"))
 		tunnel_visual_acceptance = acceptance_query.contains("tunnel_north_acceptance=1") or acceptance_query.contains("tunnel_south_acceptance=1")
 		sky_visual_acceptance = acceptance_query.contains("mshin_sky_acceptance=1")
+		highway_visual_acceptance = acceptance_query.contains("highway_acceptance=1")
 	if sky_visual_acceptance:
 		# The sky acceptance reload simulates an already-authenticated view;
 		# initialize the same optional moon/star visuals normally started after
@@ -79,6 +81,13 @@ func _restore_city() -> void:
 			world_presentation.call_deferred("start_background_presentation")
 		else:
 			HighwayTrafficManager.call_deferred("start_initial_fleet")
+	elif highway_visual_acceptance and is_instance_valid(world_presentation):
+		# Each browser acceptance view is a fresh WebGL session. Recreate the
+		# same deferred motorway scene and traffic that a successful account
+		# callback starts in production, so lighting telemetry exists before
+		# the highway camera assertions run.
+		world_presentation.call_deferred("start_background_presentation")
+		HighwayTrafficManager.call_deferred("start_initial_fleet")
 	elif not OS.has_feature("web") and DisplayServer.get_name() != "headless":
 		world_presentation.call_deferred("build_authored_nature_after_restore")
 		world_presentation.call_deferred("start_background_presentation")
