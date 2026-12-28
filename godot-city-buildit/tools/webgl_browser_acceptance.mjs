@@ -119,7 +119,11 @@ let nonceRequestAt = 0;
 let playClickedAt = 0;
 let nonceBeforeCityReady = false;
 let googleAuthRequestSeen = false;
+let googleAuthRequestAt = 0;
+let googleAuthResponseAt = 0;
 let profileRequestSeen = false;
+let profileRequestAt = 0;
+let profileResponseAt = 0;
 let markNonceRequestSeen;
 let markGoogleAuthRequestSeen;
 let markProfileRequestSeen;
@@ -164,6 +168,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
   }
   if (url.pathname === '/v1/auth/google' && request.method() === 'POST') {
     googleAuthRequestSeen = true;
+    googleAuthRequestAt = Date.now();
     markGoogleAuthRequestSeen();
     const payload = request.postDataJSON();
     if (payload?.id_token !== 'synthetic-google-id-token' || payload?.nonce !== 'B'.repeat(43)) {
@@ -175,17 +180,29 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
       headers: corsHeaders,
       body: JSON.stringify({ user_id: 100001, access_token: 'synthetic-mshin-test-token', token_type: 'Bearer', expires_in: 86400 })
     });
+    googleAuthResponseAt = Date.now();
     return;
   }
-  if (url.pathname.startsWith('/v1/') && request.method() === 'GET') {
+  if (url.pathname === '/v1/profile' && request.method() === 'GET') {
     profileRequestSeen = true;
+    profileRequestAt = Date.now();
     markProfileRequestSeen();
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       headers: corsHeaders,
-      body: JSON.stringify({ user_id: 100001, revision: 0, city_name: 'Acceptance City', game_state: null })
+      body: JSON.stringify({
+        schema_version: 1,
+        user_id: 100001,
+        revision: 0,
+        created_at: '2026-12-28T00:00:00.000Z',
+        updated_at: '2026-12-28T00:00:00.000Z',
+        market_account: null,
+        city_name: 'Acceptance City',
+        game_state: null
+      })
     });
+    profileResponseAt = Date.now();
     return;
   }
   if (url.pathname.startsWith('/v1/') && request.method() === 'PUT') {
@@ -197,12 +214,17 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
     });
     return;
   }
-  if (url.pathname.startsWith('/v1/rewards/') && request.method() === 'POST') {
+  if (url.pathname === '/v1/rewards/claim' && request.method() === 'POST') {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       headers: corsHeaders,
-      body: JSON.stringify({ revision: 1, balances: {}, rewards: [] })
+      body: JSON.stringify({
+        revision: 1,
+        balances: { simoleons: 0, sim_cash: 0 },
+        welcome: { granted: false },
+        daily: { granted: false }
+      })
     });
     return;
   }
