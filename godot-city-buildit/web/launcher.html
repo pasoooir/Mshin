@@ -214,7 +214,7 @@
           attempts += 1;
           // The iframe may still be completing Godot scene startup when Play
           // is pressed. Retry briefly until its account autoload acknowledges.
-          if (attempts < 30) window.setTimeout(sendPlayTrigger, 100);
+          if (attempts < 600) window.setTimeout(sendPlayTrigger, 100);
         };
         sendPlayTrigger();
       };
