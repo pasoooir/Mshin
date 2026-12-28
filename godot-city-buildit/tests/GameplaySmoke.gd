@@ -7025,7 +7025,7 @@ func _run_gameplay_test() -> void:
 	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") == "1":
 		# The factory panel capture is a visual-only acceptance path. Use the
 		# already-restored city and exit before unrelated gameplay simulation tests.
-		var capture_factory := _find_building("industrial_1")
+		var capture_factory: Building = _find_building("industrial_1") as Building
 		if not is_instance_valid(capture_factory):
 			push_error("[FactoryVisualAcceptance] Could not find the completed Metal supplier factory.")
 			get_tree().quit(1)
