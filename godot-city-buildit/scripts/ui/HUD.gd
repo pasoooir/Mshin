@@ -9305,13 +9305,20 @@ func _city_name_input_style(focused: bool) -> StyleBoxFlat:
 
 
 func _close_city_registration_modal(modal_layer: Control) -> void:
-	DisplayServer.virtual_keyboard_hide()
+	_hide_city_registration_keyboard()
 	if is_instance_valid(modal_layer):
 		modal_layer.queue_free()
 	# The Settings panel is intentionally suspended while the registration
 	# layer is active, so it cannot intercept touch or pointer input.
 	if is_instance_valid(settings_overlay):
 		settings_overlay.show()
+
+
+func _hide_city_registration_keyboard() -> void:
+	# Headless/Desktop display servers do not expose a virtual keyboard. Avoid
+	# issuing unsupported display-server calls outside mobile/Web runtimes.
+	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
+		DisplayServer.virtual_keyboard_hide()
 
 
 func _refresh_city_registration_modal_after_keyboard(modal_layer: Control, form_scroll: ScrollContainer, center: CenterContainer, panel: PanelContainer, panel_style: StyleBoxFlat, input: LineEdit) -> void:
@@ -9390,7 +9397,7 @@ func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: 
 			status_label.text = "City name saved locally, but the profile snapshot could not be prepared."
 	else:
 		status_label.text = "City name saved on this device. Sign in with Google to sync it across devices."
-	DisplayServer.virtual_keyboard_hide()
+	_hide_city_registration_keyboard()
 	modal_layer.queue_free()
 	if is_instance_valid(settings_overlay):
 		settings_overlay.show()
