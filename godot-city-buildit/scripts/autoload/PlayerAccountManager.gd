@@ -62,10 +62,10 @@ func _ready() -> void:
 			});
 		})();
 	""")
-	window.parent.postMessage({
-		"type": "mshin-auth-preferences",
-		"autoSelect": should_auto_sign_in()
-	}, window.location.origin)
+	var auto_select_literal := "true" if should_auto_sign_in() else "false"
+	JavaScriptBridge.eval(
+		"window.parent.postMessage({type:'mshin-auth-preferences',autoSelect:%s}, window.location.origin);" % auto_select_literal
+	)
 
 func _on_launcher_boot_auth_response(args: Array) -> void:
 	if args.size() < 3:
