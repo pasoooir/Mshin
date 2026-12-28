@@ -373,12 +373,13 @@ func _run() -> void:
 	rename_button.pressed.emit()
 	await process_frame
 	var city_dialog := current_scene.find_child("ChangeCityNameDialog", true, false) as Control
-	if city_dialog == null or city_dialog.get_parent() != hud:
-		push_error("[NotificationPreferencesSmoke] City registration modal must open as a HUD-root layer above Settings.")
+	var city_modal_canvas := city_dialog.get_parent() as CanvasLayer if city_dialog != null else null
+	if city_dialog == null or city_modal_canvas == null or city_modal_canvas.layer != 127:
+		push_error("[NotificationPreferencesSmoke] City registration must use a dedicated topmost CanvasLayer above every gameplay and Settings window.")
 		quit(1)
 		return
-	if hud.settings_overlay.visible:
-		push_error("[NotificationPreferencesSmoke] Settings must be suspended while city registration owns input.")
+	if hud.settings_overlay.visible or not paused:
+		push_error("[NotificationPreferencesSmoke] Settings must be hidden and the underlying game tree paused while city registration owns input.")
 		quit(1)
 		return
 	var city_form_scroll := city_dialog.find_child("CityNameFormScroll", true, false) as ScrollContainer
@@ -391,7 +392,7 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] City registration must expose a full-card scroll area, editable input, validation, X close and Save/Cancel actions.")
 		quit(1)
 		return
-	if city_form_scroll.get_parent() != city_dialog or city_name_close.custom_minimum_size.x < 40.0:
+	if city_dialog.mouse_filter != Control.MOUSE_FILTER_STOP or city_modal_canvas.layer != 127 or city_form_scroll.get_parent() != city_dialog or city_name_close.custom_minimum_size.x < 40.0:
 		push_error("[NotificationPreferencesSmoke] The complete registration card must scroll inside the modal and provide a practical close hit target.")
 		quit(1)
 		return
@@ -428,6 +429,9 @@ func _run() -> void:
 		"modal_layer.resized.connect(_update_city_registration_modal_layout.bind(",
 		"form_scroll.ensure_control_visible(input)",
 		"close_button.pressed.connect(_close_city_registration_modal.bind(modal_layer))",
+		"modal_canvas_layer.layer = 127",
+		"get_tree().paused = true",
+		"func _release_city_registration_modal_state() -> void:",
 		"DisplayServer.virtual_keyboard_hide()"
 	]:
 		if not hud_source.contains(responsive_contract):
@@ -443,8 +447,8 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] The X close action must dismiss registration without changing the active city.")
 		quit(1)
 		return
-	if not hud.settings_overlay.visible:
-		push_error("[NotificationPreferencesSmoke] The X close action must restore the Settings panel.")
+	if not hud.settings_overlay.visible or paused:
+		push_error("[NotificationPreferencesSmoke] The X close action must restore Settings and unpause the underlying scene.")
 		quit(1)
 		return
 
@@ -462,8 +466,8 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] Cancel must close registration without changing the active city.")
 		quit(1)
 		return
-	if not hud.settings_overlay.visible:
-		push_error("[NotificationPreferencesSmoke] Cancel must restore the Settings panel.")
+	if not hud.settings_overlay.visible or paused:
+		push_error("[NotificationPreferencesSmoke] Cancel must restore Settings and unpause the underlying scene.")
 		quit(1)
 		return
 
@@ -527,8 +531,8 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] Successful city registration must close the modal.")
 		quit(1)
 		return
-	if not hud.settings_overlay.visible:
-		push_error("[NotificationPreferencesSmoke] Successful registration must restore the Settings panel.")
+	if not hud.settings_overlay.visible or paused:
+		push_error("[NotificationPreferencesSmoke] Successful registration must restore Settings and unpause the underlying scene.")
 		quit(1)
 		return
 
