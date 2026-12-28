@@ -375,20 +375,17 @@ await page.evaluate(() => {
     requests: []
   };
   window.addEventListener('message', event => {
-    if (event.data?.type === 'mshin-google-auth-request') {
-      window.__mshinGoogleBridgeDiagnostics.requests.push({
-        sourceMatches: event.source === frame.contentWindow,
-        origin: event.origin,
-        expectedOrigin: location.origin,
-        clientId: event.data.clientId,
-        nonceLength: String(event.data.nonce || '').length
-      });
+    if (event.data?.type === 'mshin-google-boot-auth-response-ack') {
+      window.__mshinGoogleBridgeDiagnostics.credentialAck = event.source === frame.contentWindow
+        && event.origin === location.origin
+        && typeof event.data.requestId === 'string'
+        && event.data.requestId.length > 0;
     }
   });
   frame.contentWindow.__mshinGoogleBridgeResult = null;
   frame.contentWindow.addEventListener('message', event => {
     if (event.source !== frame.contentWindow.parent || event.origin !== location.origin) return;
-    if (event.data?.type === 'mshin-google-auth-response') {
+    if (event.data?.type === 'mshin-google-boot-auth-response') {
       frame.contentWindow.__mshinGoogleBridgeResult = event.data;
     }
   });
@@ -420,9 +417,10 @@ await page.waitForFunction(() => {
   return frame?.contentWindow?.__mshinGoogleBridgeResult?.credential === 'synthetic-google-id-token';
 }, null, { timeout: 15000, polling: 100 });
 const bridgeResponse = await page.evaluate(() => document.getElementById('game-frame')?.contentWindow?.__mshinGoogleBridgeResult);
-if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' || String(bridgeResponse.nonce || '').length !== 43) {
+if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' || String(bridgeResponse.nonce || '').length !== 43 || !String(bridgeResponse.requestId || '').startsWith('boot_')) {
   throw new Error('Top-level Google chooser did not return its nonce-bound credential to the game iframe: ' + JSON.stringify(bridgeResponse));
 }
+await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.credentialAck === true, null, { timeout: 5000, polling: 50 });
 await Promise.race([
   googleAuthRequestObserved,
   new Promise((_, reject) => setTimeout(() => reject(new Error('Cloudflare Google token verification did not start from the early credential: ' + JSON.stringify({ googleAuthRequestSeen }))), 20000))
