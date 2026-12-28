@@ -364,6 +364,22 @@ if (earlyChooserState.cityReady || !earlyChooserState.buttonVisible || earlyChoo
   throw new Error('Google chooser must be ready while the city is loading, without granting game fullscreen before authentication: ' + JSON.stringify(earlyChooserState));
 }
 stageLog('Google account chooser became available before essential city geometry was ready');
+// The launcher retries delivery while Godot imports the project. Verify that
+// the account autoload has installed its secure message receiver before
+// exercising the credential hand-off; this does not delay the visible chooser.
+await page.waitForFunction(() => {
+  const frame = document.getElementById('game-frame');
+  return frame?.contentWindow?.__mshinGoogleBootAuthListenerInstalled === true
+    && typeof frame.contentWindow.mshinGoogleBootAuthResponseCallback === 'function';
+}, null, { timeout: 45000, polling: 100 });
+const authBridgeReadyState = await page.evaluate(() => {
+  const frame = document.getElementById('game-frame');
+  return {
+    listenerInstalled: frame?.contentWindow?.__mshinGoogleBootAuthListenerInstalled === true,
+    callbackType: typeof frame?.contentWindow?.mshinGoogleBootAuthResponseCallback
+  };
+});
+stageLog('Godot secure credential receiver is ready: ' + JSON.stringify(authBridgeReadyState));
 // Verify that the actual Google button is tappable while the game is still
 // hidden, and that its nonce-bound credential returns to the requesting iframe.
 await page.evaluate(() => {
