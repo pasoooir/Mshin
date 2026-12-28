@@ -21,6 +21,7 @@ var _startup_stage_started_msec := 0
 var _startup_completed_phase_count := 0
 signal world_geometry_ready
 signal presentation_ready
+signal optional_world_ready
 var _permanent_highway_centerline := PackedVector3Array()
 
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
@@ -154,6 +155,7 @@ func _build_optional_world_scenery() -> void:
 	_build_sunlight()
 	StartupProfiler.end_stage("world.ship_and_lighting")
 	_optional_world_ready = true
+	optional_world_ready.emit()
 	_try_mark_presentation_ready()
 
 
