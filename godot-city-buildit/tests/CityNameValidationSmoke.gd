@@ -48,7 +48,9 @@ func _run_validation() -> void:
 		"input.select_all()",
 		"await PlayerAccountManager.register_city_name(next_name)",
 		"PlayerAccountManager.city_name_updated.connect(_on_city_name_updated)",
-		"previous_save_json"
+		"previous_save_json",
+		"previous_save_exists",
+		"DirAccess.remove_absolute"
 	]:
 		if not hud_contract_source.contains(required_contract):
 			push_error("City-name edit/save contract is missing: " + required_contract)
