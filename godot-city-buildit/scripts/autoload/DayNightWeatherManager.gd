@@ -239,7 +239,7 @@ func initialize_optional_celestial_visuals() -> void:
 	if celestial_script == null:
 		push_warning("[DayNightWeatherManager] Celestial visuals could not be loaded after city reveal.")
 		return
-	_celestial_visuals = celestial_script.new()
+	_celestial_visuals = celestial_script.new() as Node
 	_celestial_visuals.name = "CelestialVisuals"
 	_scene_root.add_child(_celestial_visuals)
 	_celestial_visuals.call("configure", _scene_root)
@@ -577,7 +577,7 @@ func _apply_weather_effects(weather: String) -> void:
 		if weather_script == null:
 			push_warning("[DayNightWeatherManager] Weather effects could not be loaded.")
 			return
-		_weather_effects = weather_script.new()
+		_weather_effects = weather_script.new() as Node
 		_weather_effects.name = "WeatherEffects"
 		_scene_root.add_child(_weather_effects)
 		_weather_effects.call("configure", _scene_root, _environment)
