@@ -19,9 +19,11 @@ func _run() -> void:
 		errors.append("The launcher must fetch the Cloudflare nonce directly from Play without waiting for Godot.")
 	var launcher_auth_verify_index := launcher.find("GOOGLE_AUTH_BASE_URL + '/v1/auth/google'")
 	var launcher_profile_fetch_index := launcher.find("GOOGLE_AUTH_BASE_URL + '/v1/profile'")
+	var launcher_rewards_fetch_index := launcher.find("GOOGLE_AUTH_BASE_URL + '/v1/rewards/claim'")
 	var boot_response_post_index := launcher.find("type: 'mshin-google-boot-auth-response'")
-	if launcher_auth_verify_index < 0 or launcher_profile_fetch_index <= launcher_auth_verify_index or boot_response_post_index <= launcher_profile_fetch_index:
-		errors.append("The launcher must verify the Google token and prefetch the private profile before handing the result to Godot.")
+	if launcher_auth_verify_index < 0 or launcher_profile_fetch_index <= launcher_auth_verify_index
+		or launcher_rewards_fetch_index <= launcher_profile_fetch_index or boot_response_post_index <= launcher_rewards_fetch_index:
+		errors.append("The launcher must verify Google, prefetch the private profile and bounded reward state before handing off to Godot.")
 	if not launcher.contains("mshin-google-boot-auth-response") or not launcher.contains("mshin-google-boot-auth-response-ack"):
 		errors.append("The launcher must deliver the verified bootstrap payload with an acknowledged retry.")
 	if not account.contains("_on_launcher_boot_auth_response") or not account.contains("mshinGoogleBootAuthResponseCallback"):
@@ -33,8 +35,8 @@ func _run() -> void:
 		errors.append("The legacy Google verification path must retain its secure Worker exchange before local-save activation.")
 	if profile_apply_index <= save_wait_index:
 		errors.append("A prefetched private profile must only be applied after the guest-save readiness boundary.")
-	if not account.contains("prefetched_auth_response") or not account.contains("prefetched_profile"):
-		errors.append("PlayerAccountManager must accept and validate the launcher's preverified identity/profile payload.")
+	if not account.contains("prefetched_auth_response") or not account.contains("prefetched_profile") or not account.contains("prefetched_rewards"):
+		errors.append("PlayerAccountManager must accept and validate the launcher's preverified identity/profile/reward payload.")
 	var sign_in_start := account.find("func sign_in_with_google_id_token")
 	var sign_in_end := account.find("static func validate_city_name", sign_in_start)
 	var sign_in_source := account.substr(sign_in_start, sign_in_end - sign_in_start)
