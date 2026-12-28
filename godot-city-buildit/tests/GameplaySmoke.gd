@@ -7024,6 +7024,7 @@ func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
 
 func _run_gameplay_test() -> void:
 	print("[GameplaySmokeTrace] ENTER _run_gameplay_test")
+	var ui_capture_only := _is_ui_capture_only()
 	await get_tree().process_frame
 	# Gameplay smoke validates the city-ready boundary. Optional world scenery
 	# runs independently and is covered by the dedicated presentation smoke tests.
@@ -7070,7 +7071,8 @@ func _run_gameplay_test() -> void:
 	_test_recipe_dependency_graph_validation()
 	_test_storage_and_production_chain()
 	_test_production_queue_stress()
-	_test_fire_hazard_state_machine()
+	if not ui_capture_only:
+		_test_fire_hazard_state_machine()
 	_test_immigration_coefficients()
 	_test_camera_inertia_math()
 	await _test_account_profile_restore_isolation()
@@ -7094,7 +7096,7 @@ func _run_gameplay_test() -> void:
 	_check(camera_rig != null and is_equal_approx(float(camera_rig.get("world_min_x")), -420.0) and is_equal_approx(float(camera_rig.get("world_max_x")), 1100.0) and is_equal_approx(float(camera_rig.get("world_min_z")), -320.0) and is_equal_approx(float(camera_rig.get("world_max_z")), 320.0), "The city camera must expose full rectangular pan bounds across inland land and offshore water.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/CoastalWater") != null, "Coastal water was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/BuildablePlotGrid") != null, "Buildable plot grid was not generated.")
-	var is_ui_capture := OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") == "1" or OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") == "1" or OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1"
+	var is_ui_capture := ui_capture_only
 	if not is_ui_capture:
 		_check(world != null and world.get_node_or_null("WorldPresentation/CoastalHighway") != null, "Coastal highway was not generated.")
 		_check(world != null and world.get_node_or_null("WorldPresentation/HighwayLighting") == null, "Motorway lighting nodes must not be generated.")
@@ -7139,8 +7141,10 @@ func _run_gameplay_test() -> void:
 	_test_road_gateway_connectivity(road_system)
 	_test_building_access_on_both_frontages(road_system)
 	_test_road_traffic_capacity(road_system)
-	await _test_gateway_vehicle_route(road_system)
-	await _test_traffic_lane_rules_and_emergency_fleet(road_system)
+	if not ui_capture_only:
+		await _test_gateway_vehicle_route(road_system)
+	if not ui_capture_only:
+		await _test_traffic_lane_rules_and_emergency_fleet(road_system)
 	_test_traffic_pedestrian_round_trip_contract(road_system)
 	var starter_road_count: int = road_system.get_road_count()
 	_check(starter_road_count == 50, "Starter highway connector should contain 50 connected free road tiles.")
@@ -7151,11 +7155,12 @@ func _run_gameplay_test() -> void:
 
 	# These service and gameplay fixtures create buildings only after the test
 	# city has an actual player-built street connected to the Gateway.
-	_test_sewage_service_happiness()
-	_test_waste_service_happiness()
-	_test_power_water_gateway_access()
-	_test_emergency_service_tier_happiness()
-	_test_power_water_coverage_preview()
+	if not ui_capture_only:
+		_test_sewage_service_happiness()
+		_test_waste_service_happiness()
+		_test_power_water_gateway_access()
+		_test_emergency_service_tier_happiness()
+		_test_power_water_coverage_preview()
 
 	# Service fixtures use isolated road graphs. Rebuild one continuous city
 	# street before the topology checks so the x=18 endpoint is truly connected.
