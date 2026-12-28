@@ -338,6 +338,23 @@ if (!nonceRequestSeen || playToNonceMs < 0 || playToNonceMs > 15000 || !nonceBef
   }));
 }
 stageLog('Google nonce request started ' + playToNonceMs + 'ms after Play while city resources were still loading');
+releaseNonceResponse();
+await page.waitForFunction(() => !!document.querySelector('#mshin-google-render-button button'), null, { timeout: 15000, polling: 50 });
+const earlyChooserState = await page.evaluate(() => {
+  const frame = document.getElementById('game-frame');
+  const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+  const overlay = document.getElementById('mshin-google-signin-overlay');
+  return {
+    cityReady: history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100),
+    buttonVisible: Boolean(document.querySelector('#mshin-google-render-button button')),
+    subtitle: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent ?? null,
+    ariaBusy: overlay?.getAttribute('aria-busy') ?? null
+  };
+});
+if (earlyChooserState.cityReady || !earlyChooserState.buttonVisible || earlyChooserState.ariaBusy !== 'false') {
+  throw new Error('Google chooser must be ready while the city is still loading: ' + JSON.stringify(earlyChooserState));
+}
+stageLog('Google account chooser became available before essential city geometry was ready');
 try {
   await page.waitForFunction(() => {
     const frame = document.getElementById('game-frame');
@@ -346,6 +363,8 @@ try {
     return history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100)
       && frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow') === '70'
       && !!overlay && overlay.getAttribute('role') === 'dialog'
+      && overlay.getAttribute('aria-busy') === 'false'
+      && !!overlay.querySelector('#mshin-google-render-button button')
       && frame?.style.opacity === '1';
   }, null, { timeout: 30000, polling: 100 });
 } catch (error) {
@@ -373,8 +392,8 @@ try {
 const initialOverlayState = await page.evaluate(() => ({
   subtitle: document.querySelector('#mshin-google-signin-subtitle')?.textContent ?? null
 }));
-if (initialOverlayState.subtitle !== 'Preparing secure Google sign-in…') {
-  throw new Error('Login placeholder changed before the nonce response was released: ' + JSON.stringify(initialOverlayState));
+if (initialOverlayState.subtitle !== 'Choose a Google account to save and sync your city') {
+  throw new Error('The early Google chooser must remain available at the city-readiness boundary: ' + JSON.stringify(initialOverlayState));
 }
 await Promise.race([
   nonceRequestObserved,
@@ -389,6 +408,8 @@ const initialLoginTiming = await page.evaluate(() => {
     progress: frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow'),
     overlay: !!overlay,
     placeholder: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent,
+    ariaBusy: overlay?.getAttribute('aria-busy') ?? null,
+    buttonVisible: Boolean(overlay?.querySelector('#mshin-google-render-button button')),
     iframeOpacity: frame?.style.opacity,
     allowFullscreen: frame?.allowFullscreen,
     allow: frame?.getAttribute('allow') || '',
@@ -397,16 +418,14 @@ const initialLoginTiming = await page.evaluate(() => {
   };
 });
 if (!initialLoginTiming.cityReady || initialLoginTiming.progress !== '70' || !initialLoginTiming.overlay
-    || initialLoginTiming.placeholder !== 'Preparing secure Google sign-in…'
+    || initialLoginTiming.placeholder !== 'Choose a Google account to save and sync your city'
+    || initialLoginTiming.ariaBusy !== 'false' || !initialLoginTiming.buttonVisible
     || initialLoginTiming.iframeOpacity !== '1' || initialLoginTiming.allowFullscreen !== false
     || !initialLoginTiming.allow.split(';').map(value => value.trim()).includes("fullscreen 'none'")
     || initialLoginTiming.fullscreenElement !== 'html' || !initialLoginTiming.landscape || !nonceRequestSeen || !nonceBeforeCityReady || playToNonceMs > 15000) {
   throw new Error('Login surface was not revealed over the visible intro splash at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
 }
-stageLog('login surface displayed immediately after city resources completed; nonce response is deliberately held');
-releaseNonceResponse();
-await page.waitForFunction(() => !!document.querySelector('#mshin-google-render-button button'), null, { timeout: 15000, polling: 50 });
-stageLog('Google account chooser became available after secure nonce initialization');
+stageLog('city readiness reached with the Google chooser already available from the Play-triggered authentication flow');
 // Verify that the actual Google button is tappable while the game is still
 // hidden, and that its nonce-bound credential returns to the requesting iframe.
 await page.evaluate(() => {
