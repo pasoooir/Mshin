@@ -7,12 +7,14 @@ func _initialize() -> void:
 	assert(overlay_layout.keyboard_visible, "IME overlay must be detected")
 	assert(overlay_layout.landscape_ime_layout, "Landscape form must use the left app-owned column")
 	assert(is_equal_approx(overlay_layout.available_height, 410.0), "Overlay IME height must be excluded from available form height")
+	assert(is_equal_approx(overlay_layout.overlay_keyboard_height, 310.0), "Overlay IME height must be removed from the scroll viewport")
 	assert(overlay_layout.form_width < 600.0 and overlay_layout.form_width > 300.0, "Landscape form width must adapt to the viewport")
 
 	var resize_layout := Layout.calculate(Vector2(1280, 410), Vector2(1280, 720), 0.0, true, 22.0)
 	assert(resize_layout.keyboard_visible, "Resize-mode IME must be detected from the reduced viewport")
 	assert(resize_layout.landscape_ime_layout, "Resize-mode landscape form must remain in the left column")
 	assert(is_equal_approx(resize_layout.available_height, 410.0), "Resize-mode viewport height must not be reduced twice")
+	assert(is_equal_approx(resize_layout.overlay_keyboard_height, 0.0), "Resize-mode IME height must not be subtracted from the scroll viewport")
 
 	var dismissed_layout := Layout.calculate(Vector2(1280, 720), Vector2(1280, 720), 0.0, true, 22.0)
 	assert(not dismissed_layout.keyboard_visible, "Dismissed IME must restore normal layout")
