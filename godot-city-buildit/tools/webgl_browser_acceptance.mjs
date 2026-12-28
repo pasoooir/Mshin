@@ -115,9 +115,15 @@ page.on('requestfailed', request => console.log('[desktop request failed] ' + re
 stageLog('navigating to launcher');
 let releaseNonceResponse;
 let nonceRequestSeen = false;
+let googleAuthRequestSeen = false;
+let profileRequestSeen = false;
 let markNonceRequestSeen;
+let markGoogleAuthRequestSeen;
+let markProfileRequestSeen;
 const nonceResponseGate = new Promise(resolve => { releaseNonceResponse = resolve; });
 const nonceRequestObserved = new Promise(resolve => { markNonceRequestSeen = resolve; });
+const googleAuthRequestObserved = new Promise(resolve => { markGoogleAuthRequestSeen = resolve; });
+const profileRequestObserved = new Promise(resolve => { markProfileRequestSeen = resolve; });
 // The browser acceptance suite runs on a loopback origin, while production
 // auth intentionally allows only the published game origin. Keep production
 // CORS strict and isolate this test with deterministic Worker API fixtures.
@@ -152,6 +158,8 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
     return;
   }
   if (url.pathname === '/v1/auth/google' && request.method() === 'POST') {
+    googleAuthRequestSeen = true;
+    markGoogleAuthRequestSeen();
     const payload = request.postDataJSON();
     if (payload?.id_token !== 'synthetic-google-id-token' || payload?.nonce !== 'B'.repeat(43)) {
       throw new Error('Google auth fixture received an unexpected credential payload');
@@ -395,7 +403,11 @@ const bridgeResponse = await page.evaluate(() => document.getElementById('game-f
 if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' || String(bridgeResponse.nonce || '').length !== 43) {
   throw new Error('Top-level Google chooser did not return its nonce-bound credential to the game iframe: ' + JSON.stringify(bridgeResponse));
 }
-stageLog('Google button tap and nonce-bound iframe credential bridge verified before city reveal');
+await Promise.race([
+  Promise.all([googleAuthRequestObserved, profileRequestObserved]),
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Synthetic Google auth did not complete its Worker auth and profile requests: ' + JSON.stringify({ googleAuthRequestSeen, profileRequestSeen })), 20000))
+]);
+stageLog('Google credential accepted by the isolated Worker fixture and player profile restored with CORS headers');
 // CI continues with a synthetic authenticated event after proving the real
 // launcher gate and the same-origin Google credential message boundary.
 await page.evaluate(() => {
