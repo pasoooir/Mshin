@@ -42,13 +42,20 @@ test("registers a city name and atomically reserves it for one player", async ()
   assert.equal(files.has("players/100002.json"), false);
 });
 
-test("allows an idempotent retry by the same player but prevents renaming", async () => {
-  const { coordinator } = createCoordinator();
+test("allows a player to rename their city and atomically releases the old unique name", async () => {
+  const { coordinator, files } = createCoordinator();
   assert.equal((await register(coordinator, 100001, "Mshin 2040")).status, 200);
   assert.equal((await register(coordinator, 100001, "mshin 2040")).status, 200);
   const rename = await register(coordinator, 100001, "Harbor 2041");
-  assert.equal(rename.status, 409);
-  assert.equal((await rename.json()).error, "city_name_already_set");
+  assert.equal(rename.status, 200);
+  assert.equal((await rename.json()).city_name, "Harbor 2041");
+  assert.equal(files.get("players/100001.json").city_name, "Harbor 2041");
+  assert.equal(files.get("players/100001.json").game_state.game.city_name, "Harbor 2041");
+  const names = files.get("city-names/index.json").names;
+  assert.equal(names["mshin 2040"], undefined);
+  assert.equal(names["harbor 2041"].player_id, 100001);
+  const releasedName = await register(coordinator, 100002, "Mshin 2040");
+  assert.equal(releasedName.status, 200);
 });
 
 test("accepts any non-empty city name up to 15 Unicode characters", async () => {
