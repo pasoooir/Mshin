@@ -54,30 +54,6 @@ class FireHazardTestBuilding extends Node3D:
 	var upgrade_stage: int = 1
 	var is_epic_building: bool = false
 	var epic_tier: int = 0
-	var world_footprint_origin: Vector2 = Vector2.ZERO
-	var construction_finish_unix: int = 0
-	var construction_paused_remaining_seconds: float = -1.0
-	var construction_reserved_bom: Dictionary = {}
-	var construction_reserved_cost_batches: Array = []
-	var construction_reserved_simoleons: int = 0
-	var current_product: String = ""
-	var is_producing: bool = false
-	var has_ready_product: bool = false
-	var production_finish_unix: int = 0
-	var upgrade_in_progress: bool = false
-	var upgrade_finish_unix: int = 0
-	var upgrade_paused_remaining_seconds: float = -1.0
-	var upgrade_reserved_bom: Dictionary = {}
-	var upgrade_reserved_cost_batches: Array = []
-	var upgrade_reserved_simoleons: int = 0
-	var production_component: Node = null
-
-	func update_construction_access_state(_now_unix: int = -1) -> void:
-		pass
-
-	func update_upgrade_access_state(_now_unix: int = -1) -> void:
-		pass
-
 	func set_epic_tier(tier: int) -> void:
 		epic_tier = clampi(tier, 0, 3)
 		is_epic_building = epic_tier > 0
