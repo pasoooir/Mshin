@@ -57,6 +57,12 @@ def main() -> int:
         errors.append("Optional scenery must wait until the authenticated city has been revealed.")
     if "func start_background_presentation()" not in world or "func _build_optional_world_scenery()" not in world:
         errors.append("WorldPresentation must expose a deferred optional-presentation entry point.")
+    for optional_resource in ("CargoShipVisual.gd", "CoastalPier.gd", "MeadowLivestock.gd", "HighwayLandmarkDistrict.gd", "LockedLandFoliage.gd", "Dense3DTurf.gd"):
+        if f'preload("res://scripts/world/{optional_resource}")' in world:
+            errors.append(f"WorldPresentation must lazy-load optional resource: {optional_resource}")
+    weather_manager = (PROJECT / "scripts" / "autoload" / "DayNightWeatherManager.gd").read_text(encoding="utf-8")
+    if 'preload("res://scripts/world/CelestialVisuals.gd")' in weather_manager or 'preload("res://scripts/world/WeatherEffects.gd")' in weather_manager:
+        errors.append("Celestial and weather-effect scripts must be loaded on demand, not during autoload startup.")
     if "await world_presentation.presentation_ready" in bootstrap or "await world_presentation.build_authored_nature_after_restore()" in bootstrap:
         errors.append("GameBootstrap must not wait for optional presentation before revealing Google sign-in.")
     if 'world_presentation.call_deferred("build_authored_nature_after_restore")' not in account or 'world_presentation.call_deferred("start_background_presentation")' not in account:
