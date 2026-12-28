@@ -7369,7 +7369,7 @@ func _run_gameplay_test() -> void:
 			_check(BuildManager.building_at_cell(factory_demo_cell) == null, "Bulldozer did not remove the factory footprint.")
 			_check(BuildManager.factory_count == factories_before_demo, "Demolishing a factory did not release its factory slot.")
 			input_node.set_bulldoze_mode(false)
-			hud._close_building_submenu(false)
+		hud._close_building_submenu(false)
 		# Verify the City Storage modal matches the reference inventory layout.
 		var storage_before_panel: Dictionary = StorageManager.to_save_dict()
 		StorageManager.capacity = 60
