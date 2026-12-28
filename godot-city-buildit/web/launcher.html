@@ -235,7 +235,10 @@
           pendingAuthUnavailable = false;
         } else if (pendingGoogleChooser) {
           showGoogleChooser();
-        } else if (window.__mshinLoginReadyMessageReceived) {
+        } else {
+          // Show the sign-in/loading surface on the Play gesture itself.
+          // The Google button is enabled as soon as the nonce/GIS handshake
+          // completes; it does not wait for city geometry.
           ensureGoogleSignInOverlay();
         }
       };
