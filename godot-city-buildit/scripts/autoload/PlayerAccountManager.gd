@@ -673,6 +673,8 @@ func begin_google_sign_in(auto_select: bool = false) -> bool:
 
 func _request_google_nonce_and_launch(client_id: String, auto_select: bool = false) -> void:
 	if _auth_url().is_empty():
+		if StartupProfiler.is_stage_active("auth.play_to_nonce_ready"):
+			StartupProfiler.end_stage("auth.play_to_nonce_ready", {"nonce_ready": false, "reason": "auth_endpoint_not_configured"})
 		_notify_web_login_unavailable("auth_endpoint_not_configured")
 		return
 	# Fetch the one-time challenge in the top-level launcher, which also owns
