@@ -122,8 +122,11 @@ func _get_template_relative_transform(root: Node3D, node: Node3D) -> Transform3D
 
 func _ready() -> void:
 	print("[HighwayTrafficManager] Independent two-way motorway fleet online")
+	# The dummy/headless renderer cannot create or validate imported vehicle
+	# meshes. Keep the manager inert in headless smoke tests; the live game
+	# starts its fleet after authenticated city restoration via the bootstrap.
 	if DisplayServer.get_name() == "headless":
-		start_initial_fleet()
+		return
 
 
 func start_initial_fleet() -> void:
