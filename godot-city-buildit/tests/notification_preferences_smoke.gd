@@ -382,6 +382,21 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] Settings must be hidden and the underlying game tree paused while city registration owns input.")
 		quit(1)
 		return
+	var underlay_probe := Button.new()
+	underlay_probe.name = "ModalInputLeakProbe"
+	underlay_probe.position = Vector2(4, 4)
+	underlay_probe.custom_minimum_size = Vector2(80, 44)
+	underlay_probe.modulate.a = 0.0
+	underlay_probe.mouse_filter = Control.MOUSE_FILTER_STOP
+	var underlay_probe_presses := [0]
+	underlay_probe.pressed.connect(func() -> void: underlay_probe_presses[0] += 1)
+	hud.add_child(underlay_probe)
+	await _tap_control(underlay_probe)
+	if underlay_probe_presses[0] != 0:
+		push_error("[NotificationPreferencesSmoke] A tap under the city modal leaked through to an underlying HUD control.")
+		quit(1)
+		return
+	underlay_probe.queue_free()
 	var city_form_scroll := city_dialog.find_child("CityNameFormScroll", true, false) as ScrollContainer
 	var city_name_input := city_dialog.find_child("CityNameInput", true, false) as LineEdit
 	var city_name_save := city_dialog.find_child("CityNameSave", true, false) as Button
