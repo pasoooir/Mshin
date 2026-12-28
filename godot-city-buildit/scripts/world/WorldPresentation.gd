@@ -111,7 +111,6 @@ func _ready() -> void:
 
 	# Let the core city render before optional highway, landmarks and harbor work.
 	_mark_world_geometry_ready()
-	call_deferred("_build_optional_world_scenery")
 
 
 func start_background_presentation() -> void:
