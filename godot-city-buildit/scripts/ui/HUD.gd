@@ -237,6 +237,10 @@ var _city_registration_modal_active := false
 var _city_registration_previous_hud_process_mode: int = Node.PROCESS_MODE_INHERIT
 var _city_registration_keyboard_poll_accum := 0.0
 var _city_registration_last_keyboard_request_ms := 0
+var _city_registration_keyboard_requested_at_ms := 0
+var _city_registration_ime_height_observed := false
+var _city_registration_viewport_was_resized := false
+var _city_registration_initial_viewport_size := Vector2.ZERO
 var _settings_login_indicator: Control
 var _settings_login_blink_timer: Timer
 var _settings_account_status: Label
@@ -2533,16 +2537,27 @@ func _sync_city_registration_keyboard_layout(delta: float) -> void:
 	var heading_style := panel.get_theme_stylebox("panel") as StyleBoxFlat if is_instance_valid(panel) else null
 	if not is_instance_valid(form_scroll) or not is_instance_valid(center) or not is_instance_valid(panel) or not is_instance_valid(heading_style):
 		return
+	var viewport_size := get_viewport().get_visible_rect().size
+	var viewport_is_resized := _city_registration_initial_viewport_size.y > 0.0 and viewport_size.y < _city_registration_initial_viewport_size.y - 32.0
 	var keyboard_height := 0.0
 	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
 		keyboard_height = float(DisplayServer.virtual_keyboard_get_height())
-	var viewport_size := get_viewport().get_visible_rect().size
-	var window_height := float(DisplayServer.window_get_size().y)
-	var keyboard_visible := keyboard_height > 0.0 or (is_instance_valid(input) and input.has_focus() and viewport_size.y < window_height - 32.0)
+	if keyboard_height > 0.0:
+		_city_registration_ime_height_observed = true
+	elif _city_registration_keyboard_requested_at_ms > 0:
+		if (_city_registration_ime_height_observed or _city_registration_viewport_was_resized) and not viewport_is_resized:
+			_city_registration_keyboard_requested_at_ms = 0
+			_city_registration_ime_height_observed = false
+		elif not _city_registration_ime_height_observed:
+			# Keep the form clear of the IME during its opening animation, and on
+			# browser/Android builds that do not report a keyboard height.
+			keyboard_height = viewport_size.y * (0.40 if viewport_size.x > viewport_size.y else 0.34)
+	_city_registration_viewport_was_resized = viewport_is_resized
+	var keyboard_visible := keyboard_height > 0.0 or (is_instance_valid(input) and input.has_focus() and viewport_is_resized)
 	var previous_state := bool(modal_layer.get_meta("mshin_keyboard_visible", false))
 	if keyboard_visible != previous_state:
 		modal_layer.set_meta("mshin_keyboard_visible", keyboard_visible)
-		_update_city_registration_modal_layout(modal_layer, form_scroll, center, panel, heading_style, input)
+	_update_city_registration_modal_layout(modal_layer, form_scroll, center, panel, heading_style, input)
 
 func _sync_status_feedback_visibility() -> void:
 	if not is_instance_valid(status_label):
@@ -9142,6 +9157,10 @@ func _show_change_city_name() -> void:
 			existing_input.select_all()
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
+	_city_registration_initial_viewport_size = viewport_size
+	_city_registration_keyboard_requested_at_ms = 0
+	_city_registration_ime_height_observed = false
+	_city_registration_viewport_was_resized = false
 	var compact_landscape := viewport_size.x > viewport_size.y and viewport_size.y < 560.0
 	# Use an independent, highest-priority CanvasLayer. A high z_index inside
 	# the HUD CanvasLayer is not sufficient when another UI owns a later layer.
@@ -9293,6 +9312,7 @@ func _show_change_city_name() -> void:
 	input.focus_entered.connect(func() -> void:
 		call_deferred("_refresh_city_registration_modal_after_keyboard", modal_layer, form_scroll, center, panel, panel_style, input)
 	)
+	input.focus_exited.connect(_on_city_registration_input_focus_exited.bind(modal_layer, form_scroll, center, panel, panel_style, input))
 
 	var validation := Label.new()
 	validation.name = "CityNameValidation"
@@ -9418,6 +9438,10 @@ func _hide_city_registration_keyboard() -> void:
 	# issuing unsupported display-server calls outside mobile/Web runtimes.
 	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
 		DisplayServer.virtual_keyboard_hide()
+	_city_registration_keyboard_requested_at_ms = 0
+	_city_registration_ime_height_observed = false
+	_city_registration_viewport_was_resized = false
+	_city_registration_initial_viewport_size = Vector2.ZERO
 
 
 func _refresh_city_registration_modal_after_keyboard(modal_layer: Control, form_scroll: ScrollContainer, center: CenterContainer, panel: PanelContainer, panel_style: StyleBoxFlat, input: LineEdit) -> void:
@@ -9439,9 +9463,17 @@ func _update_city_registration_modal_layout(modal_layer: Control, form_scroll: S
 	var mobile_or_web := OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios")
 	if mobile_or_web:
 		keyboard_height = float(DisplayServer.virtual_keyboard_get_height())
-	var window_size := Vector2(DisplayServer.window_get_size())
+	if keyboard_height > 0.0:
+		_city_registration_ime_height_observed = true
+	elif _city_registration_keyboard_requested_at_ms > 0 and not _city_registration_ime_height_observed:
+		keyboard_height = viewport_size.y * (0.40 if viewport_size.x > viewport_size.y else 0.34)
+	var window_size := _city_registration_initial_viewport_size if _city_registration_initial_viewport_size != Vector2.ZERO else Vector2(DisplayServer.window_get_size())
 	var input_focused := is_instance_valid(input) and input.has_focus()
 	var layout_policy := CityKeyboardLayout.calculate(viewport_size, window_size, keyboard_height, input_focused, safe_margin)
+	var layout_signature := "%s|%.1f|%.1f|%.1f" % [str(viewport_size), keyboard_height, float(layout_policy.available_height), float(layout_policy.form_width)]
+	if str(modal_layer.get_meta("mshin_keyboard_layout_signature", "")) == layout_signature:
+		return
+	modal_layer.set_meta("mshin_keyboard_layout_signature", layout_signature)
 	var available_height := float(layout_policy.available_height)
 	var landscape_ime_layout := bool(layout_policy.landscape_ime_layout)
 	# If the IME overlays the app instead of resizing it, shorten the scroll
@@ -9482,7 +9514,17 @@ func _request_city_registration_keyboard(input: LineEdit) -> void:
 	if now_ms - _city_registration_last_keyboard_request_ms < 500:
 		return
 	_city_registration_last_keyboard_request_ms = now_ms
+	_city_registration_keyboard_requested_at_ms = now_ms
+	_city_registration_ime_height_observed = false
 	input.set_caret_column(input.text.length())
+	var modal_layer := find_child("ChangeCityNameDialog", true, false) as Control
+	if is_instance_valid(modal_layer):
+		var form_scroll := modal_layer.find_child("CityNameFormScroll", true, false) as ScrollContainer
+		var center := modal_layer.find_child("CityNameModalCenter", true, false) as CenterContainer
+		var panel := modal_layer.find_child("CityNameModalPanel", true, false) as PanelContainer
+		var panel_style := panel.get_theme_stylebox("panel") as StyleBoxFlat if is_instance_valid(panel) else null
+		if is_instance_valid(form_scroll) and is_instance_valid(center) and is_instance_valid(panel) and is_instance_valid(panel_style):
+			_update_city_registration_modal_layout(modal_layer, form_scroll, center, panel, panel_style, input)
 	DisplayServer.virtual_keyboard_show(
 		input.text,
 		input.get_global_rect(),
@@ -9491,6 +9533,12 @@ func _request_city_registration_keyboard(input: LineEdit) -> void:
 		input.caret_column,
 		input.caret_column
 	)
+
+func _on_city_registration_input_focus_exited(modal_layer: Control, form_scroll: ScrollContainer, center: CenterContainer, panel: PanelContainer, panel_style: StyleBoxFlat, input: LineEdit) -> void:
+	if DisplayServer.virtual_keyboard_get_height() <= 0 and get_viewport().get_visible_rect().size.y >= _city_registration_initial_viewport_size.y - 32.0:
+		_city_registration_keyboard_requested_at_ms = 0
+		_city_registration_ime_height_observed = false
+	_update_city_registration_modal_layout(modal_layer, form_scroll, center, panel, panel_style, input)
 
 func _ensure_city_registration_input_visible(form_scroll: ScrollContainer, input: LineEdit) -> void:
 	if is_instance_valid(form_scroll) and is_instance_valid(input) and input.is_visible_in_tree():
