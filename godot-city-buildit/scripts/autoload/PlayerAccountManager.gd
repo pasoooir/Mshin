@@ -7,6 +7,7 @@ signal authentication_feedback(message: String, success: bool)
 signal profile_identity_changed
 signal city_name_onboarding_required
 signal city_name_registration_feedback(message: String, success: bool)
+signal city_name_updated(city_name: String)
 
 var player_id: int = 0
 var access_token: String = ""
@@ -308,6 +309,7 @@ func register_city_name(value: String) -> bool:
 		return false
 	city_name = str(response.body.get("city_name", normalized))
 	profile_revision = maxi(profile_revision, int(response.body.get("revision", profile_revision)))
+	city_name_updated.emit(city_name)
 	city_name_registration_feedback.emit("Your city, %s, is ready." % city_name, true)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
