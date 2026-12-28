@@ -12,6 +12,10 @@ var _expansion_preview_active := false
 var _selected_expansion_tile := Vector2i(999, 999)
 var is_presentation_ready := false
 var is_world_geometry_ready := false
+var _optional_world_ready := false
+var _authored_nature_ready := false
+var _optional_world_build_started := false
+var _authored_nature_build_started := false
 var _startup_stage_started_msec := 0
 var _startup_completed_phase_count := 0
 signal world_geometry_ready
@@ -62,17 +66,15 @@ func _quality_preset() -> Dictionary:
 
 
 func _ready() -> void:
-	# Autoloads have completed their _ready callbacks before the first world
-	# presentation node starts expensive scene construction.
+	# Autoloads have completed their _ready callbacks before world construction.
 	if StartupProfiler.is_stage_active("engine.autoloads"):
 		StartupProfiler.end_stage("engine.autoloads")
-	# Headless CI validates simulation and placement logic, not GPU geometry.
-	# Preserve the stable scene contract with lightweight Node3D markers while
-	# skipping all procedural meshes and MultiMesh resources.
 	if DisplayServer.get_name() == "headless":
 		_add_headless_test_markers()
+		_optional_world_ready = true
+		_authored_nature_ready = true
 		_mark_world_geometry_ready()
-		_mark_presentation_ready()
+		_try_mark_presentation_ready()
 		print("[WorldPresentation] Procedural visuals skipped in headless test mode")
 		return
 	RegionManager.region_changed.connect(_on_region_changed)
@@ -81,14 +83,17 @@ func _ready() -> void:
 	_road_system_cache = get_parent().get_node_or_null("RoadSystem")
 	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
 		_road_system_cache.connect("road_mode_changed", Callable(self, "_on_road_mode_changed"))
+
+	# Critical world only: terrain, water/coastline, buildable grid and environment.
 	StartupProfiler.begin_stage("world.environment")
 	_build_environment()
 	StartupProfiler.end_stage("world.environment")
 	await _yield_startup_frame("environment")
+
 	StartupProfiler.begin_stage("world.terrain_meshes")
 	_build_terrain()
-	_rebuild_dense_3d_turf()
 	StartupProfiler.end_stage("world.terrain_meshes")
+
 	var coastal_biome := CoastalBiomeScript.new()
 	coastal_biome.name = "CoastalBiome"
 	add_child(coastal_biome)
@@ -97,38 +102,62 @@ func _ready() -> void:
 	_restore_sky_environment_contract()
 	StartupProfiler.end_stage("world.coastal_biome", {"children": coastal_biome.get_child_count()})
 	await _yield_startup_frame("terrain")
+
 	# The city ground and perimeter mountains remain free of vegetation meshes.
 	StartupProfiler.begin_stage("world.city_grid")
 	_build_city_grid()
 	StartupProfiler.end_stage("world.city_grid", {"children": get_child_count()})
 	await _yield_startup_frame("city-grid")
+
+	# Let the core city render before optional highway, landmarks and harbor work.
+	_mark_world_geometry_ready()
+	call_deferred("_build_optional_world_scenery")
+
+
+func start_background_presentation() -> void:
+	if not is_world_geometry_ready or _optional_world_build_started:
+		return
+	call_deferred("_build_optional_world_scenery")
+
+
+func _build_optional_world_scenery() -> void:
+	if _optional_world_build_started:
+		return
+	_optional_world_build_started = true
+	await get_tree().process_frame
+
 	StartupProfiler.begin_stage("world.highway")
 	_build_coastal_highway()
 	StartupProfiler.end_stage("world.highway", {"children": get_child_count()})
 	await _yield_startup_frame("highway")
+
 	StartupProfiler.begin_stage("world.landmarks")
 	_build_highway_landmark_district()
 	StartupProfiler.end_stage("world.landmarks", {"children": get_child_count()})
 	await _yield_startup_frame("landmarks")
+
 	StartupProfiler.begin_stage("world.beach")
 	_build_sandy_beach()
 	StartupProfiler.end_stage("world.beach")
 	await _yield_startup_frame("beach")
-	# Keep shoreline surface details independent of vegetation rendering.
+
 	StartupProfiler.begin_stage("world.shoreline_foam")
 	_build_shoreline_foam()
 	StartupProfiler.end_stage("world.shoreline_foam")
 	await _yield_startup_frame("shoreline")
+
 	StartupProfiler.begin_stage("world.shoreline_details")
 	_build_shoreline_details()
 	StartupProfiler.end_stage("world.shoreline_details", {"children": get_child_count()})
 	await _yield_startup_frame("coastal-details")
+
 	StartupProfiler.begin_stage("world.ship_and_lighting")
 	_build_cargo_ship_visual()
 	_build_sunlight()
 	StartupProfiler.end_stage("world.ship_and_lighting")
-	await _yield_startup_frame("world-ready")
-	_mark_world_geometry_ready()
+	_optional_world_ready = true
+	_try_mark_presentation_ready()
+
 
 func _yield_startup_frame(stage: String) -> void:
 	_publish_web_loading_phase(stage)
@@ -148,7 +177,7 @@ func _yield_startup_frame(stage: String) -> void:
 	print("[WorldPresentation] startup_frame_yield stage=%s duration_ms=%.1f" % [stage, yield_duration_ms])
 
 func _publish_web_loading_phase(stage: String) -> void:
-	if not OS.has_feature("web"):
+	if not OS.has_feature("web") or is_world_geometry_ready:
 		return
 	# The browser file-loader reports byte progress before the engine starts.
 	# Once running, this bar reports completed startup phases, not guessed time.
@@ -157,7 +186,7 @@ func _publish_web_loading_phase(stage: String) -> void:
 	var stage_labels := {
 		"environment": "Building flat city ground and coastline",
 		"terrain": "Preparing buildable city blocks",
-		"city-grid": "Building the coastal highway",
+		"city-grid": "Preparing the first city view",
 		"highway": "Loading landmark buildings",
 		"landmarks": "Preparing the beach",
 		"beach": "Finishing the shoreline",
@@ -385,12 +414,25 @@ func _on_land_expansion_changed() -> void:
 
 
 func build_authored_nature_after_restore() -> void:
-	# Re-evaluate turf after saved roads and ownership have been restored.
+	if _authored_nature_build_started:
+		return
+	_authored_nature_build_started = true
+	# The first city frame is already visible. Build saved-city-aware nature later.
+	await get_tree().process_frame
+	StartupProfiler.begin_stage("world.authored_turf")
 	_rebuild_dense_3d_turf()
+	StartupProfiler.end_stage("world.authored_turf")
+	await get_tree().process_frame
+	StartupProfiler.begin_stage("world.locked_foliage")
 	_rebuild_locked_land_foliage()
-	if OS.has_feature("web"):
-		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',91.6667);")
-	_mark_presentation_ready()
+	StartupProfiler.end_stage("world.locked_foliage")
+	_authored_nature_ready = true
+	_try_mark_presentation_ready()
+
+
+func _try_mark_presentation_ready() -> void:
+	if _optional_world_ready and _authored_nature_ready:
+		_mark_presentation_ready()
 
 
 
