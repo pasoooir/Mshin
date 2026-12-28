@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const CityKeyboardLayout = preload("res://scripts/ui/CityKeyboardLayout.gd")
+
 var _panel: PanelContainer
 var _status: Label
 var _action: Button
