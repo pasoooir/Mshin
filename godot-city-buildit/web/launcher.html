@@ -25,6 +25,23 @@
       box-shadow: 0 10px 34px #28d6a744; }
     button:disabled { opacity: .7; cursor: wait; }
     .hint { display: block; margin-top: 18px; color: #8eafbf; font-size: 12px; }
+    #startup-splash { position: fixed; inset: 0; z-index: 2147483646; display: grid; place-items: end center;
+      overflow: hidden; background: #071b2b; color: #f4fbff; }
+    #startup-splash[hidden] { display: none; }
+    #startup-splash-image { position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; object-position: center; }
+    .startup-progress-panel { position: relative; z-index: 1; width: min(760px, calc(100% - 32px));
+      margin: 0 16px max(26px, env(safe-area-inset-bottom)); padding: 18px 22px 16px;
+      border: 1px solid #ffffff45; border-radius: 18px; background: rgba(3, 15, 28, .82);
+      box-shadow: 0 12px 48px #0009; backdrop-filter: blur(8px); text-align: center; }
+    #startup-splash-title { margin: 0 0 6px; font-size: clamp(15px, 2.8vw, 21px); font-weight: 750; }
+    #startup-splash-detail { min-height: 20px; margin: 0 0 13px; color: #c5dce9; font-size: 12px; line-height: 1.5; }
+    .startup-progress-track { width: 100%; height: 13px; overflow: hidden; border: 1px solid #ffffffbd;
+      border-radius: 999px; background: rgba(20, 28, 38, .82); }
+    .startup-progress-fill { width: 0%; height: 100%; border-radius: inherit;
+      background: linear-gradient(90deg, #1677ef, #28a5ff); transition: width .16s linear; }
+    .startup-progress-track.indeterminate .startup-progress-fill { width: 32%; animation: loading-sweep 1.15s ease-in-out infinite; }
+    .startup-progress-value { display: block; margin-top: 7px; color: #dcecf6; font-size: 11px; font-variant-numeric: tabular-nums; }
     .immersive-gate { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center;
       padding: 24px; text-align: center; background: #061521f5; color: #f4fbff; }
     .immersive-gate[hidden] { display: none; }
@@ -48,6 +65,18 @@
       <span class="hint" id="hint">Press Play to view the SimCity BuildIt intro and start your city.</span>
     </section>
   </main>
+  <section id="startup-splash" role="status" aria-live="polite" aria-busy="true" hidden>
+    <img id="startup-splash-image" src="./game/__GAME_BUILD__/Intro.jpg" alt="PASOO CITY BUILD IT loading screen">
+    <div class="startup-progress-panel">
+      <h2 id="startup-splash-title">Verifying Google account…</h2>
+      <p id="startup-splash-detail">Preparing your city…</p>
+      <div id="startup-progress-track" class="startup-progress-track indeterminate" role="progressbar"
+        aria-label="City startup progress" aria-valuemin="0" aria-valuemax="100">
+        <div id="startup-progress-fill" class="startup-progress-fill"></div>
+      </div>
+      <span id="startup-progress-value" class="startup-progress-value">Preparing…</span>
+    </div>
+  </section>
   <section class="immersive-gate" id="immersive-gate" role="alertdialog" aria-modal="true" aria-live="assertive" hidden>
     <div class="immersive-card">
       <div class="rotate-mark" aria-hidden="true">↻</div>
@@ -98,6 +127,81 @@
         immersiveGate.hidden = false;
       };
       const hideImmersiveGate = () => { immersiveGate.hidden = true; };
+      const startupSplash = document.getElementById('startup-splash');
+      const startupSplashTitle = document.getElementById('startup-splash-title');
+      const startupSplashDetail = document.getElementById('startup-splash-detail');
+      const startupProgressTrack = document.getElementById('startup-progress-track');
+      const startupProgressFill = document.getElementById('startup-progress-fill');
+      const startupProgressValue = document.getElementById('startup-progress-value');
+      let startupSplashPollTimer = null;
+      let startupSplashMessage = 'Verifying Google account…';
+      const updateStartupSplash = () => {
+        if (!startupSplash || startupSplash.hidden) return;
+        let childTrack = null;
+        let childFill = null;
+        let childPhase = '';
+        try {
+          const childDocument = frame && frame.contentDocument;
+          childTrack = childDocument && childDocument.getElementById('progress-track');
+          childFill = childDocument && childDocument.getElementById('progress-fill');
+          childPhase = childDocument && childDocument.getElementById('status-phase')
+            ? childDocument.getElementById('status-phase').textContent.trim()
+            : '';
+        } catch (_) {
+          // The parent splash remains usable while the same-origin game frame initializes.
+        }
+        let rawProgress = childTrack ? Number(childTrack.getAttribute('aria-valuenow')) : NaN;
+        if (!Number.isFinite(rawProgress) && childFill && childFill.style.width) {
+          rawProgress = Number.parseFloat(childFill.style.width);
+        }
+        if (Number.isFinite(rawProgress)) {
+          // Godot reserves 70% for local engine/world readiness. The final 30%
+          // is released only by the authenticated-city-ready event.
+          const progress = Math.max(0, Math.min(70, rawProgress));
+          startupProgressTrack.classList.remove('indeterminate');
+          startupProgressTrack.setAttribute('aria-valuenow', String(Math.round(progress)));
+          startupProgressFill.style.width = progress.toFixed(1) + '%';
+          startupProgressValue.textContent = Math.round(progress) + '%';
+        } else {
+          startupProgressTrack.classList.add('indeterminate');
+          startupProgressTrack.removeAttribute('aria-valuenow');
+          startupProgressValue.textContent = 'Preparing…';
+        }
+        startupSplashTitle.textContent = startupSplashMessage;
+        startupSplashDetail.textContent = childPhase || 'Loading game resources and restoring your city…';
+      };
+      const startStartupSplash = message => {
+        startupSplashMessage = message || 'Preparing your city…';
+        startupSplash.hidden = false;
+        startupSplash.setAttribute('aria-busy', 'true');
+        updateStartupSplash();
+        if (startupSplashPollTimer !== null) window.clearInterval(startupSplashPollTimer);
+        startupSplashPollTimer = window.setInterval(updateStartupSplash, 140);
+        startupTrace('authenticated_startup_splash_shown');
+      };
+      const setStartupSplashMessage = message => {
+        startupSplashMessage = message || startupSplashMessage;
+        updateStartupSplash();
+      };
+      const finishStartupSplash = success => {
+        if (startupSplashPollTimer !== null) {
+          window.clearInterval(startupSplashPollTimer);
+          startupSplashPollTimer = null;
+        }
+        if (!success) {
+          startupSplash.hidden = true;
+          return;
+        }
+        startupProgressTrack.classList.remove('indeterminate');
+        startupProgressTrack.setAttribute('aria-valuenow', '100');
+        startupProgressFill.style.width = '100%';
+        startupProgressValue.textContent = '100%';
+        startupSplashTitle.textContent = 'Your city is ready';
+        startupSplashDetail.textContent = 'Entering PASOO CITY BUILD IT…';
+        startupSplash.setAttribute('aria-busy', 'false');
+        startupTrace('authenticated_startup_splash_completed');
+        window.setTimeout(() => { startupSplash.hidden = true; }, 220);
+      };
 
       // Fullscreen is requested directly from the Play gesture in the top-level
       // document. Keeping the launcher as the fullscreen element also keeps the
@@ -212,6 +316,7 @@
       };
 
       const showStartupAuthError = message => {
+        finishStartupSplash(false);
         document.getElementById('mshin-google-signin-overlay')?.remove();
         pendingStartupAuthPayload = null;
         pendingStartupAuthRequestId = '';
@@ -285,10 +390,8 @@
           silentPromptFallbackTimer = null;
         }
         activeGoogleNonce = '';
-        const ui = ensureGoogleSignInOverlay();
-        if (ui.subtitle) ui.subtitle.textContent = 'Verifying Google and loading your private city profile…';
-        if (ui.button) ui.button.style.display = 'none';
-        if (ui.overlay) ui.overlay.setAttribute('aria-busy', 'true');
+        document.getElementById('mshin-google-signin-overlay')?.remove();
+        startStartupSplash('Verifying Google account…');
 
         let authBody = {};
         let profileBody = {};
@@ -321,6 +424,7 @@
           };
           try {
             const authStartedAt = performance.now();
+            setStartupSplashMessage('Verifying Google account…');
             startupTrace('google_token_verification_start');
             authBody = await fetchJson(GOOGLE_AUTH_BASE_URL + '/v1/auth/google', {
               method: 'POST',
@@ -337,6 +441,7 @@
             });
 
             const profileStartedAt = performance.now();
+            setStartupSplashMessage('Restoring your private city profile…');
             startupTrace('private_profile_fetch_start', { playerId: authBody.user_id });
             profileBody = await fetchJson(GOOGLE_AUTH_BASE_URL + '/v1/profile', {
               method: 'GET',
@@ -362,6 +467,7 @@
             // it in the launcher while Godot finishes booting, but cap the wait
             // so a slow rewards service can never delay the first city frame.
             const rewardsStartedAt = performance.now();
+            setStartupSplashMessage('Finalizing your account data…');
             try {
               rewardsBody = await fetchJson(GOOGLE_AUTH_BASE_URL + '/v1/rewards/claim', {
                 method: 'POST',
@@ -426,6 +532,9 @@
           credential: typeof credential === 'string' ? credential : '',
           bootstrapError
         };
+        setStartupSplashMessage(bootstrapError
+          ? 'Google sign-in needs attention…'
+          : 'Account verified. Preparing your city…');
         startupTrace('google_startup_bootstrap_ready', {
           requestId,
           verified: !bootstrapError && Boolean(authBody.access_token),
@@ -617,6 +726,7 @@
         }
         if (request.type === 'mshin-authenticated') {
           window.__mshinAuthenticated = true;
+          finishStartupSplash(true);
           window.__mshinAuthenticatedAt = Date.now();
           document.getElementById('mshin-google-signin-overlay')?.remove();
           startupTrace('authenticated_game_revealed');
@@ -632,6 +742,7 @@
         }
         if (request.type === 'mshin-auth-failed') {
           window.__mshinAuthenticated = false;
+          finishStartupSplash(false);
           document.getElementById('mshin-google-signin-overlay')?.remove();
           playStarted = false;
           frame.style.opacity = '0';
