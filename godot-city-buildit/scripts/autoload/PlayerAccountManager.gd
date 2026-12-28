@@ -295,9 +295,9 @@ func sign_in_with_google_id_token(
 		_last_auth_error = "Google sign-in is not configured. Please retry from Settings."
 		return false
 	# Do not let a second Google identity attach to an already active Mayor.
-	# The verified token exchange is safe to overlap with local world/save setup:
-	# its returned identity is not activated and no profile is fetched until the
-	# guest city has been safely snapshotted below.
+	# The launcher may prefetch the Worker-verified identity and private profile
+	# while the world boots, but neither is activated/applied until the guest
+	# city has been safely snapshotted below.
 	if is_authenticated():
 		_last_auth_error = "Sign out of the current Mayor before switching Google accounts."
 		return false
