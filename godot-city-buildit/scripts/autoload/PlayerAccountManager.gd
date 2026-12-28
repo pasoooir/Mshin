@@ -645,8 +645,11 @@ func _flush_pending_save() -> void:
 				var server_state: Dictionary = latest_game_state if latest_game_state is Dictionary else {}
 				var server_economy: Variant = server_state.get("economy", {})
 				var merged_economy: Dictionary = snapshot.get("economy", {}).duplicate(true)
-				if server_economy is Dictionary and server_economy.has("simoleons"):
-					merged_economy["simoleons"] = server_economy.simoleons
+				if server_economy is Dictionary:
+					if server_economy.has("simoleons"):
+						merged_economy["simoleons"] = server_economy.simoleons
+					if server_economy.has("sim_cash"):
+						merged_economy["sim_cash"] = server_economy.sim_cash
 				snapshot["economy"] = merged_economy
 				if server_state.get("storage", {}) is Dictionary:
 					snapshot["storage"] = server_state.storage.duplicate(true)
