@@ -526,6 +526,7 @@ func _run() -> void:
 		return
 	city_name_input = city_dialog.find_child("CityNameInput", true, false) as LineEdit
 	city_name_save = city_dialog.find_child("CityNameSave", true, false) as Button
+	city_name_cancel = city_dialog.find_child("CityNameCancel", true, false) as Button
 	city_validation = city_dialog.find_child("CityNameValidation", true, false) as Label
 	city_name_input.text = ""
 	city_name_input.text_changed.emit("")
