@@ -64,11 +64,13 @@ func _restore_city() -> void:
 	var tunnel_visual_acceptance := false
 	var sky_visual_acceptance := false
 	var highway_visual_acceptance := false
+	var foliage_visual_acceptance := false
 	if OS.has_feature("web"):
 		var acceptance_query := str(JavaScriptBridge.eval("window.location.search"))
 		tunnel_visual_acceptance = acceptance_query.contains("tunnel_north_acceptance=1") or acceptance_query.contains("tunnel_south_acceptance=1")
 		sky_visual_acceptance = acceptance_query.contains("mshin_sky_acceptance=1")
 		highway_visual_acceptance = acceptance_query.contains("highway_acceptance=1")
+		foliage_visual_acceptance = acceptance_query.contains("foliage_acceptance=1")
 	if sky_visual_acceptance:
 		# The sky acceptance reload simulates an already-authenticated view;
 		# initialize the same optional moon/star visuals normally started after
@@ -97,6 +99,11 @@ func _restore_city() -> void:
 			world_presentation.get("is_world_geometry_ready"),
 			world_presentation.get("_optional_world_build_started")
 		])
+	elif foliage_visual_acceptance and is_instance_valid(world_presentation):
+		# The foliage acceptance view is a fresh authenticated WebGL session.
+		# Rebuild saved-city-aware locked-land vegetation as the normal
+		# post-restore account callback does.
+		world_presentation.call_deferred("build_authored_nature_after_restore")
 	elif not OS.has_feature("web") and DisplayServer.get_name() != "headless":
 		world_presentation.call_deferred("build_authored_nature_after_restore")
 		world_presentation.call_deferred("start_background_presentation")
