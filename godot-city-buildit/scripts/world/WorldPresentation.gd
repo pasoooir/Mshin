@@ -181,23 +181,18 @@ func _publish_web_loading_phase(stage: String) -> void:
 		return
 	# The browser file-loader reports byte progress before the engine starts.
 	# Once running, this bar reports completed startup phases, not guessed time.
-	# There are nine world-construction phases plus save verification,
-	# presentation finalization and the final Ready transition.
+	# Only the three critical city-construction phases belong to the initial
+	# loading gate. Highway, landmarks and shoreline detail are optional work
+	# started after the authenticated city has been restored.
 	var stage_labels := {
 		"environment": "Building flat city ground and coastline",
 		"terrain": "Preparing buildable city blocks",
-		"city-grid": "Preparing the first city view",
-		"highway": "Loading landmark buildings",
-		"landmarks": "Preparing the beach",
-		"beach": "Finishing the shoreline",
-		"shoreline": "Preparing coastal details",
-		"coastal-details": "Restoring saved roads, buildings and land",
-		"world-ready": "Finishing the natural landscape"
+		"city-grid": "Preparing the first city view"
 	}
 	if not stage_labels.has(stage):
 		return
-	_startup_completed_phase_count = mini(_startup_completed_phase_count + 1, 9)
-	var completed_phase_percent := float(_startup_completed_phase_count) / 12.0 * 100.0
+	_startup_completed_phase_count = mini(_startup_completed_phase_count + 1, 3)
+	var completed_phase_percent := float(_startup_completed_phase_count) / 4.0 * 100.0
 	var label := str(stage_labels[stage])
 	JavaScriptBridge.eval(
 		"if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase(" +
