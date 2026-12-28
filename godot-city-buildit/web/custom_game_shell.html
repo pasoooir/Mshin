@@ -67,6 +67,9 @@
         pageStartedAt,
         engineStartedAt: null,
         gameReadyAt: null,
+        firstRenderAt: null,
+        cityVisibleAt: null,
+        playableAt: null,
         ready: false,
         failure: null,
         progressSamples,
@@ -97,6 +100,12 @@
         }
       };
       window.__mshinStartupProfile = startupProfile;
+      window.mshinMarkFirstRender = () => {
+        if (startupProfile.firstRenderAt == null) startupProfile.firstRenderAt = performance.now();
+      };
+      window.mshinMarkPlayable = () => {
+        if (startupProfile.playableAt == null) startupProfile.playableAt = performance.now();
+      };
       window.__mshinLoadingHistory = [];
 
       function formatElapsed(milliseconds) {
