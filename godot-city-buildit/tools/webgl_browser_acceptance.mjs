@@ -462,6 +462,32 @@ await Promise.race([
   googleAuthRequestObserved,
   new Promise((_, reject) => setTimeout(() => reject(new Error('Cloudflare Google token verification did not start promptly after the chooser click: ' + JSON.stringify({ googleAuthRequestSeen }))), 20000))
 ]);
+const selectedAccountSplash = await page.evaluate(() => {
+  const splash = document.getElementById('startup-splash');
+  const image = document.getElementById('startup-splash-image');
+  const track = document.getElementById('startup-progress-track');
+  const frame = document.getElementById('game-frame');
+  return {
+    visible: Boolean(splash && !splash.hidden),
+    imageLoaded: Boolean(image && image.complete && image.naturalWidth > 0),
+    imageSource: image?.getAttribute('src') || '',
+    title: document.getElementById('startup-splash-title')?.textContent || '',
+    progress: Number(track?.getAttribute('aria-valuenow')),
+    progressbarReady: Boolean(track && track.getAttribute('role') === 'progressbar'),
+    googleChooserRemoved: !document.getElementById('mshin-google-signin-overlay'),
+    iframeVisible: frame?.style.opacity === '1'
+  };
+});
+if (!selectedAccountSplash.visible || !selectedAccountSplash.imageLoaded
+  || !selectedAccountSplash.imageSource.endsWith('/Intro.jpg')
+  || !selectedAccountSplash.progressbarReady
+  || !Number.isFinite(selectedAccountSplash.progress)
+  || selectedAccountSplash.progress < 0 || selectedAccountSplash.progress > 70
+  || !selectedAccountSplash.googleChooserRemoved || !selectedAccountSplash.iframeVisible) {
+  throw new Error('Selecting a Google account must reveal the real Intro.jpg startup splash and mirrored Godot progress: '
+    + JSON.stringify(selectedAccountSplash));
+}
+stageLog('Google account selection reveals the top-level Intro.jpg splash and live Godot progress while profile restoration continues');
 await Promise.race([
   googleAuthResponseObserved,
   new Promise((_, reject) => setTimeout(() => reject(new Error('Cloudflare Google token verification did not complete: ' + JSON.stringify({ googleAuthResponseAt }))), 20000))
@@ -635,6 +661,17 @@ await page.waitForFunction(() => {
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
   return history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100);
 }, null, { timeout: 90000, polling: 50 });
+await page.waitForFunction(() => document.getElementById('startup-splash')?.hidden === true, null,
+  { timeout: 5000, polling: 50 });
+const completedSplashState = await page.evaluate(() => ({
+  splashHidden: document.getElementById('startup-splash')?.hidden === true,
+  authenticated: window.__mshinAuthenticated === true,
+  iframeVisible: document.getElementById('game-frame')?.style.opacity === '1'
+}));
+if (!completedSplashState.splashHidden || !completedSplashState.authenticated || !completedSplashState.iframeVisible) {
+  throw new Error('The launcher splash must hand off to the playable city only after authenticated readiness: '
+    + JSON.stringify(completedSplashState));
+}
 const loadingHistory = await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
   return frame?.contentWindow?.__mshinLoadingHistory || [];
