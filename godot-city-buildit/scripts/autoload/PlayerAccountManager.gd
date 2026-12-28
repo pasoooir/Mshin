@@ -152,14 +152,22 @@ func _request_json(url: String, method: int, headers: PackedStringArray = Packed
 	if method != HTTPClient.METHOD_GET:
 		request_headers.append("Content-Type: application/json")
 	var body := JSON.stringify(payload) if not payload.is_empty() else ""
+	var endpoint_label := url.trim_prefix(_api_base()).trim_prefix(_auth_url())
+	if endpoint_label == url:
+		endpoint_label = url.get_file()
+	var method_label: String = str(["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "TRACE", "CONNECT", "PATCH"][clampi(method, 0, 8)])
+	var request_started_ms := Time.get_ticks_msec()
+	print("[MshinStartupTrace] request_start endpoint=%s method=%s" % [endpoint_label, method_label])
 	var request_error := request_node.request(url, request_headers, method, body)
 	if request_error != OK:
 		request_node.queue_free()
+		print("[MshinStartupTrace] request_start_failed endpoint=%s method=%s error=%d elapsed_ms=%d" % [endpoint_label, method_label, request_error, Time.get_ticks_msec() - request_started_ms])
 		return {"ok": false, "status": 0, "body": {}, "error": "request_start_failed_%d" % request_error}
 	var completed: Array = await request_node.request_completed
 	request_node.queue_free()
 	var response_code := int(completed[1])
 	var response_bytes: PackedByteArray = completed[3]
+	print("[MshinStartupTrace] request_complete endpoint=%s method=%s status=%d elapsed_ms=%d response_bytes=%d" % [endpoint_label, method_label, response_code, Time.get_ticks_msec() - request_started_ms, response_bytes.size()])
 	var response_text := response_bytes.get_string_from_utf8()
 	var parsed: Variant = JSON.parse_string(response_text) if not response_text.strip_edges().is_empty() else {}
 	var response_body: Dictionary = parsed if parsed is Dictionary else {}
@@ -605,6 +613,16 @@ func _request_google_nonce_and_launch(client_id: String, auto_select: bool = fal
 	# Google Identity Services. This avoids WebView-specific failures in
 	# Godot's cross-origin HTTPRequest bridge.
 	_pending_google_nonce_request_id = "%d_%d" % [Time.get_ticks_usec(), randi()]
+	var nonce_request_id := _pending_google_nonce_request_id
+	print("[MshinStartupTrace] auth_nonce_bridge_start")
+	get_tree().create_timer(18.0).timeout.connect(func():
+		if _pending_google_nonce_request_id == nonce_request_id:
+			_pending_google_nonce_request_id = ""
+			print("[MshinStartupTrace] auth_nonce_bridge_timeout elapsed_ms=18000")
+			_notify_web_login_unavailable("nonce_bridge_timeout")
+			if not _pending_google_auto_select:
+				authentication_feedback.emit("Secure sign-in timed out. Check your connection and retry.", false)
+	)
 	_pending_google_client_id = client_id
 	_pending_google_auto_select = auto_select
 	_google_nonce_callback = JavaScriptBridge.create_callback(_on_google_nonce_response)
@@ -636,11 +654,13 @@ func _on_google_nonce_response(args: Array) -> void:
 		return
 	_pending_google_nonce_request_id = ""
 	if nonce.length() < 32 or nonce.length() > 128:
+		print("[MshinStartupTrace] auth_nonce_bridge_failed reason=%s" % error)
 		push_warning("Secure Google sign-in challenge failed: " + error)
 		_notify_web_login_unavailable(error)
 		if not _pending_google_auto_select:
 			authentication_feedback.emit("Could not start secure Google sign-in. Please retry.", false)
 		return
+	print("[MshinStartupTrace] auth_nonce_bridge_complete")
 	var request_nonce := nonce
 	var client_id := _pending_google_client_id
 	var auto_select := _pending_google_auto_select
@@ -824,6 +844,8 @@ func _on_google_credential(args: Array) -> void:
 func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 	if nonce.is_empty() or not _google_pending_nonces.has(nonce):
 		return
+	var auth_flow_started_ms := Time.get_ticks_msec()
+	print("[MshinStartupTrace] google_credential_received token_present=%s" % str(not id_token.is_empty()))
 	var silent_attempt := bool(_google_pending_nonces[nonce])
 	_google_pending_nonces.erase(nonce)
 	if id_token.is_empty():
@@ -832,6 +854,7 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 			authentication_feedback.emit("Google sign-in was cancelled. Reload the page to try again.", false)
 		return
 	var success := await sign_in_with_google_id_token(id_token, nonce)
+	print("[MshinStartupTrace] google_auth_flow_complete success=%s elapsed_ms=%d" % [str(success), Time.get_ticks_msec() - auth_flow_started_ms])
 	if success:
 		# Keep the city label in the gameplay save aligned with the authoritative
 		# account profile for returning players from older builds.
