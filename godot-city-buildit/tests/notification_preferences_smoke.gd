@@ -423,7 +423,7 @@ func _run() -> void:
 	for responsive_contract in [
 		"func _update_city_registration_modal_layout(",
 		"DisplayServer.virtual_keyboard_get_height()",
-		"get_viewport().size_changed.connect(_update_city_registration_modal_layout.bind(",
+		"modal_layer.resized.connect(_update_city_registration_modal_layout.bind(",
 		"form_scroll.ensure_control_visible(input)",
 		"close_button.pressed.connect(_close_city_registration_modal.bind(modal_layer))",
 		"DisplayServer.virtual_keyboard_hide()"
