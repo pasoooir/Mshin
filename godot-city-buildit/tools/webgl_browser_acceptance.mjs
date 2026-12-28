@@ -315,8 +315,8 @@ await page.waitForFunction(() => {
 }, null, { timeout: 30000, polling: 100 });
 stageLog('Play button reveals the original Intro.jpg splash before authenticated city loading');
 // Authentication must begin on Play while the independent world branch is
-// still loading. Hold the nonce response so the later login-surface assertion
-// can continue to inspect the unauthenticated city-readiness boundary.
+// still loading. Observe the early nonce request, then release the deterministic
+// fixture response and require the Google chooser before city readiness.
 await Promise.race([
   nonceRequestObserved,
   new Promise((_, reject) => setTimeout(() => reject(new Error('Google nonce request did not start from the Play gesture')), 15000))
@@ -423,7 +423,7 @@ if (!initialLoginTiming.cityReady || initialLoginTiming.progress !== '70' || !in
     || initialLoginTiming.iframeOpacity !== '1' || initialLoginTiming.allowFullscreen !== false
     || !initialLoginTiming.allow.split(';').map(value => value.trim()).includes("fullscreen 'none'")
     || initialLoginTiming.fullscreenElement !== 'html' || !initialLoginTiming.landscape || !nonceRequestSeen || !nonceBeforeCityReady || playToNonceMs > 15000) {
-  throw new Error('Login surface was not revealed over the visible intro splash at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
+  throw new Error('Google chooser was not preserved over the visible intro splash at city readiness after the early nonce handshake: ' + JSON.stringify(initialLoginTiming));
 }
 stageLog('city readiness reached with the Google chooser already available from the Play-triggered authentication flow');
 // Verify that the actual Google button is tappable while the game is still
