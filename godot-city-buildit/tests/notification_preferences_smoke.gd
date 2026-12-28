@@ -20,14 +20,15 @@ func _tap_control(control: Control) -> void:
 		ancestor = ancestor.get_parent()
 	var viewport := control.get_viewport()
 	var pointer_position := control.get_global_transform_with_canvas() * (control.size * 0.5)
-	var press := InputEventMouseButton.new()
-	press.button_index = MOUSE_BUTTON_LEFT
+	# Exercise the native mobile touch route instead of synthesized mouse clicks.
+	var press := InputEventScreenTouch.new()
+	press.index = 0
 	press.position = pointer_position
 	press.pressed = true
 	viewport.push_input(press, true)
 	await process_frame
-	var release := InputEventMouseButton.new()
-	release.button_index = MOUSE_BUTTON_LEFT
+	var release := InputEventScreenTouch.new()
+	release.index = 0
 	release.position = pointer_position
 	release.pressed = false
 	viewport.push_input(release, true)
@@ -407,6 +408,10 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] City registration must expose a full-card scroll area, editable input, validation, X close and Save/Cancel actions.")
 		quit(1)
 		return
+	if hud.process_mode != Node.PROCESS_MODE_ALWAYS:
+		push_error("[NotificationPreferencesSmoke] HUD touch routing must stay active while the modal pauses the game.")
+		quit(1)
+		return
 	if city_dialog.mouse_filter != Control.MOUSE_FILTER_STOP or city_modal_canvas.layer != 127 or city_form_scroll.get_parent() != city_dialog or city_name_close.custom_minimum_size.x < 40.0:
 		push_error("[NotificationPreferencesSmoke] The complete registration card must scroll inside the modal and provide a practical close hit target.")
 		quit(1)
@@ -462,8 +467,8 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] The X close action must dismiss registration without changing the active city.")
 		quit(1)
 		return
-	if not hud.settings_overlay.visible or paused:
-		push_error("[NotificationPreferencesSmoke] The X close action must restore Settings and unpause the underlying scene.")
+	if not hud.settings_overlay.visible or paused or hud.process_mode != Node.PROCESS_MODE_INHERIT:
+		push_error("[NotificationPreferencesSmoke] X must restore Settings, HUD processing and the unpaused scene.")
 		quit(1)
 		return
 
@@ -481,8 +486,8 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] Cancel must close registration without changing the active city.")
 		quit(1)
 		return
-	if not hud.settings_overlay.visible or paused:
-		push_error("[NotificationPreferencesSmoke] Cancel must restore Settings and unpause the underlying scene.")
+	if not hud.settings_overlay.visible or paused or hud.process_mode != Node.PROCESS_MODE_INHERIT:
+		push_error("[NotificationPreferencesSmoke] Cancel must restore Settings, HUD processing and the unpaused scene.")
 		quit(1)
 		return
 
@@ -546,8 +551,8 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] Successful city registration must close the modal.")
 		quit(1)
 		return
-	if not hud.settings_overlay.visible or paused:
-		push_error("[NotificationPreferencesSmoke] Successful registration must restore Settings and unpause the underlying scene.")
+	if not hud.settings_overlay.visible or paused or hud.process_mode != Node.PROCESS_MODE_INHERIT:
+		push_error("[NotificationPreferencesSmoke] Save must restore Settings, HUD processing and the unpaused scene.")
 		quit(1)
 		return
 
