@@ -302,9 +302,14 @@ func register_city_name(value: String) -> bool:
 		last_city_name_error = validation_error
 		city_name_registration_feedback.emit(validation_error, false)
 		return false
+	var api_base := _api_base()
+	if api_base.is_empty():
+		last_city_name_error = "City name service is temporarily unavailable. Please try again."
+		city_name_registration_feedback.emit(last_city_name_error, false)
+		return false
 	city_name_registration_in_flight = true
 	var headers := PackedStringArray(["Authorization: Bearer " + access_token])
-	var response := await _request_json(_api_base() + "/v1/city/name", HTTPClient.METHOD_POST, headers, {"city_name": normalized})
+	var response := await _request_json(api_base + "/v1/city/name", HTTPClient.METHOD_POST, headers, {"city_name": normalized})
 	city_name_registration_in_flight = false
 	if not response.ok:
 		var message := "Could not save your city name. Check your connection and try again."
