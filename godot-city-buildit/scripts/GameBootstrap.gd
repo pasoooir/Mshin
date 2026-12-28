@@ -58,7 +58,21 @@ func _restore_city() -> void:
 			await world_presentation.world_geometry_ready
 		StartupProfiler.end_stage("game.wait_world_geometry", {"ready": bool(world_presentation.get("is_world_geometry_ready"))})
 	# Core city geometry is the startup gate. Optional presentation is not.
-	if not OS.has_feature("web") and DisplayServer.get_name() != "headless":
+	# Tunnel visual acceptance reloads simulate the post-login browser view
+	# without running Google sign-in again. Start the same deferred highway
+	# presentation/fleet path only for those explicit CI camera query modes.
+	var tunnel_visual_acceptance := false
+	if OS.has_feature("web"):
+		var acceptance_query := str(JavaScriptBridge.eval("window.location.search"))
+		tunnel_visual_acceptance = acceptance_query.contains("tunnel_north_acceptance=1") or acceptance_query.contains("tunnel_south_acceptance=1")
+	if tunnel_visual_acceptance and is_instance_valid(world_presentation):
+		var start_acceptance_fleet := Callable(HighwayTrafficManager, "start_initial_fleet")
+		if world_presentation.has_signal("optional_world_ready"):
+			world_presentation.connect("optional_world_ready", start_acceptance_fleet, CONNECT_ONE_SHOT)
+			world_presentation.call_deferred("start_background_presentation")
+		else:
+			HighwayTrafficManager.call_deferred("start_initial_fleet")
+	elif not OS.has_feature("web") and DisplayServer.get_name() != "headless":
 		world_presentation.call_deferred("build_authored_nature_after_restore")
 		world_presentation.call_deferred("start_background_presentation")
 		DayNightWeatherManager.call_deferred("initialize_optional_celestial_visuals")
