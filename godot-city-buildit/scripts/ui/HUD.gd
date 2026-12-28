@@ -9442,7 +9442,8 @@ func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: 
 	var next_name := input.text.strip_edges()
 	var previous_name := GameManager.city_name
 	var active_save_path := SaveManager.get_active_save_path()
-	var previous_save_json := FileAccess.get_file_as_string(active_save_path) if FileAccess.file_exists(active_save_path) else ""
+	var previous_save_exists := FileAccess.file_exists(active_save_path)
+	var previous_save_json := FileAccess.get_file_as_string(active_save_path) if previous_save_exists else ""
 	save_button.disabled = true
 	save_button.text = "Saving…"
 	validation.text = "Saving your city name to your player profile…"
@@ -9474,13 +9475,17 @@ func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: 
 	var profile_saved: bool = await PlayerAccountManager.register_city_name(next_name)
 	if not profile_saved:
 		GameManager.city_name = previous_name
-		if not previous_save_json.is_empty():
+		if previous_save_exists:
 			var rollback_file := FileAccess.open(active_save_path, FileAccess.WRITE)
 			if rollback_file != null:
 				rollback_file.store_string(previous_save_json)
 				rollback_file.close()
 			else:
 				push_error("City name sync failed and the previous local player JSON could not be restored.")
+		else:
+			var remove_error := DirAccess.remove_absolute(ProjectSettings.globalize_path(active_save_path))
+			if remove_error != OK and FileAccess.file_exists(active_save_path):
+				push_error("City name sync failed and the uncommitted local player JSON could not be removed.")
 		validation.text = PlayerAccountManager.last_city_name_error if not PlayerAccountManager.last_city_name_error.is_empty() else "Could not sync your city name. Your previous name has been restored."
 		validation.add_theme_color_override("font_color", Color("#FFB8A8"))
 		save_button.disabled = false
