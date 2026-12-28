@@ -7396,8 +7396,8 @@ func _run_gameplay_test() -> void:
 	var residential_next_home := needs_hud.find_child("ResidentialNextHome", true, false) as Button
 	var residential_home_counter := needs_hud.find_child("ResidentialHomeCounter", true, false) as Label
 	_check(is_instance_valid(residential_home_navigator) and is_instance_valid(residential_previous_home) and is_instance_valid(residential_next_home) and is_instance_valid(residential_home_counter), "Residential requirements must expose clear previous/next navigation controls above the material carousel.")
-	var initial_residential_homes := needs_hud._get_residential_navigation_buildings()
-	var initial_home_index := initial_residential_homes.find(home)
+	var initial_residential_homes: Array[Building] = needs_hud._get_residential_navigation_buildings()
+	var initial_home_index: int = initial_residential_homes.find(home)
 	_check(is_instance_valid(residential_home_counter) and initial_home_index >= 0 and residential_home_counter.text == "%d / %d" % [initial_home_index + 1, initial_residential_homes.size()], "Residential navigation must show the current home position and total completed homes.")
 	var residential_close_button := needs_hud.find_child("ResidentialZoneClose", true, false) as Button
 	_check(is_instance_valid(residential_close_button), "Residential requirements must expose a dedicated, visible close control.")
@@ -7570,8 +7570,8 @@ func _run_gameplay_test() -> void:
 	nav_fixture.global_position = home.global_position + Vector3(3.0, 0.0, 0.0)
 	get_tree().current_scene.add_child(nav_fixture)
 	BuildManager.buildings[nav_fixture.building_id] = nav_fixture
-	var homes_with_navigation_fixture := needs_hud._get_residential_navigation_buildings()
-	var home_index_with_fixture := homes_with_navigation_fixture.find(home)
+	var homes_with_navigation_fixture: Array[Building] = needs_hud._get_residential_navigation_buildings()
+	var home_index_with_fixture: int = homes_with_navigation_fixture.find(home)
 	var expected_next_home := homes_with_navigation_fixture[HUDScript.wrapped_residential_index(home_index_with_fixture, 1, homes_with_navigation_fixture.size())] as Building
 	needs_hud.open_residential_panel(home)
 	var forward_home_button := needs_hud.find_child("ResidentialNextHome", true, false) as Button
