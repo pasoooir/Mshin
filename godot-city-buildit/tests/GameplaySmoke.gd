@@ -7069,14 +7069,12 @@ func _run_gameplay_test() -> void:
 	_check(world != null and world.get_node_or_null("WorldPresentation/BuildablePlotGrid") != null, "Buildable plot grid was not generated.")
 	var is_ui_capture := OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") == "1" or OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") == "1" or OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1"
 	if not is_ui_capture:
-		var visual_capture_only := OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") == "1" or OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") == "1" or OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1"
-	if not visual_capture_only:
 		_check(world != null and world.get_node_or_null("WorldPresentation/CoastalHighway") != null, "Coastal highway was not generated.")
 		_check(world != null and world.get_node_or_null("WorldPresentation/HighwayLighting") == null, "Motorway lighting nodes must not be generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/MeadowLivestock") == null, "Rural livestock must not appear in the Los Angeles-inspired starter scene.")
 	_check(WorldPresentationScript.HIGHWAY_LAMP_COUNT == 0, "The motorway must not generate light poles.")
 	_check(is_equal_approx(WorldPresentationScript.COASTLINE_BASE_X, 110.0) and is_equal_approx(WorldPresentationScript.BEACH_WIDTH, 8.0), "Starter region must expose an eight-metre shoreline ribbon beyond the buildable coastal field.")
-	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") != "1":
+	if not is_ui_capture:
 		_check(world != null and world.get_node_or_null("WorldPresentation/PacificCoastalPromenade") != null, "Pacific coastal promenade was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/PacificPalmTrunks") == null and world.get_node_or_null("WorldPresentation/PacificPalmCrowns") == null, "Coastal palm vegetation meshes must not be generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/StylizedFoliageSystem") == null and world.get_node_or_null("WorldPresentation/HighwayLandmarkDistrict/LandmarkLowPolyFoliage") == null, "City and landmark vegetation mesh renderers must remain absent.")
@@ -7088,12 +7086,10 @@ func _run_gameplay_test() -> void:
 	_check(HighwayTrafficManager.LANE_OFFSETS.size() == HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY, "The independent motorway fleet must use exactly four lanes per carriageway.")
 	_check(HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 3, "Each four-lane carriageway must have exactly three internal dashed lane dividers.")
 	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 24 and HighwayTrafficManager.VEHICLES_PER_DIRECTION == 12, "The motorway must sustain twenty-four vehicles split evenly across both directions.")
-
 	_check(WorldPresentationScript.TERRAIN_DIVISIONS >= 48, "Natural terrain must retain enough mesh detail for the meadow palette.")
 	if not is_ui_capture:
-		if not visual_capture_only:
 		_check(world != null and world.get_node_or_null("WorldPresentation/CargoShipVisual") != null, "Cargo ship visual was not generated in the coastal water.")
-		_check(EconomyManager.simoleons >= 25000, "Starter Simoleons grant is too small.")
+	_check(EconomyManager.simoleons >= 25000, "Starter Simoleons grant is too small.")
 	_check(EconomyManager.golden_keys >= 10 and EconomyManager.sim_cash >= 25, "Starter premium currency grant is missing.")
 	var road_system = get_node_or_null("World/RoadSystem")
 	_check(road_system != null, "Main scene has no RoadSystem.")
