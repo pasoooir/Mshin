@@ -109,6 +109,10 @@ func _ready() -> void:
 
 
 func start_background_presentation() -> void:
+	# Headless tests use marker-only world nodes. Never create procedural visuals
+	# on the dummy RenderingServer, even if a test explicitly starts this stage.
+	if DisplayServer.get_name() == "headless":
+		return
 	if not is_world_geometry_ready or _optional_world_build_started:
 		return
 	call_deferred("_build_optional_world_scenery")
@@ -146,7 +150,7 @@ func _build_optional_world_scenery() -> void:
 	await _yield_startup_frame("coastal-details")
 
 	StartupProfiler.begin_stage("world.ship_and_lighting")
-	_build_cargo_ship_visual()
+	await _build_cargo_ship_visual()
 	_build_sunlight()
 	StartupProfiler.end_stage("world.ship_and_lighting")
 	_optional_world_ready = true
@@ -1890,7 +1894,7 @@ func _shoreline_pebble_color(index: int) -> Color:
 	return stone_palette[index % stone_palette.size()]
 
 func _build_cargo_ship_visual() -> void:
-	_build_passenger_harbor()
+	await _build_passenger_harbor()
 	var ship_script := load("res://scripts/world/CargoShipVisual.gd") as Script
 	if ship_script == null:
 		push_warning("[WorldPresentation] Cargo ship script could not be loaded.")
@@ -1908,7 +1912,7 @@ func _build_passenger_harbor() -> void:
 	if pier_script == null:
 		push_warning("[WorldPresentation] Coastal pier script could not be loaded.")
 		return
-	pier_script.call("build", self)
+	await pier_script.call("build_async", self, 12)
 
 func _add_harbor_box(parent: Node3D, node_name: String, box_position: Vector3, dimensions: Vector3, material: Material) -> void:
 	var instance := MeshInstance3D.new()
