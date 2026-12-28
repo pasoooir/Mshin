@@ -35,6 +35,7 @@ const completeSyntheticAuthGate = async page => {
   await page.waitForFunction(() => Number.isFinite(window.__mshinStartupProfile?.cityVisibleAt), null, { timeout: 10000, polling: 50 });
   // This synthetic gate models the first moment the restored city is interactive.
   await page.evaluate(() => window.mshinMarkPlayable());
+  await page.waitForFunction(() => Number.isFinite(window.__mshinStartupProfile?.playableAt), null, { timeout: 10000, polling: 50 });
 };
   // Simulate a service worker whose activation promise never resolves.
   // The game must still invoke engine.startGame after the bounded cache wait.
