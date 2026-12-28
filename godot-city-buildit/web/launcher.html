@@ -380,16 +380,22 @@
                 throw new Error('invalid_login_rewards_response');
               }
               // GET was deliberately completed before the idempotent reward POST.
-              // If it returned a real saved city, use the post-reward game state;
-              // if it returned null for a new player, keep null so Godot can
-              // migrate the guest snapshot rather than mistaking reward defaults
-              // for a previously saved city.
+              // If it returned a real saved city, merge only the server-owned
+              // wallet balances into that state. If it returned null for a new
+              // player, keep null so Godot can migrate the guest snapshot.
               if (profileBody.game_state && typeof profileBody.game_state === 'object'
-                && !Array.isArray(profileBody.game_state)
-                && rewardsBody.game_state && typeof rewardsBody.game_state === 'object'
-                && !Array.isArray(rewardsBody.game_state)) {
-                profileBody.game_state = rewardsBody.game_state;
+                && !Array.isArray(profileBody.game_state)) {
+                const economy = profileBody.game_state.economy && typeof profileBody.game_state.economy === 'object'
+                  && !Array.isArray(profileBody.game_state.economy)
+                  ? { ...profileBody.game_state.economy }
+                  : {};
+                economy.simoleons = balances.simoleons;
+                economy.sim_cash = balances.sim_cash;
+                profileBody.game_state.economy = economy;
               }
+              // The full game_state is already represented by profileBody. Do not
+              // duplicate a potentially large city JSON in the reward handoff.
+              delete rewardsBody.game_state;
               profileBody.revision = Math.max(profileBody.revision, rewardsBody.revision);
               startupTrace('login_rewards_prefetch_complete', {
                 elapsedMs: Math.round(performance.now() - rewardsStartedAt),
