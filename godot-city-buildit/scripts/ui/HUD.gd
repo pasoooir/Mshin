@@ -9433,7 +9433,7 @@ func _update_city_registration_modal_layout(modal_layer: Control, form_scroll: S
 	var landscape_ime_layout := bool(layout_policy.landscape_ime_layout)
 	# If the IME overlays the app instead of resizing it, shorten the scroll
 	# viewport itself so the centered card cannot sit behind the keyboard.
-	var overlay_keyboard_height := keyboard_height if keyboard_height > 0.0 and viewport_size.y >= window_size.y - 2.0 else 0.0
+	var overlay_keyboard_height := float(layout_policy.overlay_keyboard_height)
 	form_scroll.offset_left = safe_margin
 	form_scroll.offset_right = -safe_margin
 	form_scroll.offset_top = safe_margin
