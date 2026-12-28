@@ -17,6 +17,7 @@ var google_avatar_url: String = ""
 var google_display_name: String = ""
 var city_name: String = ""
 var city_name_registration_in_flight: bool = false
+var last_city_name_error: String = ""
 var _pending_game_state: Dictionary = {}
 var _save_in_flight: bool = false
 var _last_profile_save_ok: bool = true
@@ -283,13 +284,19 @@ static func validate_city_name(value: String) -> String:
 	return ""
 
 func register_city_name(value: String) -> bool:
-	if not is_authenticated() or city_name_registration_in_flight:
+	last_city_name_error = ""
+	if not is_authenticated():
+		last_city_name_error = "Sign in with Google before saving your city name."
+		return false
+	if city_name_registration_in_flight:
+		last_city_name_error = "A city-name save is already in progress. Please wait."
 		return false
 	var normalized := value.strip_edges().replace("\t", " ")
 	while normalized.contains("  "):
 		normalized = normalized.replace("  ", " ")
 	var validation_error := validate_city_name(normalized)
 	if not validation_error.is_empty():
+		last_city_name_error = validation_error
 		city_name_registration_feedback.emit(validation_error, false)
 		return false
 	city_name_registration_in_flight = true
@@ -305,6 +312,7 @@ func register_city_name(value: String) -> bool:
 				message = "That city name is already taken. Choose another name."
 			_:
 				message = "City name service is temporarily unavailable. Please try again."
+		last_city_name_error = message
 		city_name_registration_feedback.emit(message, false)
 		return false
 	city_name = str(response.body.get("city_name", normalized))
