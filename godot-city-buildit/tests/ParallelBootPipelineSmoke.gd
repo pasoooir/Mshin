@@ -44,14 +44,14 @@ func _run() -> void:
 	var profile_restore_start := account.find("func _restore_authenticated_profile_game_state")
 	var profile_restore_end := account.find("func begin_google_sign_in", profile_restore_start)
 	var profile_restore_source := account.substr(profile_restore_start, profile_restore_end - profile_restore_start)
-	if sign_in_source.contains("await save_profile_now") or sign_in_source.contains("await claim_login_rewards"):
-		errors.append("The first playable frame must not wait for profile upload or login-reward network calls.")
+	if sign_in_source.contains("await save_profile_now"):
+		errors.append("The first playable frame must not wait for a player-profile snapshot upload.")
+	if not sign_in_source.contains("await claim_login_rewards()"):
+		errors.append("The server-owned reward balance must be synchronized before the account is revealed.")
 	if profile_fetch_source.contains("await save_profile_now") or profile_restore_source.contains("await save_profile_now"):
 		errors.append("Account-scoped local snapshots must be applied immediately and uploaded through the background save queue.")
 	if not sign_in_source.contains("queue_profile_save(guest_snapshot)") or not profile_fetch_source.contains("queue_profile_save(existing_local_snapshot)"):
 		errors.append("Guest/offline city migration must remain queued for durable background cloud synchronization.")
-	if not account.contains("call_deferred(\"_claim_login_rewards_background\", player_id)"):
-		errors.append("Login rewards must be claimed after the authenticated city is revealed.")
 	if not bootstrap.contains("window.parent === window"):
 		errors.append("Standalone WebGL acceptance must retain its direct-auth fallback.")
 	var login_ready_index := launcher.find("if (request.type === 'mshin-login-ready')")
