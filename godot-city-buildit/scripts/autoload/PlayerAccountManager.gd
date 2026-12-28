@@ -373,10 +373,13 @@ func sign_in_with_google_id_token(
 		"revision": profile_revision
 	})
 	if should_seed_guest_city(_remote_profile_has_game_state, guest_snapshot, not _has_completed_guest_city_migration()):
-		if not _write_local_game_state(guest_snapshot) or not await save_profile_now(guest_snapshot):
+		if not _write_local_game_state(guest_snapshot):
 			_last_auth_error = "Your new Google profile could not safely receive the guest city. The original guest save has been preserved."
 			_clear_failed_session()
 			return false
+		# The account-scoped local snapshot is durable. Upload it in the
+		# background so cloud latency cannot hold the first interactive frame.
+		queue_profile_save(guest_snapshot)
 		_remote_profile_has_game_state = true
 	if not await _restore_authenticated_profile_game_state():
 		_last_auth_error = "The saved city for this Google account could not be restored. Your guest city has been preserved."
@@ -385,9 +388,8 @@ func sign_in_with_google_id_token(
 	# The shared guest city is a one-time migration source, never a template that
 	# every later Google account on this browser can inherit.
 	_mark_guest_city_migration_completed()
-	var reward_result := await claim_login_rewards()
-	if not bool(reward_result.get("ok", false)):
-		_last_login_reward_error = str(reward_result.get("error", "reward_sync_unavailable"))
+	# Login rewards are claimed after the city is revealed. A reward API roundtrip
+	# must never hold the first interactive frame.
 	return true
 
 static func validate_city_name(value: String) -> String:
@@ -447,24 +449,44 @@ func register_city_name(value: String) -> bool:
 		JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 	return true
 
-func claim_login_rewards() -> Dictionary:
+func _claim_login_rewards_background(expected_player_id: int) -> void:
+	if not is_authenticated() or player_id != expected_player_id:
+		return
+	var result := await claim_login_rewards(expected_player_id)
+	if not bool(result.get("ok", false)) and player_id == expected_player_id:
+		_last_login_reward_error = str(result.get("error", "reward_sync_unavailable"))
+
+func claim_login_rewards(expected_player_id: int = -1) -> Dictionary:
 	if not is_authenticated() or _api_base().is_empty():
 		return {"ok": false, "error": "sign_in_required"}
+	var claiming_player_id := player_id
+	if expected_player_id > 0 and expected_player_id != claiming_player_id:
+		return {"ok": false, "error": "session_changed"}
+	var starting_simoleons := EconomyManager.simoleons
+	var starting_sim_cash := EconomyManager.sim_cash
 	var headers := PackedStringArray(["Authorization: Bearer " + access_token])
 	var response := await _request_json(_api_base() + "/v1/rewards/claim", HTTPClient.METHOD_POST, headers, {})
 	if not response.ok:
 		push_warning("Could not claim login rewards: " + response.error)
 		return {"ok": false, "error": response.error}
+	if not is_authenticated() or player_id != claiming_player_id:
+		return {"ok": false, "error": "session_changed"}
 	profile_revision = maxi(profile_revision, int(response.body.get("revision", profile_revision)))
 	_last_login_rewards = response.body.duplicate(true)
 	var balances: Dictionary = response.body.get("balances", {})
-	EconomyManager.simoleons = maxi(0, int(balances.get("simoleons", EconomyManager.simoleons)))
-	EconomyManager.sim_cash = maxi(0, int(balances.get("sim_cash", EconomyManager.sim_cash)))
+	# Apply the server balance delta to the current wallet. If the player spent
+	# or earned currency while this background request was in flight, that newer
+	# local activity is preserved instead of being overwritten by a stale reply.
+	var simoleons_delta := int(balances.get("simoleons", starting_simoleons)) - starting_simoleons
+	var sim_cash_delta := int(balances.get("sim_cash", starting_sim_cash)) - starting_sim_cash
+	EconomyManager.simoleons = maxi(0, EconomyManager.simoleons + simoleons_delta)
+	EconomyManager.sim_cash = maxi(0, EconomyManager.sim_cash + sim_cash_delta)
 	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	EconomyManager.sim_cash_changed.emit(EconomyManager.sim_cash)
-	var game_state: Variant = response.body.get("game_state")
-	if game_state is Dictionary:
-		_write_local_game_state(game_state)
+	# Never replace the live city with the reward endpoint's older game_state.
+	# Persist the current local city and let the normal profile queue coalesce it.
+	if has_node("/root/SaveManager") and SaveManager.persistence_ready:
+		SaveManager.save_game()
 	return response.body
 
 func _activate_session(data: Dictionary, label: String) -> void:
@@ -524,9 +546,9 @@ func fetch_remote_profile(prefetched_profile: Dictionary = {}) -> bool:
 			# older cloud revision; sync it before exposing the restored session.
 			var newer_local_snapshot: Dictionary = local_state
 			_remote_profile_has_game_state = true
-			if not await save_profile_now(newer_local_snapshot):
-				push_error("Could not sync the newer player-scoped local save before profile restore.")
-				return false
+			# Preserve the newer account-scoped local city immediately; cloud sync
+			# runs through the coalescing background save queue.
+			queue_profile_save(newer_local_snapshot)
 		else:
 			if not _write_local_game_state(game_state):
 				push_error("Could not write the authenticated remote profile to its player-scoped local JSON save.")
@@ -537,9 +559,9 @@ func fetch_remote_profile(prefetched_profile: Dictionary = {}) -> bool:
 		# session could upload its first save. Keep and sync that local snapshot.
 		var existing_local_snapshot: Dictionary = local_state
 		_remote_profile_has_game_state = true
-		if not await save_profile_now(existing_local_snapshot):
-			push_error("Could not sync the existing player-scoped local save to its new profile.")
-			return false
+		# Keep the existing local account snapshot authoritative and upload it
+		# asynchronously after the account is revealed.
+		queue_profile_save(existing_local_snapshot)
 	elif player_id == 100001 and OS.get_environment("MSHIN_MIGRATE_LEGACY_SAVE") == "1":
 		_migrate_legacy_admin_save()
 	profile_loaded.emit(player_id, profile_revision)
@@ -719,15 +741,15 @@ func _restore_authenticated_profile_game_state() -> bool:
 			push_error("Could not persist the clean starter city for the new player.")
 			return false
 		var starter_snapshot: Variant = _read_local_game_state()
-		if not starter_snapshot is Dictionary or not await save_profile_now(starter_snapshot):
+		if not starter_snapshot is Dictionary:
 			push_error("Could not initialize the new player's private city profile.")
 			return false
+		queue_profile_save(starter_snapshot)
 		_remote_profile_has_game_state = true
 		return true
 	if not _remote_profile_has_game_state and local_snapshot is Dictionary:
 		# Recover an account-scoped offline snapshot if it appeared after profile fetch.
-		if not await save_profile_now(local_snapshot):
-			return false
+		queue_profile_save(local_snapshot)
 		_remote_profile_has_game_state = true
 	# fetch_remote_profile wrote this account's remote game_state to the active
 	# player-specific path. Load it before the post-login autosave can run.
@@ -1052,6 +1074,10 @@ func _complete_google_sign_in(
 			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
 			if not should_show_city_name_onboarding():
 				JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
+			# Reward claiming is idempotent and now runs after the city is visible.
+			# It updates the local economy by the server-reported delta, never by
+			# replacing a city snapshot that the player may already be editing.
+			call_deferred("_claim_login_rewards_background", player_id)
 		_update_google_identity_from_token(id_token)
 		_set_google_auto_sign_in(true)
 		var reward_parts: PackedStringArray = []
@@ -1063,8 +1089,6 @@ func _complete_google_sign_in(
 		if bool(daily.get("granted", false)):
 			reward_parts.append("+%d daily Simoleons" % int(daily.get("simoleons", 0)))
 		var reward_message := " · " + ", ".join(reward_parts) if not reward_parts.is_empty() else ""
-		if reward_parts.is_empty() and not _last_login_reward_error.is_empty():
-			reward_message = " · city saved; reward sync pending"
 		authentication_feedback.emit("Signed in as Mayor #%d%s" % [player_id, reward_message], true)
 		if has_node("/root/SaveManager") and SaveManager.persistence_ready:
 			SaveManager.save_game()
