@@ -9083,14 +9083,13 @@ func _show_change_city_name() -> void:
 			existing_input.grab_focus()
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
-	var compact_mobile_form := OS.has_feature("mobile") or (viewport_size.x > viewport_size.y and viewport_size.y < 520.0)
+	var compact_landscape := viewport_size.x > viewport_size.y and viewport_size.y < 560.0
 	var modal_layer := Control.new()
 	modal_layer.name = "ChangeCityNameDialog"
 	modal_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal_layer.z_index = 200
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_STOP
-	# Do not leave an interactive Settings surface underneath the registration
-	# modal. Some mobile/browser input stacks can still route taps to it.
+	modal_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	if is_instance_valid(settings_overlay):
 		settings_overlay.hide()
 	add_child(modal_layer)
@@ -9102,15 +9101,29 @@ func _show_change_city_name() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	modal_layer.add_child(backdrop)
 
+	# Scroll the complete card, not only its inner form. This prevents the
+	# header, close action and Save/Cancel row from being clipped by a landscape
+	# viewport or the on-screen keyboard.
+	var form_scroll := ScrollContainer.new()
+	form_scroll.name = "CityNameFormScroll"
+	form_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	form_scroll.offset_left = 14.0
+	form_scroll.offset_right = -14.0
+	form_scroll.offset_top = 12.0
+	form_scroll.offset_bottom = -12.0
+	form_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	form_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	form_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	modal_layer.add_child(form_scroll)
+
 	var center := CenterContainer.new()
 	center.name = "CityNameModalCenter"
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	modal_layer.add_child(center)
+	form_scroll.add_child(center)
 
 	var panel := PanelContainer.new()
 	panel.name = "CityNameModalPanel"
-	panel.custom_minimum_size = Vector2(minf(520.0, viewport_size.x * 0.90), 0)
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color("#142E49")
@@ -9120,38 +9133,46 @@ func _show_change_city_name() -> void:
 	panel_style.shadow_color = Color(0.01, 0.04, 0.12, 0.62)
 	panel_style.shadow_size = 22
 	panel_style.shadow_offset = Vector2(0, 8)
-	panel_style.content_margin_left = 22
-	panel_style.content_margin_right = 22
-	panel_style.content_margin_top = 20
-	panel_style.content_margin_bottom = 20
 	panel.add_theme_stylebox_override("panel", panel_style)
 	center.add_child(panel)
-
-	# A bounded scroll viewport keeps every field and action reachable when
-	# Android's landscape keyboard reduces the available game viewport height.
-	var form_scroll := ScrollContainer.new()
-	form_scroll.name = "CityNameFormScroll"
-	form_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	form_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	form_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	form_scroll.custom_minimum_size = Vector2(0, minf(300.0, maxf(180.0, viewport_size.y * 0.56)))
-	panel.add_child(form_scroll)
 
 	var content := VBoxContainer.new()
 	content.name = "CityNameForm"
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 12)
-	form_scroll.add_child(content)
+	panel.add_child(content)
+
+	var modal_header := HBoxContainer.new()
+	modal_header.name = "CityNameModalHeader"
+	modal_header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	modal_header.alignment = BoxContainer.ALIGNMENT_END
+	content.add_child(modal_header)
+
+	var close_button := Button.new()
+	close_button.name = "CityNameClose"
+	close_button.text = "×"
+	close_button.tooltip_text = "Close city registration"
+	close_button.custom_minimum_size = Vector2(46, 46)
+	close_button.focus_mode = Control.FOCUS_ALL
+	close_button.add_theme_font_size_override("font_size", _settings_font_size(28))
+	close_button.add_theme_color_override("font_color", Color("#EAF8FF"))
+	close_button.add_theme_stylebox_override("normal", _settings_action_style(Color("#294A64")))
+	close_button.add_theme_stylebox_override("hover", _settings_action_style(Color("#3A6684")))
+	close_button.add_theme_stylebox_override("pressed", _settings_action_style(Color("#1D3A52")))
+	close_button.pressed.connect(_close_city_registration_modal.bind(modal_layer))
+	modal_header.add_child(close_button)
 
 	var heading := Label.new()
 	heading.name = "CityNameHeading"
 	heading.text = "REGISTER YOUR CITY"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.add_theme_font_size_override("font_size", _settings_font_size(25))
 	heading.add_theme_color_override("font_color", Color("#F5FBFF"))
 	content.add_child(heading)
 
 	var description := Label.new()
+	description.name = "CityNameDescription"
 	description.text = "Choose a name for your city. You can change it again later."
 	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -9179,7 +9200,7 @@ func _show_change_city_name() -> void:
 	input.select_all_on_focus = false
 	input.caret_blink = true
 	input.caret_blink_interval = 0.55
-	input.custom_minimum_size = Vector2(0, 64)
+	input.custom_minimum_size = Vector2(0, 60)
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	input.add_theme_font_size_override("font_size", _settings_font_size(21))
 	input.add_theme_color_override("font_color", Color("#142B45"))
@@ -9192,26 +9213,23 @@ func _show_change_city_name() -> void:
 	content.add_child(input)
 	input.gui_input.connect(_on_city_name_input_gui_input.bind(input, form_scroll))
 	input.focus_entered.connect(func() -> void:
-		form_scroll.call_deferred("ensure_control_visible", input)
+		call_deferred("_refresh_city_registration_modal_after_keyboard", modal_layer, form_scroll, center, panel, panel_style, input)
 	)
 
 	var validation := Label.new()
 	validation.name = "CityNameValidation"
 	validation.text = "%d / 28 characters" % input.text.length()
 	validation.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	validation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	validation.add_theme_font_size_override("font_size", _settings_font_size(14))
 	validation.add_theme_color_override("font_color", Color("#A8D7EB"))
 	content.add_child(validation)
 
-	var actions := HBoxContainer.new()
+	var actions: BoxContainer = VBoxContainer.new() if compact_landscape else HBoxContainer.new()
 	actions.name = "CityNameActions"
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	actions.add_theme_constant_override("separation", 12)
+	actions.add_theme_constant_override("separation", 10 if compact_landscape else 12)
 	content.add_child(actions)
-	# On compact landscape devices, keep Save/Cancel above the input so the
-	# keyboard cannot cover the primary action after the player starts typing.
-	if compact_mobile_form:
-		content.move_child(actions, 2)
 
 	var cancel_button := Button.new()
 	cancel_button.name = "CityNameCancel"
@@ -9247,19 +9265,16 @@ func _show_change_city_name() -> void:
 		if not save_button.disabled:
 			_save_city_name_from_form(input, validation, save_button, modal_layer)
 	)
-	# Put the insertion point at the end of the current name and focus only
-	# after the entrance animation. This makes the caret visible immediately,
-	# gives keyboard and desktop users a clear starting point, and avoids the
-	# focus being lost while the modal is entering.
-	input.caret_column = input.text.length()
+
+	# Keep the action row above the field on short landscape screens. The full
+	# card remains scrollable, so Save/Cancel and the focused field stay reachable.
+	if compact_landscape:
+		content.move_child(actions, 4)
 	modal_layer.modulate.a = 0.0
 	var entrance := modal_layer.create_tween()
 	entrance.tween_property(modal_layer, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	entrance.finished.connect(func() -> void:
-		if is_instance_valid(input) and input.is_visible_in_tree():
-			input.grab_focus()
-			input.caret_column = input.text.length()
-	)
+	_update_city_registration_modal_layout(modal_layer, form_scroll, center, panel, panel_style, input)
+	modal_layer.resized.connect(_update_city_registration_modal_layout.bind(modal_layer, form_scroll, center, panel, panel_style, input))
 
 
 func _on_city_name_input_gui_input(event: InputEvent, input: LineEdit, form_scroll: ScrollContainer) -> void:
@@ -9290,12 +9305,63 @@ func _city_name_input_style(focused: bool) -> StyleBoxFlat:
 
 
 func _close_city_registration_modal(modal_layer: Control) -> void:
+	_hide_city_registration_keyboard()
 	if is_instance_valid(modal_layer):
 		modal_layer.queue_free()
 	# The Settings panel is intentionally suspended while the registration
 	# layer is active, so it cannot intercept touch or pointer input.
 	if is_instance_valid(settings_overlay):
 		settings_overlay.show()
+
+
+func _hide_city_registration_keyboard() -> void:
+	# Headless/Desktop display servers do not expose a virtual keyboard. Avoid
+	# issuing unsupported display-server calls outside mobile/Web runtimes.
+	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
+		DisplayServer.virtual_keyboard_hide()
+
+
+func _refresh_city_registration_modal_after_keyboard(modal_layer: Control, form_scroll: ScrollContainer, center: CenterContainer, panel: PanelContainer, panel_style: StyleBoxFlat, input: LineEdit) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_update_city_registration_modal_layout(modal_layer, form_scroll, center, panel, panel_style, input)
+	if is_instance_valid(input) and input.has_focus() and is_instance_valid(form_scroll):
+		form_scroll.ensure_control_visible(input)
+
+
+func _update_city_registration_modal_layout(modal_layer: Control, form_scroll: ScrollContainer, center: CenterContainer, panel: PanelContainer, panel_style: StyleBoxFlat, input: LineEdit) -> void:
+	if not is_instance_valid(modal_layer) or not is_instance_valid(form_scroll) or not is_instance_valid(center) or not is_instance_valid(panel):
+		return
+	var viewport_size := get_viewport().get_visible_rect().size
+	var safe_margin := 14.0 if viewport_size.x < 520.0 else 22.0
+	var keyboard_height := 0.0
+	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
+		keyboard_height = float(DisplayServer.virtual_keyboard_get_height())
+	var available_height := viewport_size.y
+	# Some Android/Web builds resize the viewport for the keyboard; others
+	# overlay it. Subtract the reported keyboard height only in the latter case.
+	var window_height := float(DisplayServer.window_get_size().y)
+	if keyboard_height > 0.0 and viewport_size.y >= window_height - 2.0:
+		available_height = maxf(120.0, available_height - keyboard_height)
+	form_scroll.offset_left = safe_margin
+	form_scroll.offset_right = -safe_margin
+	form_scroll.offset_top = safe_margin
+	form_scroll.offset_bottom = -safe_margin
+	center.custom_minimum_size = Vector2(0.0, maxf(120.0, available_height - safe_margin * 2.0))
+	panel.custom_minimum_size.x = maxf(260.0, minf(520.0, viewport_size.x - safe_margin * 2.0))
+	var horizontal_padding := 22.0 if viewport_size.x >= 520.0 else 15.0
+	var vertical_padding := 18.0 if available_height >= 420.0 else 10.0
+	panel_style.content_margin_left = horizontal_padding
+	panel_style.content_margin_right = horizontal_padding
+	panel_style.content_margin_top = vertical_padding
+	panel_style.content_margin_bottom = vertical_padding
+	if is_instance_valid(input) and input.has_focus():
+		call_deferred("_ensure_city_registration_input_visible", form_scroll, input)
+
+
+func _ensure_city_registration_input_visible(form_scroll: ScrollContainer, input: LineEdit) -> void:
+	if is_instance_valid(form_scroll) and is_instance_valid(input) and input.is_visible_in_tree():
+		form_scroll.ensure_control_visible(input)
 
 
 func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: Button, modal_layer: Control) -> void:
@@ -9333,6 +9399,7 @@ func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: 
 			status_label.text = "City name saved locally, but the profile snapshot could not be prepared."
 	else:
 		status_label.text = "City name saved on this device. Sign in with Google to sync it across devices."
+	_hide_city_registration_keyboard()
 	modal_layer.queue_free()
 	if is_instance_valid(settings_overlay):
 		settings_overlay.show()
