@@ -21,8 +21,12 @@ func _run() -> void:
 	var launcher_profile_fetch_index := launcher.find("GOOGLE_AUTH_BASE_URL + '/v1/profile'")
 	var launcher_rewards_fetch_index := launcher.find("GOOGLE_AUTH_BASE_URL + '/v1/rewards/claim'")
 	var boot_response_post_index := launcher.find("type: 'mshin-google-boot-auth-response'")
-	if launcher_auth_verify_index < 0 or launcher_profile_fetch_index <= launcher_auth_verify_index
-		or launcher_rewards_fetch_index <= launcher_profile_fetch_index or boot_response_post_index <= launcher_rewards_fetch_index:
+	if (
+		launcher_auth_verify_index < 0
+		or launcher_profile_fetch_index <= launcher_auth_verify_index
+		or launcher_rewards_fetch_index <= launcher_profile_fetch_index
+		or boot_response_post_index <= launcher_rewards_fetch_index
+	):
 		errors.append("The launcher must verify Google, prefetch the private profile and bounded reward state before handing off to Godot.")
 	if not launcher.contains("mshin-google-boot-auth-response") or not launcher.contains("mshin-google-boot-auth-response-ack"):
 		errors.append("The launcher must deliver the verified bootstrap payload with an acknowledged retry.")
