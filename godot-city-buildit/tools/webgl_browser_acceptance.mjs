@@ -115,26 +115,98 @@ page.on('requestfailed', request => console.log('[desktop request failed] ' + re
 stageLog('navigating to launcher');
 let releaseNonceResponse;
 let nonceRequestSeen = false;
+let googleAuthRequestSeen = false;
+let profileRequestSeen = false;
 let markNonceRequestSeen;
+let markGoogleAuthRequestSeen;
+let markProfileRequestSeen;
 const nonceResponseGate = new Promise(resolve => { releaseNonceResponse = resolve; });
 const nonceRequestObserved = new Promise(resolve => { markNonceRequestSeen = resolve; });
-await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/nonce', async route => {
-  if (route.request().frame() !== page.mainFrame()) {
-    throw new Error('Secure nonce must be fetched by the top-level launcher, not Godot HTTPRequest');
+const googleAuthRequestObserved = new Promise(resolve => { markGoogleAuthRequestSeen = resolve; });
+const profileRequestObserved = new Promise(resolve => { markProfileRequestSeen = resolve; });
+// The browser acceptance suite runs on a loopback origin, while production
+// auth intentionally allows only the published game origin. Keep production
+// CORS strict and isolate this test with deterministic Worker API fixtures.
+await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async route => {
+  const request = route.request();
+  const url = new URL(request.url());
+  console.log('[auth fixture] ' + request.method() + ' ' + url.pathname);
+  const origin = request.headers().origin || 'http://127.0.0.1:4173';
+  const corsHeaders = {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'authorization, content-type, if-match',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin'
+  };
+  if (request.method() === 'OPTIONS') {
+    await route.fulfill({ status: 204, headers: corsHeaders });
+    return;
   }
-  nonceRequestSeen = true;
-  markNonceRequestSeen();
-  await nonceResponseGate;
+  if (url.pathname === '/v1/auth/nonce' && request.method() === 'GET') {
+    if (request.frame() !== page.mainFrame()) {
+      throw new Error('Secure nonce must be fetched by the top-level launcher, not Godot HTTPRequest');
+    }
+    nonceRequestSeen = true;
+    markNonceRequestSeen();
+    await nonceResponseGate;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: corsHeaders,
+      body: JSON.stringify({ nonce: 'B'.repeat(43) })
+    });
+    return;
+  }
+  if (url.pathname === '/v1/auth/google' && request.method() === 'POST') {
+    googleAuthRequestSeen = true;
+    markGoogleAuthRequestSeen();
+    const payload = request.postDataJSON();
+    if (payload?.id_token !== 'synthetic-google-id-token' || payload?.nonce !== 'B'.repeat(43)) {
+      throw new Error('Google auth fixture received an unexpected credential payload');
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: corsHeaders,
+      body: JSON.stringify({ user_id: 100001, access_token: 'synthetic-mshin-test-token', token_type: 'Bearer', expires_in: 86400 })
+    });
+    return;
+  }
+  if (url.pathname.startsWith('/v1/') && request.method() === 'GET') {
+    profileRequestSeen = true;
+    markProfileRequestSeen();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: corsHeaders,
+      body: JSON.stringify({ user_id: 100001, revision: 0, city_name: 'Acceptance City', game_state: null })
+    });
+    return;
+  }
+  if (url.pathname.startsWith('/v1/') && request.method() === 'PUT') {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: corsHeaders,
+      body: JSON.stringify({ revision: 1 })
+    });
+    return;
+  }
+  if (url.pathname.startsWith('/v1/rewards/') && request.method() === 'POST') {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: corsHeaders,
+      body: JSON.stringify({ revision: 1, balances: {}, rewards: [] })
+    });
+    return;
+  }
   await route.fulfill({
-    status: 200,
+    status: 404,
     contentType: 'application/json',
-    headers: {
-      'Access-Control-Allow-Origin': 'http://127.0.0.1:4173',
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-      'Vary': 'Origin'
-    },
-    body: JSON.stringify({ nonce: 'B'.repeat(43) })
+    headers: corsHeaders,
+    body: JSON.stringify({ error: 'unhandled_acceptance_fixture_route', method: request.method(), path: url.pathname })
   });
 });
 await page.goto('http://127.0.0.1:4173/?highway_acceptance=1', { waitUntil: 'domcontentloaded', timeout: 10000 });
@@ -146,7 +218,26 @@ const gameFrame = page.locator('#game-frame');
 // requires Google authentication for every fresh game session, so CI replays its
 // synthetic authenticated completion after proving the initial real launcher
 // and credential bridge. The 70% authentication gate remains mandatory.
+const CAMERA_ACCEPTANCE_FLAGS = [
+  'highway_acceptance',
+  'foliage_acceptance',
+  'tunnel_north_acceptance',
+  'tunnel_south_acceptance',
+  'mshin_sky_acceptance'
+];
+const clearCameraAcceptanceFlags = (url, keep = []) => {
+  for (const flag of CAMERA_ACCEPTANCE_FLAGS) {
+    if (!keep.includes(flag)) url.searchParams.delete(flag);
+  }
+  return url;
+};
+
 const reloadGameFrameWithSyntheticAuth = async url => {
+  const nextUrl = new URL(url);
+  const activeCameraFlags = CAMERA_ACCEPTANCE_FLAGS.filter(flag => nextUrl.searchParams.get(flag) === '1');
+  if (activeCameraFlags.length > 1) {
+    throw new Error('Acceptance reload must select exactly one camera mode: ' + activeCameraFlags.join(', '));
+  }
   stageLog('reload: navigating game iframe');
   await gameFrame.evaluate((frame, src) => { frame.src = src; }, url);
   stageLog('reload: iframe navigation assigned');
@@ -334,7 +425,11 @@ const bridgeResponse = await page.evaluate(() => document.getElementById('game-f
 if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' || String(bridgeResponse.nonce || '').length !== 43) {
   throw new Error('Top-level Google chooser did not return its nonce-bound credential to the game iframe: ' + JSON.stringify(bridgeResponse));
 }
-stageLog('Google button tap and nonce-bound iframe credential bridge verified before city reveal');
+await Promise.race([
+  Promise.all([googleAuthRequestObserved, profileRequestObserved]),
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Synthetic Google auth did not complete its Worker auth and profile requests: ' + JSON.stringify({ googleAuthRequestSeen, profileRequestSeen }))), 20000))
+]);
+stageLog('Google credential accepted by the isolated Worker fixture and player profile restored with CORS headers');
 // CI continues with a synthetic authenticated event after proving the real
 // launcher gate and the same-origin Google credential message boundary.
 await page.evaluate(() => {
@@ -408,14 +503,8 @@ const loadingHistory = await page.evaluate(() => {
 const requiredLoadingLabels = [
   'Building flat city ground and coastline',
   'Preparing buildable city blocks',
-  'Building the coastal highway',
-  'Loading landmark buildings',
-  'Preparing the beach',
-  'Finishing the shoreline',
-  'Preparing coastal details',
-  'Restoring saved roads, buildings and land',
-  'Finishing the natural landscape',
-  'Finalizing your city',
+  'Preparing the first city view',
+  'Preparing your city and account sign-in',
   'Authenticated city ready'
 ];
 const missingLoadingLabels = requiredLoadingLabels.filter(label => !loadingHistory.some(entry => entry.label === label));
@@ -989,9 +1078,9 @@ const waitForTunnelGameReady = async side => {
 };
 const loadTunnelView = async side => {
   stageLog('loading ' + side + ' tunnel visual acceptance view');
-  const tunnelUrl = new URL(await gameFrame.getAttribute('src'), page.url());
-  tunnelUrl.searchParams.delete('tunnel_north_acceptance');
-  tunnelUrl.searchParams.delete('tunnel_south_acceptance');
+  const tunnelUrl = clearCameraAcceptanceFlags(
+    new URL(await gameFrame.getAttribute('src'), page.url())
+  );
   // Tunnel framing and highway overview are independent acceptance
   // modes. Do not let the highway camera command overwrite the
   // deterministic tunnel camera in the same WebGL scene.
@@ -1054,8 +1143,9 @@ const skyTimeCases = [
 ];
 for (const skyCase of skyTimeCases) {
   stageLog('loading sky capture: ' + skyCase.label);
-  const timedGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
-  timedGameUrl.searchParams.delete('highway_acceptance');
+  const timedGameUrl = clearCameraAcceptanceFlags(
+    new URL(await gameFrame.getAttribute('src'), page.url())
+  );
   // Tunnel acceptance flags schedule a delayed camera focus. Remove
   // both before sky capture so that delayed tunnel framing cannot
   // overwrite the dedicated celestial-horizon camera.
@@ -1132,8 +1222,9 @@ const weatherCases = [
 ];
 for (const weatherCase of weatherCases) {
   stageLog('loading weather capture: ' + weatherCase.label);
-  const weatherGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
-  weatherGameUrl.searchParams.delete('highway_acceptance');
+  const weatherGameUrl = clearCameraAcceptanceFlags(
+    new URL(await gameFrame.getAttribute('src'), page.url())
+  );
   weatherGameUrl.searchParams.set('mshin_time', '12');
   weatherGameUrl.searchParams.set('mshin_weather', weatherCase.weather);
   weatherGameUrl.searchParams.delete('mshin_snow_cover');
@@ -1195,9 +1286,11 @@ for (const weatherCase of weatherCases) {
 
 // Exercise real time-driven snow accumulation on terrain, foliage and roofs.
 stageLog('loading live snow accumulation acceptance view');
-const snowAccumulationUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+const snowAccumulationUrl = clearCameraAcceptanceFlags(
+  new URL(await gameFrame.getAttribute('src'), page.url())
+);
 for (const key of ['mshin_weather', 'mshin_snow_cover', 'mshin_precipitation_intensity',
-  'mshin_snow_melt_acceptance', 'highway_acceptance']) snowAccumulationUrl.searchParams.delete(key);
+  'mshin_snow_melt_acceptance']) snowAccumulationUrl.searchParams.delete(key);
 snowAccumulationUrl.searchParams.set('mshin_time', '12');
 snowAccumulationUrl.searchParams.set('mshin_snow_accumulation_acceptance', '1');
 await reloadGameFrameWithSyntheticAuth(snowAccumulationUrl.toString());
@@ -1220,9 +1313,11 @@ console.log('[snow accumulation visual capture] ' + JSON.stringify(accumulationS
 // Verify that accumulated snow remains visible and then melts gradually
 // after snowfall stops, using a faster deterministic acceptance clock.
 stageLog('loading gradual snow melting acceptance view');
-const snowMeltUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+const snowMeltUrl = clearCameraAcceptanceFlags(
+  new URL(await gameFrame.getAttribute('src'), page.url())
+);
 for (const key of ['mshin_weather', 'mshin_snow_cover', 'mshin_precipitation_intensity',
-  'mshin_snow_accumulation_acceptance', 'highway_acceptance']) snowMeltUrl.searchParams.delete(key);
+  'mshin_snow_accumulation_acceptance']) snowMeltUrl.searchParams.delete(key);
 snowMeltUrl.searchParams.set('mshin_time', '12');
 snowMeltUrl.searchParams.set('mshin_snow_melt_acceptance', '1');
 await reloadGameFrameWithSyntheticAuth(snowMeltUrl.toString());
@@ -1250,8 +1345,16 @@ const highwayLightingCases = [
 let dayRoadPixelMetrics = null;
 for (const lightingCase of highwayLightingCases) {
   stageLog('loading highway lighting capture: ' + lightingCase.label);
-  const lightingGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
-  lightingGameUrl.searchParams.delete('mshin_weather');
+  const lightingGameUrl = clearCameraAcceptanceFlags(
+    new URL(await gameFrame.getAttribute('src'), page.url())
+  );
+  // Each lighting sample must be isolated from the preceding snow-melt
+  // simulation; otherwise its accelerated day/night clock leaks into the
+  // highway fixture and makes the expected solar-time sample nondeterministic.
+  for (const key of ['mshin_weather', 'mshin_snow_cover', 'mshin_precipitation_intensity',
+    'mshin_snow_accumulation_acceptance', 'mshin_snow_melt_acceptance']) {
+    lightingGameUrl.searchParams.delete(key);
+  }
   lightingGameUrl.searchParams.set('highway_acceptance', '1');
   lightingGameUrl.searchParams.set('mshin_time', String(lightingCase.hours));
   await reloadGameFrameWithSyntheticAuth(lightingGameUrl.toString());
@@ -1324,11 +1427,11 @@ for (const lightingCase of highwayLightingCases) {
 // Capture a real generated locked-land forest cluster from the live
 // WebGL canvas. The query flag only frames the generated cluster for CI.
 stageLog('loading locked-land foliage wind acceptance view');
-const foliageGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
-for (const key of ['mshin_time', 'mshin_weather', 'highway_acceptance',
-  'tunnel_north_acceptance', 'tunnel_south_acceptance', 'mshin_sky_acceptance']) {
-  foliageGameUrl.searchParams.delete(key);
-}
+const foliageGameUrl = clearCameraAcceptanceFlags(
+  new URL(await gameFrame.getAttribute('src'), page.url())
+);
+foliageGameUrl.searchParams.delete('mshin_time');
+foliageGameUrl.searchParams.delete('mshin_weather');
 foliageGameUrl.searchParams.set('foliage_acceptance', '1');
 foliageGameUrl.searchParams.set('foliage_zoom', '110');
 await reloadGameFrameWithSyntheticAuth(foliageGameUrl.toString());
@@ -1366,7 +1469,10 @@ for (const foliageView of [
   { label: 'medium-distance', zoom: 70 },
   { label: 'close-up', zoom: 45 }
 ]) {
-  const viewUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+  const viewUrl = clearCameraAcceptanceFlags(
+    new URL(await gameFrame.getAttribute('src'), page.url()),
+    ['foliage_acceptance']
+  );
   viewUrl.searchParams.set('foliage_acceptance', '1');
   viewUrl.searchParams.set('foliage_zoom', String(foliageView.zoom));
   await reloadGameFrameWithSyntheticAuth(viewUrl.toString());

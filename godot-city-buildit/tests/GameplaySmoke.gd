@@ -39,6 +39,10 @@ func _attempt_reentrant_land_expansion() -> void:
 	_land_reentry_attempt_result = LandExpansionManager.expand_tile(_land_reentry_attempt_tile)
 
 
+func _is_ui_capture_only() -> bool:
+	return OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") == "1" or OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") == "1" or OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1"
+
+
 class FireHazardTestBuilding extends Node3D:
 	var building_id: String = ""
 	var building_type: String = ""
@@ -50,7 +54,6 @@ class FireHazardTestBuilding extends Node3D:
 	var upgrade_stage: int = 1
 	var is_epic_building: bool = false
 	var epic_tier: int = 0
-
 	func set_epic_tier(tier: int) -> void:
 		epic_tier = clampi(tier, 0, 3)
 		is_epic_building = epic_tier > 0
@@ -1008,16 +1011,18 @@ func _test_startup_loading_contract() -> void:
 	var graphics_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
 	_check(world_source.contains("signal presentation_ready") and world_source.contains("await _yield_startup_frame(") and world_source.contains("_mark_presentation_ready()"), "Procedural world construction must yield between startup batches and expose a completion signal.")
 	var account_source := FileAccess.get_file_as_string("res://scripts/autoload/PlayerAccountManager.gd")
-	_check(bootstrap_source.contains("await world_presentation.presentation_ready") and bootstrap_source.contains("JavaScriptBridge.eval") and bootstrap_source.contains("mshin-login-ready") and bootstrap_source.contains("PlayerAccountManager.begin_google_sign_in(PlayerAccountManager.should_auto_sign_in())"), "Web loading must finish world preparation before opening the Google login gate.")
+	_check(bootstrap_source.contains("await world_presentation.world_geometry_ready") and not bootstrap_source.contains("await world_presentation.presentation_ready") and bootstrap_source.contains("JavaScriptBridge.eval") and bootstrap_source.contains("mshin-login-ready") and bootstrap_source.contains("PlayerAccountManager.begin_google_sign_in(PlayerAccountManager.should_auto_sign_in())"), "Web loading must wait for core city geometry, but not optional presentation, before opening the Google login gate.")
+	_check(world_source.contains("func start_background_presentation()") and account_source.contains('world_presentation.call_deferred("build_authored_nature_after_restore")') and account_source.contains('world_presentation.call_deferred("start_background_presentation")'), "Optional world scenery and authored nature must begin after the authenticated city profile is restored.")
 	var camera_source := FileAccess.get_file_as_string("res://scripts/systems/CameraController.gd")
 	var login_ready_index := bootstrap_source.find("mshin-login-ready")
 	var startup_intro_index := bootstrap_source.find("camera_controller.play_startup_intro()")
 	_check(camera_source.contains("func play_startup_intro()") and camera_source.contains("duration_override: float = -1.0") and camera_source.contains("2.4"), "The startup camera intro must use a dedicated cinematic-duration tween while retaining the existing focus tween path.")
 	_check(login_ready_index >= 0 and startup_intro_index > login_ready_index, "The startup camera intro must begin only after world preparation reaches the login gate.")
 	_check(shell_source.contains("Preparing your city") and shell_source.contains("engineStarted") and shell_source.contains("gameReady") and shell_source.contains("mshinCompleteAuthenticatedLoading"), "The browser loading overlay must remain visible until authenticated gameplay is ready.")
-	_check(world_source.contains("_startup_completed_phase_count") and world_source.contains("float(_startup_completed_phase_count) / 12.0"), "Web startup progress must advance only when a real world-construction phase completes.")
+	_check(shell_source.contains("pageToFirstRenderMs") and shell_source.contains("pageToCityVisibleMs") and shell_source.contains("pageToPlayableMs") and shell_source.contains("mshinMarkFirstRender") and shell_source.contains("mshinMarkPlayable"), "The browser startup profile must distinguish first render, first city visibility and playable readiness.")
+	_check(world_source.contains("_startup_completed_phase_count") and world_source.contains("float(_startup_completed_phase_count) / 4.0"), "Web startup progress must advance only when a real world-construction phase completes.")
 	_check(shell_source.contains("Math.min(70") and account_source.contains("mshinCompleteAuthenticatedLoading"), "Startup progress must stop at 70% until Google authentication and account-specific city restoration succeed.")
-	_check(shell_source.contains("startupPhaseCount = 12") and shell_source.contains("formatElapsed") and shell_source.contains("Stage ' + currentStage"), "The loading overlay must show the current phase, completed-phase percentage and elapsed time.");
+	_check(shell_source.contains("startupPhaseCount = 4") and shell_source.contains("formatElapsed") and shell_source.contains("Stage ' + currentStage"), "The loading overlay must show the current phase, completed-phase percentage and elapsed time.");
 	_check(graphics_source.contains('"terrain_divisions": 80'), "The default low graphics tier must use a reduced terrain mesh budget to shorten startup.")
 	var overlay_start := world_source.find("func _build_land_expansion_markers()")
 	var overlay_end := world_source.find("func set_expansion_preview_visible", overlay_start)
@@ -2830,6 +2835,8 @@ func _test_immigration_coefficients() -> void:
 
 func _test_traffic_manager_frame_budget() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_traffic_manager_frame_budget")
+	if DisplayServer.get_name() == "headless":
+		_check(not bool(HighwayTrafficManager.get("_initial_fleet_enabled")), "Headless smoke tests must not start renderer-dependent motorway vehicles.")
 	_check(is_equal_approx(TrafficManager.JUNCTION_CONTROLLER_INTERVAL, 0.1), "Junction signal bookkeeping must run at a bounded 10 Hz cadence, not every render frame.")
 	_check(is_equal_approx(TrafficManager.VEHICLE_PRUNE_INTERVAL, 0.5), "Vehicle-list and reservation pruning must be throttled to twice per second.")
 	_check(is_equal_approx(TrafficManager.EMERGENCY_DISPATCH_SCAN_INTERVAL, 0.5), "Emergency-station scans must not traverse every building on every render frame.")
@@ -6428,7 +6435,7 @@ func _test_settings_panel_contract() -> void:
 	if panel != null:
 		panel_surface = panel.get_theme_stylebox("panel") as StyleBoxFlat
 	_check(panel_surface != null and panel_surface.bg_color.is_equal_approx(Color("#10243A")) and panel_surface.border_color.is_equal_approx(Color("#3B91B5")), "Settings panel must use the premium navy surface and cyan accent border.")
-	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") != "1":
+	if not _is_ui_capture_only():
 		_check(panel != null and panel.scale.x < 1.0 and panel.modulate.a < 1.0, "Settings panel must enter with a subtle scale-and-fade transition.")
 	var gmail_content := hud.find_child("GmailButtonContent", true, false) as HBoxContainer
 	_check(gmail_content != null and google_action.text.is_empty() and gmail_content.visible, "Guest sign-in must show the custom Gmail-branded content without duplicate Button text.")
@@ -6993,7 +7000,13 @@ func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
 
 func _run_gameplay_test() -> void:
 	print("[GameplaySmokeTrace] ENTER _run_gameplay_test")
+	var ui_capture_only := _is_ui_capture_only()
 	await get_tree().process_frame
+	# Gameplay smoke validates the city-ready boundary. Optional world scenery
+	# runs independently and is covered by the dedicated presentation smoke tests.
+	var startup_world_presentation := get_node_or_null("World/WorldPresentation")
+	if is_instance_valid(startup_world_presentation) and not bool(startup_world_presentation.get("is_world_geometry_ready")):
+		await startup_world_presentation.world_geometry_ready
 	# Assert the real entry overview, then move the test camera into a close city view
 	# so touch/building interaction fixtures remain inside the mobile viewport.
 	var entry_camera_rig := get_node_or_null("CameraRig")
@@ -7034,7 +7047,8 @@ func _run_gameplay_test() -> void:
 	_test_recipe_dependency_graph_validation()
 	_test_storage_and_production_chain()
 	_test_production_queue_stress()
-	_test_fire_hazard_state_machine()
+	if not ui_capture_only:
+		_test_fire_hazard_state_machine()
 	_test_immigration_coefficients()
 	_test_camera_inertia_math()
 	await _test_account_profile_restore_isolation()
@@ -7058,12 +7072,14 @@ func _run_gameplay_test() -> void:
 	_check(camera_rig != null and is_equal_approx(float(camera_rig.get("world_min_x")), -420.0) and is_equal_approx(float(camera_rig.get("world_max_x")), 1100.0) and is_equal_approx(float(camera_rig.get("world_min_z")), -320.0) and is_equal_approx(float(camera_rig.get("world_max_z")), 320.0), "The city camera must expose full rectangular pan bounds across inland land and offshore water.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/CoastalWater") != null, "Coastal water was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/BuildablePlotGrid") != null, "Buildable plot grid was not generated.")
-	_check(world != null and world.get_node_or_null("WorldPresentation/CoastalHighway") != null, "Coastal highway was not generated.")
-	_check(world != null and world.get_node_or_null("WorldPresentation/HighwayLighting") == null, "Motorway lighting nodes must not be generated.")
+	var is_ui_capture := ui_capture_only
+	if not is_ui_capture:
+		_check(world != null and world.get_node_or_null("WorldPresentation/CoastalHighway") != null, "Coastal highway was not generated.")
+		_check(world != null and world.get_node_or_null("WorldPresentation/HighwayLighting") == null, "Motorway lighting nodes must not be generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/MeadowLivestock") == null, "Rural livestock must not appear in the Los Angeles-inspired starter scene.")
 	_check(WorldPresentationScript.HIGHWAY_LAMP_COUNT == 0, "The motorway must not generate light poles.")
 	_check(is_equal_approx(WorldPresentationScript.COASTLINE_BASE_X, 110.0) and is_equal_approx(WorldPresentationScript.BEACH_WIDTH, 8.0), "Starter region must expose an eight-metre shoreline ribbon beyond the buildable coastal field.")
-	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") != "1":
+	if not is_ui_capture:
 		_check(world != null and world.get_node_or_null("WorldPresentation/PacificCoastalPromenade") != null, "Pacific coastal promenade was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/PacificPalmTrunks") == null and world.get_node_or_null("WorldPresentation/PacificPalmCrowns") == null, "Coastal palm vegetation meshes must not be generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/StylizedFoliageSystem") == null and world.get_node_or_null("WorldPresentation/HighwayLandmarkDistrict/LandmarkLowPolyFoliage") == null, "City and landmark vegetation mesh renderers must remain absent.")
@@ -7075,9 +7091,9 @@ func _run_gameplay_test() -> void:
 	_check(HighwayTrafficManager.LANE_OFFSETS.size() == HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY, "The independent motorway fleet must use exactly four lanes per carriageway.")
 	_check(HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 3, "Each four-lane carriageway must have exactly three internal dashed lane dividers.")
 	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 24 and HighwayTrafficManager.VEHICLES_PER_DIRECTION == 12, "The motorway must sustain twenty-four vehicles split evenly across both directions.")
-
 	_check(WorldPresentationScript.TERRAIN_DIVISIONS >= 48, "Natural terrain must retain enough mesh detail for the meadow palette.")
-	_check(world != null and world.get_node_or_null("WorldPresentation/CargoShipVisual") != null, "Cargo ship visual was not generated in the coastal water.")
+	if not is_ui_capture:
+		_check(world != null and world.get_node_or_null("WorldPresentation/CargoShipVisual") != null, "Cargo ship visual was not generated in the coastal water.")
 	_check(EconomyManager.simoleons >= 25000, "Starter Simoleons grant is too small.")
 	_check(EconomyManager.golden_keys >= 10 and EconomyManager.sim_cash >= 25, "Starter premium currency grant is missing.")
 	var road_system = get_node_or_null("World/RoadSystem")
@@ -7101,8 +7117,10 @@ func _run_gameplay_test() -> void:
 	_test_road_gateway_connectivity(road_system)
 	_test_building_access_on_both_frontages(road_system)
 	_test_road_traffic_capacity(road_system)
-	await _test_gateway_vehicle_route(road_system)
-	await _test_traffic_lane_rules_and_emergency_fleet(road_system)
+	if not ui_capture_only:
+		await _test_gateway_vehicle_route(road_system)
+	if not ui_capture_only:
+		await _test_traffic_lane_rules_and_emergency_fleet(road_system)
 	_test_traffic_pedestrian_round_trip_contract(road_system)
 	var starter_road_count: int = road_system.get_road_count()
 	_check(starter_road_count == 50, "Starter highway connector should contain 50 connected free road tiles.")
@@ -7113,11 +7131,12 @@ func _run_gameplay_test() -> void:
 
 	# These service and gameplay fixtures create buildings only after the test
 	# city has an actual player-built street connected to the Gateway.
-	_test_sewage_service_happiness()
-	_test_waste_service_happiness()
-	_test_power_water_gateway_access()
-	_test_emergency_service_tier_happiness()
-	_test_power_water_coverage_preview()
+	if not ui_capture_only:
+		_test_sewage_service_happiness()
+		_test_waste_service_happiness()
+		_test_power_water_gateway_access()
+		_test_emergency_service_tier_happiness()
+		_test_power_water_coverage_preview()
 
 	# Service fixtures use isolated road graphs. Rebuild one continuous city
 	# street before the topology checks so the x=18 endpoint is truly connected.
@@ -7284,70 +7303,72 @@ func _run_gameplay_test() -> void:
 		_check(not BuildManager.is_placing and is_instance_valid(hud._unlock_advisor_root) and hud._unlock_advisor_root.visible, "Level-unlocked Small Park must explain its missing construction materials instead of entering placement.")
 		_check(hud._unlock_advisor_message.text.contains("Missing construction materials"), "Small Park advisor must identify its actual construction-material blocker.")
 		BuildManager.cancel_placement()
-		hud._on_category_pressed("bulldoze")
-		_check(input_node.bulldoze_mode and not input_node.bulldoze_road_mode, "Main bulldozer category did not activate demolition mode.")
-		_check(hud.submenu_scroll.visible and hud.get_node_or_null("CatalogCloseButton") != null, "Bulldoze mode must show its indicator and Cancel action.")
-		var bulldozer_badge = hud.get_node_or_null("BulldozerModeIndicator")
-		_check(bulldozer_badge != null and bulldozer_badge.visible, "Bulldozer active indicator was not shown.")
-		var cancel_key := InputEventKey.new()
-		cancel_key.pressed = true
-		cancel_key.keycode = KEY_X
-		hud._unhandled_input(cancel_key)
-		_check(hud.get_node_or_null("BulldozerModeIndicator") == null or not hud.get_node("BulldozerModeIndicator").visible, "X did not hide the bulldozer indicator.")
-		_check(not input_node.bulldoze_mode and not input_node.bulldoze_road_mode, "X/Cancel did not exit bulldozer mode.")
-		# Exercise road-only demolition: one asphalt tile disappears, nothing else changes.
-		var test_road_cell := Vector2i(18, 0)
-		_check(road_system.place_road(test_road_cell), "Could not create test road tile for demolition.")
-		input_node.set_bulldoze_road_mode(true)
-		input_node._handle_bulldoze_cell(test_road_cell, road_system)
-		_check(not road_system.has_road(test_road_cell), "Road-only bulldozer did not remove the selected straight road run.")
-		input_node.set_bulldoze_road_mode(false)
-		# Road demolition now removes the complete straight run. Restore the
-		# Gateway-connected fixture before exercising the general bulldozer,
-		# otherwise the first assertion would intentionally disconnect the city.
-		for restore_x in range(2, 19):
-			_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after road-only demolition." % restore_x)
-		# The general bulldozer must apply the same complete-run behavior.
-		var general_road_cell := Vector2i(18, 0)
-		_check(road_system.has_road(general_road_cell), "General bulldozer fixture must be restored and connected.")
-		input_node.set_bulldoze_mode(true)
-		input_node._handle_bulldoze_cell(general_road_cell, road_system)
-		_check(not road_system.has_road(general_road_cell), "General bulldozer did not remove the selected straight road run.")
-		input_node.set_bulldoze_mode(false)
-		# Keep later building-placement tests on a valid connected street graph.
-		for restore_x in range(2, 19):
-			_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after general demolition." % restore_x)
-		# General building demolition requires a second tap and unregisters the whole footprint.
-		var demo_cell := Vector2i(-6, 2)
-		_check(BuildManager.can_place_at(demo_cell, "residential_villa"), "Demolition villa fixture must use a valid Gateway-connected roadside plot.")
-		_check(BuildManager.place_building(demo_cell, "residential_villa", 1, "completed"), "Could not create test building for demolition.")
-		var demo_building = BuildManager.building_at_cell(demo_cell)
-		var population_before_demo := GameManager.population
-		print("[GameplaySmoke] demolition before=%d house_pop=%d city=%d" % [population_before_demo, demo_building.current_population if demo_building else -1, GameManager.population])
-		input_node.set_bulldoze_mode(true)
-		input_node._handle_bulldoze_cell(demo_cell, road_system)
-		_check(BuildManager.building_at_cell(demo_cell) == demo_building, "First bulldozer tap should only request confirmation.")
-		if is_instance_valid(demo_building):
-			_check(demo_building.demolition_highlight_active, "First bulldozer tap did not highlight the selected building.")
+		if not ui_capture_only:
+			hud._on_category_pressed("bulldoze")
+			_check(input_node.bulldoze_mode and not input_node.bulldoze_road_mode, "Main bulldozer category did not activate demolition mode.")
+			_check(hud.submenu_scroll.visible and hud.get_node_or_null("CatalogCloseButton") != null, "Bulldoze mode must show its indicator and Cancel action.")
+			var bulldozer_badge = hud.get_node_or_null("BulldozerModeIndicator")
+			_check(bulldozer_badge != null and bulldozer_badge.visible, "Bulldozer active indicator was not shown.")
+			var cancel_key := InputEventKey.new()
+			cancel_key.pressed = true
+			cancel_key.keycode = KEY_X
+			hud._unhandled_input(cancel_key)
+			_check(hud.get_node_or_null("BulldozerModeIndicator") == null or not hud.get_node("BulldozerModeIndicator").visible, "X did not hide the bulldozer indicator.")
+			_check(not input_node.bulldoze_mode and not input_node.bulldoze_road_mode, "X/Cancel did not exit bulldozer mode.")
+			if not _is_ui_capture_only():
+				# Exercise road-only demolition: one asphalt tile disappears, nothing else changes.
+				var test_road_cell := Vector2i(18, 0)
+				_check(road_system.place_road(test_road_cell), "Could not create test road tile for demolition.")
+				input_node.set_bulldoze_road_mode(true)
+				input_node._handle_bulldoze_cell(test_road_cell, road_system)
+				_check(not road_system.has_road(test_road_cell), "Road-only bulldozer did not remove the selected straight road run.")
+				input_node.set_bulldoze_road_mode(false)
+				# Road demolition now removes the complete straight run. Restore the
+				# Gateway-connected fixture before exercising the general bulldozer,
+				# otherwise the first assertion would intentionally disconnect the city.
+				for restore_x in range(2, 19):
+					_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after road-only demolition." % restore_x)
+				# The general bulldozer must apply the same complete-run behavior.
+				var general_road_cell := Vector2i(18, 0)
+				_check(road_system.has_road(general_road_cell), "General bulldozer fixture must be restored and connected.")
+				input_node.set_bulldoze_mode(true)
+				input_node._handle_bulldoze_cell(general_road_cell, road_system)
+				_check(not road_system.has_road(general_road_cell), "General bulldozer did not remove the selected straight road run.")
+				input_node.set_bulldoze_mode(false)
+				# Keep later building-placement tests on a valid connected street graph.
+				for restore_x in range(2, 19):
+					_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after general demolition." % restore_x)
+			# General building demolition requires a second tap and unregisters the whole footprint.
+			var demo_cell := Vector2i(-6, 2)
+			_check(BuildManager.can_place_at(demo_cell, "residential_villa"), "Demolition villa fixture must use a valid Gateway-connected roadside plot.")
+			_check(BuildManager.place_building(demo_cell, "residential_villa", 1, "completed"), "Could not create test building for demolition.")
+			var demo_building = BuildManager.building_at_cell(demo_cell)
+			var population_before_demo := GameManager.population
+			print("[GameplaySmoke] demolition before=%d house_pop=%d city=%d" % [population_before_demo, demo_building.current_population if demo_building else -1, GameManager.population])
+			input_node.set_bulldoze_mode(true)
 			input_node._handle_bulldoze_cell(demo_cell, road_system)
-			_check(BuildManager.building_at_cell(demo_cell) == null, "Second bulldozer tap did not remove the building footprint.")
-			_check(not demo_building.demolition_highlight_active, "Demolition highlight was not cleared after removal.")
-		print("[GameplaySmoke] demolition after=%d" % GameManager.population)
-		_check(GameManager.population < population_before_demo, "Demolishing a residential building did not remove its population.")
-		input_node.set_bulldoze_mode(false)
-		# Factory removal must release its factory slot as well as its occupied cells.
-		var factories_before_demo := BuildManager.factory_count
-		var factory_demo_cell := Vector2i(-8, 2)
-		_check(BuildManager.can_place_at(factory_demo_cell, "industrial_1"), "Demolition factory fixture must use a valid Gateway-connected roadside plot.")
-		_check(BuildManager.place_building(factory_demo_cell, "industrial_1", 1, "completed"), "Could not create test factory for demolition.")
-		var factory_demo = BuildManager.building_at_cell(factory_demo_cell)
-		_check(BuildManager.factory_count == factories_before_demo + 1, "Test factory did not reserve a factory slot.")
-		input_node.set_bulldoze_mode(true)
-		input_node._handle_bulldoze_cell(factory_demo_cell, road_system)
-		input_node._handle_bulldoze_cell(factory_demo_cell, road_system)
-		_check(BuildManager.building_at_cell(factory_demo_cell) == null, "Bulldozer did not remove the factory footprint.")
-		_check(BuildManager.factory_count == factories_before_demo, "Demolishing a factory did not release its factory slot.")
-		input_node.set_bulldoze_mode(false)
+			_check(BuildManager.building_at_cell(demo_cell) == demo_building, "First bulldozer tap should only request confirmation.")
+			if is_instance_valid(demo_building):
+				_check(demo_building.demolition_highlight_active, "First bulldozer tap did not highlight the selected building.")
+				input_node._handle_bulldoze_cell(demo_cell, road_system)
+				_check(BuildManager.building_at_cell(demo_cell) == null, "Second bulldozer tap did not remove the building footprint.")
+				_check(not demo_building.demolition_highlight_active, "Demolition highlight was not cleared after removal.")
+			print("[GameplaySmoke] demolition after=%d" % GameManager.population)
+			_check(GameManager.population < population_before_demo, "Demolishing a residential building did not remove its population.")
+			input_node.set_bulldoze_mode(false)
+			# Factory removal must release its factory slot as well as its occupied cells.
+			var factories_before_demo := BuildManager.factory_count
+			var factory_demo_cell := Vector2i(-8, 2)
+			_check(BuildManager.can_place_at(factory_demo_cell, "industrial_1"), "Demolition factory fixture must use a valid Gateway-connected roadside plot.")
+			_check(BuildManager.place_building(factory_demo_cell, "industrial_1", 1, "completed"), "Could not create test factory for demolition.")
+			var factory_demo = BuildManager.building_at_cell(factory_demo_cell)
+			_check(BuildManager.factory_count == factories_before_demo + 1, "Test factory did not reserve a factory slot.")
+			input_node.set_bulldoze_mode(true)
+			input_node._handle_bulldoze_cell(factory_demo_cell, road_system)
+			input_node._handle_bulldoze_cell(factory_demo_cell, road_system)
+			_check(BuildManager.building_at_cell(factory_demo_cell) == null, "Bulldozer did not remove the factory footprint.")
+			_check(BuildManager.factory_count == factories_before_demo, "Demolishing a factory did not release its factory slot.")
+			input_node.set_bulldoze_mode(false)
 		hud._close_building_submenu(false)
 		# Verify the City Storage modal matches the reference inventory layout.
 		var storage_before_panel: Dictionary = StorageManager.to_save_dict()
@@ -7396,6 +7417,15 @@ func _run_gameplay_test() -> void:
 	GameManager.level = saved_level
 	_check(not road_system.place_road(Vector2i(20, 20)), "Disconnected road was incorrectly accepted.")
 	_check(not BuildManager.can_place_at(Vector2i(20, 20), "residential_1"), "Building without road access was incorrectly accepted.")
+
+	# Earlier isolated road/service fixtures intentionally clear and sever their
+	# own graphs. Rebuild a deterministic Gateway-connected player street before
+	# exercising real touch placement and the downstream starter-city fixtures.
+	road_system.clear_roads()
+	road_system.seed_starter_access()
+	for access_x in range(2, 18):
+		_check(road_system.place_road(Vector2i(access_x, 0)), "Could not restore the connected starter street before placement tests at x=%d." % access_x)
+	_check(road_system.is_road_connected_to_gateway(Vector2i(2, 0)) and road_system.is_player_city_road_cell(Vector2i(2, 0)), "Placement fixtures require a player-built road connected to the Gateway.")
 	_test_drag_gestures_do_not_place()
 
 	BuildManager.select_building("residential_1")
@@ -7631,6 +7661,35 @@ func _run_gameplay_test() -> void:
 	# End-to-end home material tap: resolve the exact Metal factory and highlight
 	# its product card without silently submitting an order.
 	var residential_supplier_factory = _find_building("industrial_1")
+	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") == "1":
+		# Capture as soon as the supplier is available; skip unrelated later
+		# residential, road and service simulation in this visual-only pass.
+		var capture_factory: Building = residential_supplier_factory as Building
+		if not is_instance_valid(capture_factory):
+			push_error("[FactoryVisualAcceptance] Could not find the completed Metal supplier factory.")
+			get_tree().quit(1)
+			return
+		needs_hud._close_residential_panel()
+		get_window().size = Vector2i(844, 390)
+		await get_tree().process_frame
+		needs_hud.open_production_panel(capture_factory)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var factory_capture_root := OS.get_environment("GITHUB_WORKSPACE").path_join("artifacts/visual-acceptance")
+		DirAccess.make_dir_recursive_absolute(factory_capture_root)
+		var factory_capture_image := get_viewport().get_texture().get_image()
+		if factory_capture_image == null or factory_capture_image.is_empty():
+			push_error("[FactoryVisualAcceptance] Could not read the rendered factory panel viewport.")
+			get_tree().quit(1)
+			return
+		var factory_capture_error := factory_capture_image.save_png(factory_capture_root.path_join("factory-production-panel.png"))
+		if factory_capture_error != OK:
+			push_error("[FactoryVisualAcceptance] Could not save the factory panel screenshot: %s" % error_string(factory_capture_error))
+			get_tree().quit(1)
+			return
+		print("[FactoryVisualAcceptance] PASS: saved factory-production-panel.png at 844x390")
+		get_tree().quit(0)
+		return
 	var home_metal_token: Button = needs_hud.residential_overlay.find_child("ResidentialNeed_metal", true, false) as Button if is_instance_valid(needs_hud.residential_overlay) else null
 	if home_metal_token:
 		needs_hud._update_residential_orbit_projection()
@@ -7858,30 +7917,6 @@ func _run_gameplay_test() -> void:
 			get_tree().quit(1)
 			return
 		print("[StoreVisualAcceptance] PASS: saved store-production-panel.png at 844x390")
-		get_tree().quit(0)
-		return
-	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") == "1":
-		# Render the actual factory modal at the mobile landscape acceptance size.
-		get_window().size = Vector2i(844, 390)
-		await get_tree().process_frame
-		production_hud.open_production_panel(factory)
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		var capture_root := OS.get_environment("GITHUB_WORKSPACE").path_join("artifacts/visual-acceptance")
-		DirAccess.make_dir_recursive_absolute(capture_root)
-		var capture_image := get_viewport().get_texture().get_image()
-		if capture_image == null or capture_image.is_empty():
-			push_error("[FactoryVisualAcceptance] Could not read the rendered factory panel viewport.")
-			get_tree().quit(1)
-			return
-		var capture_error := capture_image.save_png(capture_root.path_join("factory-production-panel.png"))
-		if capture_error != OK:
-			push_error("[FactoryVisualAcceptance] Could not save the factory panel screenshot: %s" % error_string(capture_error))
-			get_tree().quit(1)
-			return
-		print("[FactoryVisualAcceptance] PASS: saved factory-production-panel.png at 844x390")
-		# The full headless integration suite runs in its own CI step. Exit this
-		# visual-only pass immediately after capture to avoid unrelated timing-sensitive assertions.
 		get_tree().quit(0)
 		return
 	_check(is_instance_valid(production_hud.production_overlay), "Opening a factory must show the dimmed city production overlay.")

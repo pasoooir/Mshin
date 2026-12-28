@@ -337,8 +337,8 @@ for foliage_contract in [
 for wind_contract in ["INSTANCE_CUSTOM.x", "INSTANCE_CUSTOM.z", "wind_amplitude", "wind_frequency", "gust_strength", "TIME", "VERTEX.y * crown_height_inverse"]:
     if wind_contract not in foliage_shader:
         errors.append(f"Foliage wind shader contract is missing: {wind_contract}")
-if 'const LockedLandFoliageScript = preload("res://scripts/world/LockedLandFoliage.gd")' not in world_presentation_source or "foliage.build(self)" not in world_presentation_source:
-    errors.append("Locked-land foliage is not integrated into WorldPresentation")
+if 'load("res://scripts/world/LockedLandFoliage.gd")' not in world_presentation_source or 'foliage.call("build", self)' not in world_presentation_source:
+    errors.append("Locked-land foliage is not lazy-loaded and integrated into WorldPresentation")
 building_source_for_vegetation = (ROOT / "scripts/buildings/Building.gd").read_text(encoding="utf-8")
 for removed_building_vegetation_contract in [
     "ParkUnderstoryShrubs",
@@ -532,8 +532,8 @@ if '"cargo_port": {"name":"Cargo Port"' not in build_manager or '"population_req
     errors.append("Cargo Port must be a placeable 20,000-population trade building")
 if 'POPULATION_UNLOCK_CARGO_SHIP: "cargo_ship"' not in city_rules_source:
     errors.append("Cargo Ship 20,000 population milestone is missing")
-if "CargoShipVisualScript" not in world_presentation_source or "CargoShipVisual" not in world_presentation_source:
-    errors.append("WorldPresentation must include the visible cargo ship")
+if 'load("res://scripts/world/CargoShipVisual.gd")' not in world_presentation_source or 'ship.name = "CargoShipVisual"' not in world_presentation_source:
+    errors.append("WorldPresentation must lazy-load and include the visible cargo ship")
 if 'EpicProjectManager="*res://scripts/autoload/EpicProjectManager.gd"' not in project:
     errors.append("EpicProjectManager must be registered as an autoload")
 for contract in [

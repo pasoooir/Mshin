@@ -4,6 +4,8 @@ signal city_restored
 var is_city_restored := false
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		RenderingServer.frame_post_draw.connect(_mark_first_render, CONNECT_ONE_SHOT)
 	StartupProfiler.begin_stage("game.bootstrap")
 	call_deferred("_restore_city")
 
@@ -55,17 +57,60 @@ func _restore_city() -> void:
 		if not bool(world_presentation.get("is_world_geometry_ready")):
 			await world_presentation.world_geometry_ready
 		StartupProfiler.end_stage("game.wait_world_geometry", {"ready": bool(world_presentation.get("is_world_geometry_ready"))})
-		StartupProfiler.begin_stage("game.authored_nature")
-		if world_presentation.has_method("build_authored_nature_after_restore"):
-			await world_presentation.build_authored_nature_after_restore()
-		StartupProfiler.end_stage("game.authored_nature", {"presentation_ready": bool(world_presentation.get("is_presentation_ready"))})
-		StartupProfiler.begin_stage("game.wait_presentation")
-		if not bool(world_presentation.get("is_presentation_ready")):
-			await world_presentation.presentation_ready
-		StartupProfiler.end_stage("game.wait_presentation", {"ready": bool(world_presentation.get("is_presentation_ready"))})
-	# Publish the final pre-authentication phase only after every presentation
-	# task (including authored foliage) has completed. Earlier phase reporters
-	# must never move the visible progress bar backwards from the 70% gate.
+	# Core city geometry is the startup gate. Optional presentation is not.
+	# Tunnel visual acceptance reloads simulate the post-login browser view
+	# without running Google sign-in again. Start the same deferred highway
+	# presentation/fleet path only for those explicit CI camera query modes.
+	var tunnel_visual_acceptance := false
+	var sky_visual_acceptance := false
+	var highway_visual_acceptance := false
+	var foliage_visual_acceptance := false
+	if OS.has_feature("web"):
+		var acceptance_query := str(JavaScriptBridge.eval("window.location.search"))
+		tunnel_visual_acceptance = acceptance_query.contains("tunnel_north_acceptance=1") or acceptance_query.contains("tunnel_south_acceptance=1")
+		sky_visual_acceptance = acceptance_query.contains("mshin_sky_acceptance=1")
+		highway_visual_acceptance = acceptance_query.contains("highway_acceptance=1")
+		foliage_visual_acceptance = acceptance_query.contains("foliage_acceptance=1")
+	if sky_visual_acceptance:
+		# The sky acceptance reload simulates an already-authenticated view;
+		# initialize the same optional moon/star visuals normally started after
+		# successful Google sign-in.
+		DayNightWeatherManager.call_deferred("initialize_optional_celestial_visuals")
+	if tunnel_visual_acceptance and is_instance_valid(world_presentation):
+		var start_acceptance_fleet := Callable(HighwayTrafficManager, "start_initial_fleet")
+		if world_presentation.has_signal("highway_ready"):
+			if not world_presentation.is_connected("highway_ready", start_acceptance_fleet):
+				world_presentation.connect("highway_ready", start_acceptance_fleet, CONNECT_ONE_SHOT)
+			world_presentation.start_background_presentation()
+		else:
+			HighwayTrafficManager.call_deferred("start_initial_fleet")
+	elif highway_visual_acceptance and is_instance_valid(world_presentation):
+		# Camera-only acceptance reloads do not perform a real Google sign-in.
+		# Start the same optional highway stage explicitly after the core city
+		# readiness boundary, and only start traffic after its road geometry
+		# exists. Calling the idempotent entry point now avoids a deferred call
+		# being lost while the bootstrap scene is completing.
+		var start_acceptance_fleet := Callable(HighwayTrafficManager, "start_initial_fleet")
+		if world_presentation.has_signal("highway_ready"):
+			if not world_presentation.is_connected("highway_ready", start_acceptance_fleet):
+				world_presentation.connect("highway_ready", start_acceptance_fleet, CONNECT_ONE_SHOT)
+		world_presentation.start_background_presentation()
+		print("[GameBootstrap] Highway visual acceptance requested; geometry_ready=%s optional_started=%s" % [
+			world_presentation.get("is_world_geometry_ready"),
+			world_presentation.get("_optional_world_build_started")
+		])
+	elif foliage_visual_acceptance and is_instance_valid(world_presentation):
+		# The foliage acceptance view is a fresh authenticated WebGL session.
+		# Rebuild saved-city-aware locked-land vegetation as the normal
+		# post-restore account callback does.
+		world_presentation.call_deferred("build_authored_nature_after_restore")
+	elif not OS.has_feature("web") and DisplayServer.get_name() != "headless":
+		world_presentation.call_deferred("build_authored_nature_after_restore")
+		world_presentation.call_deferred("start_background_presentation")
+		DayNightWeatherManager.call_deferred("initialize_optional_celestial_visuals")
+		HighwayTrafficManager.call_deferred("start_initial_fleet")
+	# Publish 100% for the critical city-ready boundary. Optional scenery is
+	# deliberately excluded and cannot move the login progress backwards.
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Preparing your city and account sign-in',100);")
 	StartupProfiler.end_stage("game.bootstrap", {"roads": get_node("World/RoadSystem").roads.size(), "buildings": BuildManager.buildings.size()})
@@ -87,3 +132,8 @@ func _restore_city() -> void:
 	if is_instance_valid(camera_controller) and camera_controller.has_method("play_startup_intro"):
 		camera_controller.play_startup_intro()
 
+
+
+func _mark_first_render() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinMarkFirstRender === 'function') window.mshinMarkFirstRender();")

@@ -60,13 +60,16 @@
       let gameReady = false;
       let startupPhase = null;
       let startupPhaseStartedAt = performance.now();
-      const startupPhaseCount = 12;
+      const startupPhaseCount = 4;
       const pageStartedAt = performance.now();
       const progressSamples = [];
       const startupProfile = {
         pageStartedAt,
         engineStartedAt: null,
         gameReadyAt: null,
+        firstRenderAt: null,
+        cityVisibleAt: null,
+        playableAt: null,
         ready: false,
         failure: null,
         progressSamples,
@@ -84,6 +87,9 @@
           return {
             pageToEngineReadyMs: this.engineStartedAt === null ? null : Math.round((this.engineStartedAt - pageStartedAt) * 10) / 10,
             pageToGameReadyMs: this.gameReadyAt === null ? null : Math.round((this.gameReadyAt - pageStartedAt) * 10) / 10,
+            pageToFirstRenderMs: this.firstRenderAt === null ? null : Math.round((this.firstRenderAt - pageStartedAt) * 10) / 10,
+            pageToCityVisibleMs: this.cityVisibleAt === null ? null : Math.round((this.cityVisibleAt - pageStartedAt) * 10) / 10,
+            pageToPlayableMs: this.playableAt === null ? null : Math.round((this.playableAt - pageStartedAt) * 10) / 10,
             engineToGameReadyMs: this.engineStartedAt === null || this.gameReadyAt === null ? null : Math.round((this.gameReadyAt - this.engineStartedAt) * 10) / 10,
             progressEvents: progressSamples.length,
             firstProgress: progressSamples[0] || null,
@@ -94,6 +100,20 @@
         }
       };
       window.__mshinStartupProfile = startupProfile;
+      window.mshinMarkFirstRender = () => {
+        if (startupProfile.firstRenderAt == null) startupProfile.firstRenderAt = performance.now();
+      };
+      window.mshinMarkPlayable = () => {
+        if (startupProfile.playableAt != null) return;
+        const markPlayableAfterCityFrame = () => {
+          if (startupProfile.cityVisibleAt == null) {
+            requestAnimationFrame(markPlayableAfterCityFrame);
+            return;
+          }
+          if (startupProfile.playableAt == null) startupProfile.playableAt = performance.now();
+        };
+        requestAnimationFrame(markPlayableAfterCityFrame);
+      };
       window.__mshinLoadingHistory = [];
 
       function formatElapsed(milliseconds) {
@@ -105,8 +125,7 @@
 
       function renderStartupPhase() {
         if (!engineStarted || !startupPhase) return;
-        const completedStages = Math.min(startupPhaseCount, Math.max(0, Math.round(startupPhase.progress * startupPhaseCount / 100)));
-        const currentStage = Math.min(startupPhaseCount, completedStages + 1);
+        const currentStage = Math.max(1, Math.min(startupPhaseCount, Math.ceil(startupPhase.progress * startupPhaseCount / 100)));
         const percent = Math.max(55, Math.min(70, 55 + startupPhase.progress * 0.15));
         phase.textContent = startupPhase.label + ' · Stage ' + currentStage + '/' + startupPhaseCount
           + ' · ' + Math.round(percent) + '% · ' + formatElapsed(performance.now() - startupPhaseStartedAt);
@@ -187,6 +206,12 @@
         startupProfile.gameReadyAt = performance.now();
         startupProfile.ready = engineStarted;
         if (engineStarted) hideSplash();
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (startupProfile.cityVisibleAt === null) {
+            startupProfile.cityVisibleAt = performance.now();
+            window.__mshinCityVisible = true;
+          }
+        }));
       }
       window.mshinGameReady = markGameReady;
 

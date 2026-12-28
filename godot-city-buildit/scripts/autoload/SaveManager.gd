@@ -212,7 +212,9 @@ func capture_region_snapshot() -> Dictionary:
 		road_data.append([gateway_position.x, gateway_position.y, 1])
 	var building_data: Array = []
 	for building in BuildManager.buildings.values():
-		if not is_instance_valid(building):
+		# The registry is also used by isolated gameplay smoke fixtures. Only
+		# real Building instances belong in a persistent city snapshot.
+		if not is_instance_valid(building) or not (building is Building):
 			continue
 		if building.status == "constructing":
 			building.update_construction_access_state()

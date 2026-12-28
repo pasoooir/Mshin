@@ -16,6 +16,7 @@ const LANE_OFFSETS: Array[float] = [-5.55, -1.85, 1.85, 5.55]
 var _fleet: Array[TrafficVehicle] = []
 var _vehicle_data: Dictionary = {}
 var _enabled: bool = true
+var _initial_fleet_enabled := false
 var _diagnostic_elapsed: float = 0.0
 var _distance_by_direction: Dictionary = {-1: 0.0, 1: 0.0}
 var _highway_car_template_attempted: bool = false
@@ -121,10 +122,21 @@ func _get_template_relative_transform(root: Node3D, node: Node3D) -> Transform3D
 
 func _ready() -> void:
 	print("[HighwayTrafficManager] Independent two-way motorway fleet online")
+	# The dummy/headless renderer cannot create or validate imported vehicle
+	# meshes. Keep the manager inert in headless smoke tests; the live game
+	# starts its fleet after authenticated city restoration via the bootstrap.
+	if DisplayServer.get_name() == "headless":
+		return
+
+
+func start_initial_fleet() -> void:
+	if _initial_fleet_enabled:
+		return
+	_initial_fleet_enabled = true
 	call_deferred("_populate_initial_fleet")
 
 func _process(delta: float) -> void:
-	if not _enabled:
+	if not _initial_fleet_enabled or not _enabled:
 		return
 	# The main scene may become current after this autoload's _ready() runs.
 	# Retry the evenly spaced initial layout once the playable world is ready.

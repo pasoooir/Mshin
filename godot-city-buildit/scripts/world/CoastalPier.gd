@@ -64,6 +64,41 @@ static func build(parent: Node3D) -> Node3D:
 	return harbor
 
 
+static func build_async(parent: Node3D, batch_size: int = 12) -> Node3D:
+	var harbor := parent.get_node_or_null("PassengerHarbor") as Node3D
+	if harbor == null:
+		harbor = Node3D.new()
+		harbor.name = "PassengerHarbor"
+		parent.add_child(harbor)
+	var materials := {
+		"deck": _material(DECK_HONEY, 0.94),
+		"alternate_plank": _material(DECK_LIGHT, 0.96),
+		"golden_plank": _material(DECK_GOLDEN, 0.95),
+		"beam": _material(BEAM_WALNUT, 0.97),
+		"pile": _material(PILE_WEATHERED, 1.0),
+		"post": _material(EDGE_POST_OAK, 0.96)
+	}
+	var pieces := get_layout_descriptors()
+	var safe_batch_size := maxi(batch_size, 1)
+	for index in range(pieces.size()):
+		var piece: Dictionary = pieces[index]
+		var piece_name := str(piece["name"])
+		var piece_position: Vector3 = piece["position"]
+		match str(piece["kind"]):
+			"box":
+				_add_box(harbor, piece_name, piece_position, piece["dimensions"], materials[str(piece["material"])], float(piece.get("z_rotation", 0.0)))
+			"cylinder":
+				_add_cylinder(harbor, piece_name, piece_position, float(piece["radius"]), float(piece["height"]), materials[str(piece["material"])])
+			"marker":
+				var terminal_marker := Node3D.new()
+				terminal_marker.name = piece_name
+				terminal_marker.position = piece_position
+				harbor.add_child(terminal_marker)
+		if (index + 1) % safe_batch_size == 0:
+			await parent.get_tree().process_frame
+	return harbor
+
+
 static func get_layout_descriptors() -> Array[Dictionary]:
 	# Data-only pier layout shared by the production builder and headless smoke
 	# tests. Tests can validate every authored part without creating dozens of
