@@ -465,9 +465,9 @@ func claim_login_rewards() -> Dictionary:
 	EconomyManager.sim_cash = maxi(0, int(balances.get("sim_cash", EconomyManager.sim_cash)))
 	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	EconomyManager.sim_cash_changed.emit(EconomyManager.sim_cash)
-	var game_state: Variant = response.body.get("game_state")
-	if game_state is Dictionary:
-		_write_local_game_state(game_state)
+	# The live player-scoped city is already restored locally. Do not replace
+	# it with the reward endpoint's possibly older/default game_state; the
+	# normal SaveManager queue persists the updated balances with the current city.
 	return response.body
 
 func _activate_session(data: Dictionary, label: String) -> void:
