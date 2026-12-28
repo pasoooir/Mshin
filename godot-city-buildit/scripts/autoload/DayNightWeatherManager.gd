@@ -3,9 +3,6 @@ extends Node
 ## Lightweight, Compatibility-renderer-safe time-of-day controller.
 ## Weather effects are created lazily after the production world environment is ready.
 
-const WeatherEffectsScript = preload("res://scripts/world/WeatherEffects.gd")
-const CelestialVisualsScript = preload("res://scripts/world/CelestialVisuals.gd")
-
 @export_range(120.0, 1200.0, 30.0) var cycle_duration_seconds: float = 600.0
 @export var cycle_enabled: bool = true
 @export_range(0.0, 24.0, 0.25) var game_time_hours: float = 12.0
@@ -223,11 +220,6 @@ func bind_to_scene(scene_root: Node) -> bool:
 	_apply_weather_surface_state(current_weather)
 	_publish_snow_coverage()
 	_apply_weather_effects(current_weather)
-	if DisplayServer.get_name() != "headless" and not is_instance_valid(_celestial_visuals):
-		_celestial_visuals = CelestialVisualsScript.new()
-		_celestial_visuals.name = "CelestialVisuals"
-		scene_root.add_child(_celestial_visuals)
-		_celestial_visuals.call("configure", scene_root)
 	_apply_time_of_day()
 	# The world presentation can finish its terrain/material setup after the
 	# autoload first binds. Re-publish once deferred so persisted snow is never
@@ -235,6 +227,24 @@ func bind_to_scene(scene_root: Node) -> bool:
 	_last_published_snow_bucket = -1
 	call_deferred("_publish_snow_coverage")
 	return true
+
+func initialize_optional_celestial_visuals() -> void:
+	if DisplayServer.get_name() == "headless" or is_instance_valid(_celestial_visuals):
+		return
+	if not is_system_bound():
+		_try_bind_scene()
+	if not is_system_bound() or not is_instance_valid(_scene_root):
+		return
+	var celestial_script := load("res://scripts/world/CelestialVisuals.gd") as Script
+	if celestial_script == null:
+		push_warning("[DayNightWeatherManager] Celestial visuals could not be loaded after city reveal.")
+		return
+	_celestial_visuals = celestial_script.new()
+	_celestial_visuals.name = "CelestialVisuals"
+	_scene_root.add_child(_celestial_visuals)
+	_celestial_visuals.call("configure", _scene_root)
+	_apply_time_of_day()
+
 
 func set_time_hours(hours: float) -> void:
 	game_time_hours = fposmod(hours, 24.0)
@@ -563,7 +573,11 @@ func _apply_weather_effects(weather: String) -> void:
 			_weather_effects.call("set_weather", weather)
 		return
 	if not is_instance_valid(_weather_effects):
-		_weather_effects = WeatherEffectsScript.new()
+		var weather_script := load("res://scripts/world/WeatherEffects.gd") as Script
+		if weather_script == null:
+			push_warning("[DayNightWeatherManager] Weather effects could not be loaded.")
+			return
+		_weather_effects = weather_script.new()
 		_weather_effects.name = "WeatherEffects"
 		_scene_root.add_child(_weather_effects)
 		_weather_effects.call("configure", _scene_root, _environment)
