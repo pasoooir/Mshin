@@ -7,6 +7,7 @@ const CurrencyPanelsScript = preload("res://scripts/ui/CurrencyPanels.gd")
 const BuildingNotificationLayerScript = preload("res://scripts/ui/BuildingNotificationLayer.gd")
 const CityNameBannerScript = preload("res://scripts/ui/CityNameBanner.gd")
 const NativeUITouchRouter = preload("res://scripts/ui/NativeUITouchRouter.gd")
+const CityKeyboardLayout = preload("res://scripts/ui/CityKeyboardLayout.gd")
 
 const STORAGE_CAPACITY_UPGRADE_GAIN := 5
 
@@ -9425,15 +9426,12 @@ func _update_city_registration_modal_layout(modal_layer: Control, form_scroll: S
 	var mobile_or_web := OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios")
 	if mobile_or_web:
 		keyboard_height = float(DisplayServer.virtual_keyboard_get_height())
-	var window_height := float(DisplayServer.window_get_size().y)
-	var viewport_was_resized_for_keyboard := input.has_focus() and viewport_size.y < window_height - 32.0
-	var keyboard_visible := keyboard_height > 0.0 or viewport_was_resized_for_keyboard
-	var available_height := viewport_size.y
-	# Android owns the IME window. Some devices overlay it; others resize the
-	# app viewport. Subtract the reported height only for the overlay case.
-	if keyboard_height > 0.0 and viewport_size.y >= window_height - 2.0:
-		available_height = maxf(120.0, available_height - keyboard_height)
-	var landscape_ime_layout := keyboard_visible and viewport_size.x > viewport_size.y
+	var window_size := Vector2(DisplayServer.window_get_size())
+	var input_focused := is_instance_valid(input) and input.has_focus()
+	var layout_policy := CityKeyboardLayout.calculate(viewport_size, window_size, keyboard_height, input_focused, safe_margin)
+	var keyboard_visible := bool(layout_policy.keyboard_visible)
+	var available_height := float(layout_policy.available_height)
+	var landscape_ime_layout := bool(layout_policy.landscape_ime_layout)
 	form_scroll.offset_left = safe_margin
 	form_scroll.offset_right = -safe_margin
 	form_scroll.offset_top = safe_margin
@@ -9443,14 +9441,14 @@ func _update_city_registration_modal_layout(modal_layer: Control, form_scroll: S
 		# The native IME remains OS-owned; its width and position cannot be
 		# requested by the game, so this is an adaptive fallback, not a promise
 		# that Android will dock its keyboard on the right.
-		var left_column_width := minf(viewport_size.x * 0.48, maxf(1.0, viewport_size.x - safe_margin * 2.0))
+		var left_column_width := viewport_size.x * 0.48
 		center.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		center.custom_minimum_size = Vector2(left_column_width, maxf(120.0, available_height - safe_margin * 2.0))
-		panel.custom_minimum_size.x = maxf(220.0, minf(520.0, left_column_width - safe_margin * 2.0))
+		panel.custom_minimum_size.x = float(layout_policy.form_width)
 	else:
 		center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		center.custom_minimum_size = Vector2(0.0, maxf(120.0, available_height - safe_margin * 2.0))
-		panel.custom_minimum_size.x = maxf(260.0, minf(520.0, viewport_size.x - safe_margin * 2.0))
+		panel.custom_minimum_size.x = float(layout_policy.form_width)
 	var horizontal_padding := 22.0 if panel.custom_minimum_size.x >= 420.0 else 14.0
 	var vertical_padding := 18.0 if available_height >= 420.0 else 9.0
 	panel_style.content_margin_left = horizontal_padding
