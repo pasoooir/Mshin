@@ -378,7 +378,7 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] City registration must use a dedicated topmost CanvasLayer above every gameplay and Settings window.")
 		quit(1)
 		return
-	if hud.settings_overlay.visible or not paused:
+	if hud.settings_overlay.visible or not get_tree().paused:
 		push_error("[NotificationPreferencesSmoke] Settings must be hidden and the underlying game tree paused while city registration owns input.")
 		quit(1)
 		return
@@ -447,7 +447,7 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] The X close action must dismiss registration without changing the active city.")
 		quit(1)
 		return
-	if not hud.settings_overlay.visible or paused:
+	if not hud.settings_overlay.visible or get_tree().paused:
 		push_error("[NotificationPreferencesSmoke] The X close action must restore Settings and unpause the underlying scene.")
 		quit(1)
 		return
@@ -466,7 +466,7 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] Cancel must close registration without changing the active city.")
 		quit(1)
 		return
-	if not hud.settings_overlay.visible or paused:
+	if not hud.settings_overlay.visible or get_tree().paused:
 		push_error("[NotificationPreferencesSmoke] Cancel must restore Settings and unpause the underlying scene.")
 		quit(1)
 		return
@@ -531,7 +531,7 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] Successful city registration must close the modal.")
 		quit(1)
 		return
-	if not hud.settings_overlay.visible or paused:
+	if not hud.settings_overlay.visible or get_tree().paused:
 		push_error("[NotificationPreferencesSmoke] Successful registration must restore Settings and unpause the underlying scene.")
 		quit(1)
 		return
