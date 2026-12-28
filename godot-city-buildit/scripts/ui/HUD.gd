@@ -9228,7 +9228,7 @@ func _show_change_city_name() -> void:
 	var input := LineEdit.new()
 	input.name = "CityNameInput"
 	input.text = GameManager.city_name
-	input.max_length = 28
+	input.max_length = 15
 	input.placeholder_text = "Tap here to enter your city name"
 	input.editable = true
 	input.focus_mode = Control.FOCUS_ALL
@@ -9256,7 +9256,7 @@ func _show_change_city_name() -> void:
 
 	var validation := Label.new()
 	validation.name = "CityNameValidation"
-	validation.text = "%d / 28 characters" % input.text.length()
+	validation.text = "%d / 15 characters" % input.text.length()
 	validation.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	validation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	validation.add_theme_font_size_override("font_size", _settings_font_size(14))
@@ -9296,7 +9296,7 @@ func _show_change_city_name() -> void:
 	actions.add_child(save_button)
 
 	input.text_changed.connect(func(next_text: String) -> void:
-		validation.text = "%d / 28 characters" % next_text.length()
+		validation.text = "%d / 15 characters" % next_text.length()
 		var valid_name := not next_text.strip_edges().is_empty()
 		save_button.disabled = not valid_name
 		validation.add_theme_color_override("font_color", Color("#A8D7EB") if valid_name else Color("#FFB8A8"))
@@ -9476,6 +9476,8 @@ func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: 
 				rollback_file.close()
 			else:
 				push_error("City name sync failed and the previous local player JSON could not be restored.")
+		validation.text = PlayerAccountManager.last_city_name_error if not PlayerAccountManager.last_city_name_error.is_empty() else "Could not sync your city name. Your previous name has been restored."
+		validation.add_theme_color_override("font_color", Color("#FFB8A8"))
 		save_button.disabled = false
 		save_button.text = "Save City"
 		input.grab_focus()
