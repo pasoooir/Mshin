@@ -478,6 +478,7 @@ const selectedAccountSplash = await page.evaluate(() => {
     imageSource: image?.getAttribute('src') || '',
     title: document.getElementById('startup-splash-title')?.textContent || '',
     progress: Number(track?.getAttribute('aria-valuenow')),
+    bridge: window.__mshinStartupProgressBridge || null,
     progressbarReady: Boolean(track && track.getAttribute('role') === 'progressbar'),
     googleChooserRemoved: !document.getElementById('mshin-google-signin-overlay'),
     iframeVisible: frame?.style.opacity === '1'
@@ -488,6 +489,11 @@ if (!selectedAccountSplash.visible || !selectedAccountSplash.imageLoaded
   || !selectedAccountSplash.progressbarReady
   || !Number.isFinite(selectedAccountSplash.progress)
   || selectedAccountSplash.progress < 0 || selectedAccountSplash.progress > 70
+  || !selectedAccountSplash.bridge
+  || !Number.isFinite(selectedAccountSplash.bridge.progress)
+  || typeof selectedAccountSplash.bridge.label !== 'string'
+  || !selectedAccountSplash.bridge.label
+  || selectedAccountSplash.progress !== Math.round(Math.min(70, selectedAccountSplash.bridge.progress))
   || !selectedAccountSplash.googleChooserRemoved || !selectedAccountSplash.iframeVisible) {
   throw new Error('Selecting a Google account must reveal the real Intro.jpg startup splash and mirrored Godot progress: '
     + JSON.stringify(selectedAccountSplash));
