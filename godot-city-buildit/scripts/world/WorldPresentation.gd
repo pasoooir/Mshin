@@ -448,9 +448,11 @@ func _rebuild_dense_3d_turf() -> void:
 		push_warning("[WorldPresentation] Dense turf script could not be loaded after city reveal.")
 		return
 	var turf := turf_script.new() as Node3D
+	if turf == null:
+		return
 	turf.name = "Dense3DTurfLayer"
 	add_child(turf)
-	turf.build(self)
+	turf.call("build", self)
 
 func _rebuild_locked_land_foliage() -> void:
 	var previous := get_node_or_null("LockedLandFoliage")
@@ -465,10 +467,12 @@ func _rebuild_locked_land_foliage() -> void:
 		push_warning("[WorldPresentation] Locked-land foliage script could not be loaded after city reveal.")
 		return
 	var foliage := foliage_script.new() as Node3D
+	if foliage == null:
+		return
 	foliage.name = "LockedLandFoliage"
 	add_child(foliage)
-	foliage.build(self)
-	foliage.set_snow_coverage(DayNightWeatherManager.get_snow_coverage())
+	foliage.call("build", self)
+	foliage.call("set_snow_coverage", DayNightWeatherManager.get_snow_coverage())
 
 
 func _build_terrain(rebuild_coastal_water: bool = true) -> void:
@@ -1464,9 +1468,11 @@ func _build_meadow_livestock() -> void:
 	var livestock_script := load("res://scripts/world/MeadowLivestock.gd") as Script
 	if livestock_script == null:
 		return
-	var flock := livestock_script.new()
+	var flock := livestock_script.new() as Node3D
+	if flock == null:
+		return
 	flock.name = "MeadowLivestock"
-	flock.configure(sheep_positions, cattle_positions)
+	flock.call("configure", sheep_positions, cattle_positions)
 	add_child(flock)
 
 	var wool_mesh := SphereMesh.new()
