@@ -26,6 +26,11 @@ func _run() -> void:
 		errors.append("Private profile retrieval must remain after the guest-save readiness boundary.")
 	if not bootstrap.contains("window.parent === window"):
 		errors.append("Standalone WebGL acceptance must retain its direct-auth fallback.")
+	var auth_success_index := account.find("if success:")
+	var world_gate_index := account.find("essential_world.world_geometry_ready", auth_success_index)
+	var reveal_index := account.find("_notify_web_login_gate(true)", auth_success_index)
+	if auth_success_index < 0 or world_gate_index < auth_success_index or reveal_index <= world_gate_index:
+		errors.append("The authenticated city must remain hidden until essential world geometry is ready.")
 	if not errors.is_empty():
 		for error_text in errors:
 			push_error("[ParallelBootPipelineSmoke] " + error_text)
