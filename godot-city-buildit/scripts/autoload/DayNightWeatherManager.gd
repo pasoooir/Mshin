@@ -231,19 +231,43 @@ func bind_to_scene(scene_root: Node) -> bool:
 func initialize_optional_celestial_visuals() -> void:
 	if DisplayServer.get_name() == "headless" or is_instance_valid(_celestial_visuals):
 		return
-	if not is_system_bound():
+
+	# The city bootstrap can reach its geometry-ready boundary before this
+	# autoload has successfully bound to WorldEnvironment. A one-shot bind
+	# here used to silently skip the moon and stars for the entire session.
+	# Wait briefly for the live scene contract, retrying the same bind path.
+	var tree := get_tree()
+	for attempt in range(180):
+		if is_system_bound() and is_instance_valid(_scene_root):
+			break
 		_try_bind_scene()
+		if is_system_bound() and is_instance_valid(_scene_root):
+			break
+		if tree == null or not is_instance_valid(tree):
+			return
+		await tree.process_frame
+
 	if not is_system_bound() or not is_instance_valid(_scene_root):
+		push_warning("[DayNightWeatherManager] Celestial visuals deferred: world environment did not become ready.")
 		return
+
 	var celestial_script := load("res://scripts/world/CelestialVisuals.gd") as Script
 	if celestial_script == null:
 		push_warning("[DayNightWeatherManager] Celestial visuals could not be loaded after city reveal.")
 		return
 	_celestial_visuals = celestial_script.new() as Node
+	if not is_instance_valid(_celestial_visuals):
+		push_warning("[DayNightWeatherManager] Celestial visuals instance could not be created.")
+		return
 	_celestial_visuals.name = "CelestialVisuals"
 	_scene_root.add_child(_celestial_visuals)
 	_celestial_visuals.call("configure", _scene_root)
 	_apply_time_of_day()
+	print("[DayNightWeatherManager] Optional celestial visuals initialized; time=%.2f bound=%s camera=%s" % [
+		game_time_hours,
+		is_system_bound(),
+		is_instance_valid(_scene_root.find_child("Camera3D", true, false))
+	])
 
 
 func set_time_hours(hours: float) -> void:
