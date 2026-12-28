@@ -233,6 +233,7 @@ var trade_panel: PanelContainer
 var settings_overlay: Control
 var _city_registration_previous_tree_paused := false
 var _city_registration_modal_active := false
+var _city_registration_previous_hud_process_mode: int = Node.PROCESS_MODE_INHERIT
 var _settings_login_indicator: Control
 var _settings_login_blink_timer: Timer
 var _settings_account_status: Label
@@ -3969,6 +3970,15 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
+	# While registration is modal, keep the HUD's native touch router as the only
+	# game-level input path. Route touches inside the modal and block gameplay
+	# handlers below; mouse and keyboard events continue to normal GUI dispatch.
+	if _city_registration_modal_active:
+		if event is InputEventScreenTouch or event is InputEventScreenDrag:
+			_route_native_ui_touch(event)
+			get_viewport().set_input_as_handled()
+		return
+
 	# Route passive Residential panel taps at the viewport level before nested
 	# controls can swallow a native touch. Action buttons keep their own handlers.
 	if not is_instance_valid(_residential_expanded_panel):
@@ -4126,7 +4136,8 @@ func _route_native_ui_touch(event: InputEvent) -> bool:
 		if event.pressed:
 			if _native_ui_touch_excluded.has(touch_index):
 				return true
-			var target := _find_native_ui_touch_target(event.position)
+			var modal_root: Node = find_child("ChangeCityNameDialog", true, false) if _city_registration_modal_active else null
+			var target := _find_native_ui_touch_target(event.position, modal_root)
 			if not is_instance_valid(target):
 				return false
 			_native_ui_touch_targets[touch_index] = target
@@ -4175,8 +4186,8 @@ func _native_ui_control_has_point(control: Control, viewport_position: Vector2) 
 	var local_position := control.get_global_transform_with_canvas().affine_inverse() * viewport_position
 	return Rect2(Vector2.ZERO, control.size).has_point(local_position)
 
-func _find_native_ui_touch_target(screen_position: Vector2) -> Control:
-	var scene := get_tree().current_scene
+func _find_native_ui_touch_target(screen_position: Vector2, search_root: Node = null) -> Control:
+	var scene := search_root if is_instance_valid(search_root) else get_tree().current_scene
 	if scene == null:
 		return null
 	var controls := scene.find_children("*", "Control", true, false)
@@ -9104,7 +9115,11 @@ func _show_change_city_name() -> void:
 	modal_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	modal_canvas_layer.add_child(modal_layer)
 	_city_registration_previous_tree_paused = get_tree().paused
+	_city_registration_previous_hud_process_mode = process_mode
 	_city_registration_modal_active = true
+	# HUD owns the native-touch router in _input(). Keep it alive while the
+	# game tree is paused so mobile taps can activate modal controls.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().paused = true
 	modal_canvas_layer.tree_exiting.connect(_release_city_registration_modal_state)
 	if is_instance_valid(settings_overlay):
@@ -9342,6 +9357,7 @@ func _release_city_registration_modal_state() -> void:
 	_city_registration_modal_active = false
 	if is_inside_tree():
 		get_tree().paused = _city_registration_previous_tree_paused
+	process_mode = _city_registration_previous_hud_process_mode
 	if is_instance_valid(settings_overlay):
 		settings_overlay.show()
 

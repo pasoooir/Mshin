@@ -33,6 +33,31 @@ func _tap_control(control: Control) -> void:
 	viewport.push_input(release, true)
 	await process_frame
 
+func _tap_native_touch_control(control: Control) -> void:
+	if not is_instance_valid(control) or not control.is_inside_tree():
+		return
+	var ancestor := control.get_parent()
+	while ancestor != null:
+		if ancestor is ScrollContainer:
+			ancestor.ensure_control_visible(control)
+			await process_frame
+			break
+		ancestor = ancestor.get_parent()
+	var viewport := control.get_viewport()
+	var pointer_position := control.get_global_transform_with_canvas() * (control.size * 0.5)
+	var press := InputEventScreenTouch.new()
+	press.index = 0
+	press.position = pointer_position
+	press.pressed = true
+	viewport.push_input(press, true)
+	await process_frame
+	var release := InputEventScreenTouch.new()
+	release.index = 0
+	release.position = pointer_position
+	release.pressed = false
+	viewport.push_input(release, true)
+	await process_frame
+
 func _run() -> void:
 	# Keep this UI smoke fully offline: account/profile state is simulated below.
 	var config := ConfigFile.new()
@@ -391,7 +416,7 @@ func _run() -> void:
 	var underlay_probe_presses := [0]
 	underlay_probe.pressed.connect(func() -> void: underlay_probe_presses[0] += 1)
 	hud.add_child(underlay_probe)
-	await _tap_control(underlay_probe)
+	await _tap_native_touch_control(underlay_probe)
 	if underlay_probe_presses[0] != 0:
 		push_error("[NotificationPreferencesSmoke] A tap under the city modal leaked through to an underlying HUD control.")
 		quit(1)
@@ -456,7 +481,7 @@ func _run() -> void:
 
 	var original_city_name := str(game_manager.city_name)
 	city_name_input.text = "Discard This Name"
-	await _tap_control(city_name_close)
+	await _tap_native_touch_control(city_name_close)
 	await process_frame
 	if current_scene.find_child("ChangeCityNameDialog", true, false) != null or str(game_manager.city_name) != original_city_name:
 		push_error("[NotificationPreferencesSmoke] The X close action must dismiss registration without changing the active city.")
@@ -475,7 +500,7 @@ func _run() -> void:
 	city_name_cancel = city_dialog.find_child("CityNameCancel", true, false) as Button
 	city_validation = city_dialog.find_child("CityNameValidation", true, false) as Label
 	city_name_input.text = "Discard This Name"
-	await _tap_control(city_name_cancel)
+	await _tap_native_touch_control(city_name_cancel)
 	await process_frame
 	if current_scene.find_child("ChangeCityNameDialog", true, false) != null or str(game_manager.city_name) != original_city_name:
 		push_error("[NotificationPreferencesSmoke] Cancel must close registration without changing the active city.")
@@ -521,7 +546,7 @@ func _run() -> void:
 	ProjectSettings.set_setting("mshin/account/api_base_url", "")
 	var save_events := [0]
 	save_manager.save_completed.connect(func(_path: String) -> void: save_events[0] += 1, CONNECT_ONE_SHOT)
-	await _tap_control(city_name_save)
+	await _tap_native_touch_control(city_name_save)
 	await process_frame
 	await process_frame
 	ProjectSettings.set_setting("mshin/account/api_base_url", original_api_base)
@@ -559,7 +584,7 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] Reopening city registration must load the saved city name.")
 		quit(1)
 		return
-	await _tap_control(city_dialog.find_child("CityNameCancel", true, false) as Control)
+	await _tap_native_touch_control(city_dialog.find_child("CityNameCancel", true, false) as Control)
 	await process_frame
 
 	# Help must reopen the interactive tutorial instead of doing nothing.
