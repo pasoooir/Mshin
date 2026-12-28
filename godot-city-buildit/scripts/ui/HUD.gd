@@ -9170,6 +9170,7 @@ func _show_change_city_name() -> void:
 	close_button.tooltip_text = "Close city registration"
 	close_button.custom_minimum_size = Vector2(46, 46)
 	close_button.focus_mode = Control.FOCUS_ALL
+	close_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	close_button.add_theme_font_size_override("font_size", _settings_font_size(28))
 	close_button.add_theme_color_override("font_color", Color("#EAF8FF"))
 	close_button.add_theme_stylebox_override("normal", _settings_action_style(Color("#294A64")))
@@ -9250,6 +9251,8 @@ func _show_change_city_name() -> void:
 	var cancel_button := Button.new()
 	cancel_button.name = "CityNameCancel"
 	cancel_button.text = "Cancel"
+	cancel_button.focus_mode = Control.FOCUS_ALL
+	cancel_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	cancel_button.custom_minimum_size = Vector2(0, 50)
 	cancel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel_button.add_theme_font_size_override("font_size", _settings_font_size(18))
@@ -9261,6 +9264,8 @@ func _show_change_city_name() -> void:
 	var save_button := Button.new()
 	save_button.name = "CityNameSave"
 	save_button.text = "Save City"
+	save_button.focus_mode = Control.FOCUS_ALL
+	save_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	save_button.custom_minimum_size = Vector2(0, 50)
 	save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save_button.add_theme_font_size_override("font_size", _settings_font_size(18))
