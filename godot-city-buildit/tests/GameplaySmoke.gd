@@ -120,7 +120,7 @@ func _test_zero_stock_procurement_navigation_contract() -> void:
 	var handler_start := hud_source.find("func _on_residential_material_pressed")
 	var handler_end := hud_source.find("func _guide_to_missing_supplier", handler_start)
 	var handler := hud_source.substr(handler_start, handler_end - handler_start) if handler_start >= 0 and handler_end > handler_start else ""
-	_check(not handler.contains("_accept_production_drop") and handler.contains("_show_production_item_details"), "Opening a supplier from a zero-stock residential item must select the exact product without silently placing an order.")
+	_check(not handler.contains("_accept_production_drop") and handler.contains("_show_production_item_details") and handler.contains("_highlight_production_item_card"), "Opening a supplier from a zero-stock residential item must show and highlight the exact product without silently placing an order.")
 	_check(hud_source.contains("func _guide_to_missing_supplier") and hud_source.contains("func _pulse_procurement_catalog_target") and hud_source.contains("artwork.scale"), "A missing supplier must open its exact build category and visibly pulse the required catalog artwork.")
 	_check(hud_source.contains("ProcurementReturnToHome") and hud_source.contains("func _return_to_residential_upgrade") and hud_source.contains("open_residential_panel(home)"), "The supplier panel must provide a direct return to the originating residential upgrade plan.")
 
