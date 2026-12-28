@@ -7022,38 +7022,6 @@ func _run_gameplay_test() -> void:
 		entry_camera_rig.is_focus_animating = false
 		entry_camera_rig.pan_velocity = Vector2.ZERO
 		entry_camera_rig._update_camera_transform()
-	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") == "1":
-		# The factory panel capture is a visual-only acceptance path. Use the
-		# already-restored city and exit before unrelated gameplay simulation tests.
-		var capture_factory: Building = _find_building("industrial_1") as Building
-		if not is_instance_valid(capture_factory):
-			push_error("[FactoryVisualAcceptance] Could not find the completed Metal supplier factory.")
-			get_tree().quit(1)
-			return
-		var capture_hud = get_node_or_null("HUD")
-		if not is_instance_valid(capture_hud):
-			push_error("[FactoryVisualAcceptance] HUD is missing.")
-			get_tree().quit(1)
-			return
-		get_window().size = Vector2i(844, 390)
-		capture_hud.open_production_panel(capture_factory)
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		var factory_capture_root := OS.get_environment("GITHUB_WORKSPACE").path_join("artifacts/visual-acceptance")
-		DirAccess.make_dir_recursive_absolute(factory_capture_root)
-		var factory_capture_image := get_viewport().get_texture().get_image()
-		if factory_capture_image == null or factory_capture_image.is_empty():
-			push_error("[FactoryVisualAcceptance] Could not read the rendered factory panel viewport.")
-			get_tree().quit(1)
-			return
-		var factory_capture_error := factory_capture_image.save_png(factory_capture_root.path_join("factory-production-panel.png"))
-		if factory_capture_error != OK:
-			push_error("[FactoryVisualAcceptance] Could not save the factory panel screenshot: %s" % error_string(factory_capture_error))
-			get_tree().quit(1)
-			return
-		print("[FactoryVisualAcceptance] PASS: saved factory-production-panel.png at 844x390")
-		get_tree().quit(0)
-		return
 	_test_persistence_event_signal_coverage()
 	_test_mayor_xp_progression()
 	_test_audio_manager_contract()
@@ -7684,6 +7652,35 @@ func _run_gameplay_test() -> void:
 	# End-to-end home material tap: resolve the exact Metal factory and highlight
 	# its product card without silently submitting an order.
 	var residential_supplier_factory = _find_building("industrial_1")
+	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") == "1":
+		# Capture as soon as the supplier is available; skip unrelated later
+		# residential, road and service simulation in this visual-only pass.
+		var capture_factory: Building = residential_supplier_factory as Building
+		if not is_instance_valid(capture_factory):
+			push_error("[FactoryVisualAcceptance] Could not find the completed Metal supplier factory.")
+			get_tree().quit(1)
+			return
+		needs_hud._close_residential_panel()
+		get_window().size = Vector2i(844, 390)
+		await get_tree().process_frame
+		needs_hud.open_production_panel(capture_factory)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var factory_capture_root := OS.get_environment("GITHUB_WORKSPACE").path_join("artifacts/visual-acceptance")
+		DirAccess.make_dir_recursive_absolute(factory_capture_root)
+		var factory_capture_image := get_viewport().get_texture().get_image()
+		if factory_capture_image == null or factory_capture_image.is_empty():
+			push_error("[FactoryVisualAcceptance] Could not read the rendered factory panel viewport.")
+			get_tree().quit(1)
+			return
+		var factory_capture_error := factory_capture_image.save_png(factory_capture_root.path_join("factory-production-panel.png"))
+		if factory_capture_error != OK:
+			push_error("[FactoryVisualAcceptance] Could not save the factory panel screenshot: %s" % error_string(factory_capture_error))
+			get_tree().quit(1)
+			return
+		print("[FactoryVisualAcceptance] PASS: saved factory-production-panel.png at 844x390")
+		get_tree().quit(0)
+		return
 	var home_metal_token: Button = needs_hud.residential_overlay.find_child("ResidentialNeed_metal", true, false) as Button if is_instance_valid(needs_hud.residential_overlay) else null
 	if home_metal_token:
 		needs_hud._update_residential_orbit_projection()
