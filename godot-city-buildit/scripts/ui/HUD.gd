@@ -231,6 +231,8 @@ var service_warning_panel: PanelContainer
 var trade_overlay: Control
 var trade_panel: PanelContainer
 var settings_overlay: Control
+var _city_registration_previous_tree_paused := false
+var _city_registration_modal_active := false
 var _settings_login_indicator: Control
 var _settings_login_blink_timer: Timer
 var _settings_account_status: Label
@@ -9076,7 +9078,7 @@ func _show_change_city_name() -> void:
 	# Keep one registration modal at the HUD CanvasLayer root. A nested modal
 	# inherits the Settings overlay's input/lifetime stack and can become
 	# inaccessible when the overlay is rebuilt or the mobile viewport changes.
-	var existing_modal := get_node_or_null("ChangeCityNameDialog") as Control
+	var existing_modal := find_child("ChangeCityNameDialog", true, false) as Control
 	if is_instance_valid(existing_modal):
 		var existing_input := existing_modal.find_child("CityNameInput", true, false) as LineEdit
 		if is_instance_valid(existing_input):
@@ -9084,15 +9086,29 @@ func _show_change_city_name() -> void:
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
 	var compact_landscape := viewport_size.x > viewport_size.y and viewport_size.y < 560.0
+	# Use an independent, highest-priority CanvasLayer. A high z_index inside
+	# the HUD CanvasLayer is not sufficient when another UI owns a later layer.
+	# The modal now renders and receives pointer input above every game panel.
+	var modal_canvas_layer := CanvasLayer.new()
+	modal_canvas_layer.name = "CityRegistrationModalCanvasLayer"
+	modal_canvas_layer.layer = 127
+	modal_canvas_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(modal_canvas_layer)
+
 	var modal_layer := Control.new()
 	modal_layer.name = "ChangeCityNameDialog"
 	modal_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	modal_layer.z_index = 200
+	modal_layer.z_index = 0
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	modal_layer.focus_mode = Control.FOCUS_ALL
 	modal_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	modal_canvas_layer.add_child(modal_layer)
+	_city_registration_previous_tree_paused = get_tree().paused
+	_city_registration_modal_active = true
+	get_tree().paused = true
+	modal_canvas_layer.tree_exiting.connect(_release_city_registration_modal_state)
 	if is_instance_valid(settings_overlay):
 		settings_overlay.hide()
-	add_child(modal_layer)
 
 	var backdrop := ColorRect.new()
 	backdrop.name = "CityNameModalBackdrop"
@@ -9154,6 +9170,7 @@ func _show_change_city_name() -> void:
 	close_button.tooltip_text = "Close city registration"
 	close_button.custom_minimum_size = Vector2(46, 46)
 	close_button.focus_mode = Control.FOCUS_ALL
+	close_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	close_button.add_theme_font_size_override("font_size", _settings_font_size(28))
 	close_button.add_theme_color_override("font_color", Color("#EAF8FF"))
 	close_button.add_theme_stylebox_override("normal", _settings_action_style(Color("#294A64")))
@@ -9234,6 +9251,8 @@ func _show_change_city_name() -> void:
 	var cancel_button := Button.new()
 	cancel_button.name = "CityNameCancel"
 	cancel_button.text = "Cancel"
+	cancel_button.focus_mode = Control.FOCUS_ALL
+	cancel_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	cancel_button.custom_minimum_size = Vector2(0, 50)
 	cancel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel_button.add_theme_font_size_override("font_size", _settings_font_size(18))
@@ -9245,6 +9264,8 @@ func _show_change_city_name() -> void:
 	var save_button := Button.new()
 	save_button.name = "CityNameSave"
 	save_button.text = "Save City"
+	save_button.focus_mode = Control.FOCUS_ALL
+	save_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	save_button.custom_minimum_size = Vector2(0, 50)
 	save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save_button.add_theme_font_size_override("font_size", _settings_font_size(18))
@@ -9307,9 +9328,20 @@ func _city_name_input_style(focused: bool) -> StyleBoxFlat:
 func _close_city_registration_modal(modal_layer: Control) -> void:
 	_hide_city_registration_keyboard()
 	if is_instance_valid(modal_layer):
-		modal_layer.queue_free()
-	# The Settings panel is intentionally suspended while the registration
-	# layer is active, so it cannot intercept touch or pointer input.
+		var modal_canvas_layer := modal_layer.get_parent() as CanvasLayer
+		if is_instance_valid(modal_canvas_layer):
+			modal_canvas_layer.queue_free()
+		else:
+			modal_layer.queue_free()
+	_release_city_registration_modal_state()
+
+
+func _release_city_registration_modal_state() -> void:
+	if not _city_registration_modal_active:
+		return
+	_city_registration_modal_active = false
+	if is_inside_tree():
+		get_tree().paused = _city_registration_previous_tree_paused
 	if is_instance_valid(settings_overlay):
 		settings_overlay.show()
 
@@ -9400,9 +9432,12 @@ func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: 
 	else:
 		status_label.text = "City name saved on this device. Sign in with Google to sync it across devices."
 	_hide_city_registration_keyboard()
-	modal_layer.queue_free()
-	if is_instance_valid(settings_overlay):
-		settings_overlay.show()
+	var modal_canvas_layer := modal_layer.get_parent() as CanvasLayer
+	if is_instance_valid(modal_canvas_layer):
+		modal_canvas_layer.queue_free()
+	else:
+		modal_layer.queue_free()
+	_release_city_registration_modal_state()
 
 
 func _sync_city_name_profile(saved_state: Dictionary) -> void:
