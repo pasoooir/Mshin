@@ -585,7 +585,7 @@ console.log('[StartupBenchmark] PLAY_TO_PROFILE_COMPLETE ' + JSON.stringify({ mi
 console.log('[StartupBenchmark] PLAY_TO_REWARDS_COMPLETE ' + JSON.stringify({ milliseconds: playToRewardsCompleteMs }));
 console.log('[StartupBenchmark] PLAY_TO_CITY_READY ' + JSON.stringify({ milliseconds: playToCityReadyMs }));
 console.log('[StartupBenchmark] PLAY_TO_AUTHENTICATED_CITY ' + JSON.stringify({ milliseconds: playToAuthenticatedCityMs }));
-console.log('[StartupBenchmark] PLAY_TO_INTERACTIVE_CITY ' + JSON.stringify({ milliseconds: playToInteractiveMs, authProfileBeforeCityReady }));
+console.log('[StartupBenchmark] PLAY_TO_INTERACTIVE_CITY ' + JSON.stringify({ milliseconds: playToInteractiveMs, authProfileRewardsBeforeCityReady }));
 const desktopFramePermissions = (await gameFrame.getAttribute('allow') || '').split(';').map(value => value.trim());
 if (!desktopFramePermissions.includes('identity-credentials-get')) {
   throw new Error('Desktop game iframe must delegate Google FedCM identity-credentials-get permission');
