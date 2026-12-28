@@ -9441,11 +9441,18 @@ func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: 
 
 	var next_name := input.text.strip_edges()
 	var previous_name := GameManager.city_name
+	var modal_canvas_layer := modal_layer.get_parent() as CanvasLayer
+	var cancel_button := modal_layer.find_child("CityNameCancel", true, false) as Button
+	var close_button := modal_layer.find_child("CityNameClose", true, false) as Button
 	var active_save_path := SaveManager.get_active_save_path()
 	var previous_save_exists := FileAccess.file_exists(active_save_path)
 	var previous_save_json := FileAccess.get_file_as_string(active_save_path) if previous_save_exists else ""
 	save_button.disabled = true
 	save_button.text = "Saving…"
+	if is_instance_valid(cancel_button):
+		cancel_button.disabled = true
+	if is_instance_valid(close_button):
+		close_button.disabled = true
 	validation.text = "Saving your city name to your player profile…"
 	validation.add_theme_color_override("font_color", Color("#A8D7EB"))
 
@@ -9473,6 +9480,7 @@ func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: 
 	# account-owned profile JSON and revision, without queuing a failed full-state
 	# snapshot that could later overwrite the restored name.
 	var profile_saved: bool = await PlayerAccountManager.register_city_name(next_name)
+	var modal_still_open := is_instance_valid(modal_layer) and not modal_layer.is_queued_for_deletion() and is_instance_valid(modal_canvas_layer) and not modal_canvas_layer.is_queued_for_deletion()
 	if not profile_saved:
 		GameManager.city_name = previous_name
 		if previous_save_exists:
@@ -9486,21 +9494,30 @@ func _save_city_name_from_form(input: LineEdit, validation: Label, save_button: 
 			var remove_error := DirAccess.remove_absolute(ProjectSettings.globalize_path(active_save_path))
 			if remove_error != OK and FileAccess.file_exists(active_save_path):
 				push_error("City name sync failed and the uncommitted local player JSON could not be removed.")
-		validation.text = PlayerAccountManager.last_city_name_error if not PlayerAccountManager.last_city_name_error.is_empty() else "Could not sync your city name. Your previous name has been restored."
-		validation.add_theme_color_override("font_color", Color("#FFB8A8"))
-		save_button.disabled = false
-		save_button.text = "Save City"
-		input.grab_focus()
-		input.select_all()
+		var failure_message := PlayerAccountManager.last_city_name_error if not PlayerAccountManager.last_city_name_error.is_empty() else "Could not sync your city name. Your previous name has been restored."
+		if modal_still_open and is_instance_valid(validation):
+			validation.text = failure_message
+			validation.add_theme_color_override("font_color", Color("#FFB8A8"))
+		if modal_still_open and is_instance_valid(save_button):
+			save_button.disabled = false
+			save_button.text = "Save City"
+		if modal_still_open and is_instance_valid(cancel_button):
+			cancel_button.disabled = false
+		if modal_still_open and is_instance_valid(close_button):
+			close_button.disabled = false
+		if modal_still_open and is_instance_valid(input):
+			input.grab_focus()
+			input.select_all()
+		elif is_instance_valid(_settings_account_status):
+			_settings_account_status.text = "City name was not changed: " + failure_message
 		return
 
-	status_label.text = "City name updated and securely synced to your player profile."
+	if is_instance_valid(status_label):
+		status_label.text = "City name updated and securely synced to your player profile."
+	if not modal_still_open:
+		return
 	_hide_city_registration_keyboard()
-	var modal_canvas_layer := modal_layer.get_parent() as CanvasLayer
-	if is_instance_valid(modal_canvas_layer):
-		modal_canvas_layer.queue_free()
-	else:
-		modal_layer.queue_free()
+	modal_canvas_layer.queue_free()
 	_release_city_registration_modal_state()
 
 
