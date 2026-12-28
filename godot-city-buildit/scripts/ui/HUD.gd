@@ -4146,7 +4146,10 @@ func _route_native_ui_touch(event: InputEvent) -> bool:
 			_native_ui_touch_scrolls[touch_index] = target as ScrollContainer if target is ScrollContainer else _find_native_ui_scroll_ancestor(target)
 			_native_ui_touch_dragged[touch_index] = false
 			if target is LineEdit:
-				(target as LineEdit).grab_focus()
+				var line_edit := target as LineEdit
+				line_edit.grab_focus()
+				if line_edit.name == "CityNameInput":
+					_request_city_registration_keyboard(line_edit)
 			return true
 		if _native_ui_touch_excluded.has(touch_index):
 			_native_ui_touch_excluded.erase(touch_index)
@@ -9323,6 +9326,7 @@ func _on_city_name_input_gui_input(event: InputEvent, input: LineEdit, form_scro
 		return
 	input.editable = true
 	input.grab_focus()
+	_request_city_registration_keyboard(input)
 	if is_instance_valid(form_scroll):
 		form_scroll.call_deferred("ensure_control_visible", input)
 
@@ -9381,30 +9385,63 @@ func _update_city_registration_modal_layout(modal_layer: Control, form_scroll: S
 	if not is_instance_valid(modal_layer) or not is_instance_valid(form_scroll) or not is_instance_valid(center) or not is_instance_valid(panel):
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return
 	var safe_margin := 14.0 if viewport_size.x < 520.0 else 22.0
 	var keyboard_height := 0.0
-	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
+	var mobile_or_web := OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios")
+	if mobile_or_web:
 		keyboard_height = float(DisplayServer.virtual_keyboard_get_height())
-	var available_height := viewport_size.y
-	# Some Android/Web builds resize the viewport for the keyboard; others
-	# overlay it. Subtract the reported keyboard height only in the latter case.
 	var window_height := float(DisplayServer.window_get_size().y)
+	var viewport_was_resized_for_keyboard := input.has_focus() and viewport_size.y < window_height - 32.0
+	var keyboard_visible := keyboard_height > 0.0 or viewport_was_resized_for_keyboard
+	var available_height := viewport_size.y
+	# Android owns the IME window. Some devices overlay it; others resize the
+	# app viewport. Subtract the reported height only for the overlay case.
 	if keyboard_height > 0.0 and viewport_size.y >= window_height - 2.0:
 		available_height = maxf(120.0, available_height - keyboard_height)
+	var landscape_ime_layout := keyboard_visible and viewport_size.x > viewport_size.y
 	form_scroll.offset_left = safe_margin
 	form_scroll.offset_right = -safe_margin
 	form_scroll.offset_top = safe_margin
 	form_scroll.offset_bottom = -safe_margin
-	center.custom_minimum_size = Vector2(0.0, maxf(120.0, available_height - safe_margin * 2.0))
-	panel.custom_minimum_size.x = maxf(260.0, minf(520.0, viewport_size.x - safe_margin * 2.0))
-	var horizontal_padding := 22.0 if viewport_size.x >= 520.0 else 15.0
-	var vertical_padding := 18.0 if available_height >= 420.0 else 10.0
+	if landscape_ime_layout:
+		# Keep the Godot form in the left portion of the app-owned viewport.
+		# The native IME remains OS-owned; its width and position cannot be
+		# requested by the game, so this is an adaptive fallback, not a promise
+		# that Android will dock its keyboard on the right.
+		var left_column_width := minf(viewport_size.x * 0.48, maxf(1.0, viewport_size.x - safe_margin * 2.0))
+		center.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		center.custom_minimum_size = Vector2(left_column_width, maxf(120.0, available_height - safe_margin * 2.0))
+		panel.custom_minimum_size.x = maxf(220.0, minf(520.0, left_column_width - safe_margin * 2.0))
+	else:
+		center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		center.custom_minimum_size = Vector2(0.0, maxf(120.0, available_height - safe_margin * 2.0))
+		panel.custom_minimum_size.x = maxf(260.0, minf(520.0, viewport_size.x - safe_margin * 2.0))
+	var horizontal_padding := 22.0 if panel.custom_minimum_size.x >= 420.0 else 14.0
+	var vertical_padding := 18.0 if available_height >= 420.0 else 9.0
 	panel_style.content_margin_left = horizontal_padding
 	panel_style.content_margin_right = horizontal_padding
 	panel_style.content_margin_top = vertical_padding
 	panel_style.content_margin_bottom = vertical_padding
 	if is_instance_valid(input) and input.has_focus():
 		call_deferred("_ensure_city_registration_input_visible", form_scroll, input)
+
+
+func _request_city_registration_keyboard(input: LineEdit) -> void:
+	if not is_instance_valid(input) or not input.is_visible_in_tree():
+		return
+	if not (OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web")):
+		return
+	input.set_caret_column(input.text.length())
+	DisplayServer.virtual_keyboard_show(
+		input.text,
+		input.get_global_rect(),
+		DisplayServer.KEYBOARD_TYPE_DEFAULT,
+		input.max_length,
+		input.caret_column,
+		input.caret_column
+	)
 
 
 func _ensure_city_registration_input_visible(form_scroll: ScrollContainer, input: LineEdit) -> void:
