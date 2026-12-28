@@ -302,7 +302,9 @@ func sign_in_with_google_id_token(
 	id_token: String,
 	nonce: String,
 	prefetched_auth_response: Dictionary = {},
-	prefetched_profile: Dictionary = {}
+	prefetched_profile: Dictionary = {},
+	prefetched_rewards: Dictionary = {},
+	rewards_error: String = ""
 ) -> bool:
 	_last_auth_error = ""
 	_last_login_reward_error = ""
@@ -403,9 +405,10 @@ func sign_in_with_google_id_token(
 	# The shared guest city is a one-time migration source, never a template that
 	# every later Google account on this browser can inherit.
 	_mark_guest_city_migration_completed()
-	var reward_result := await claim_login_rewards()
-	if not bool(reward_result.get("ok", false)):
-		_last_login_reward_error = str(reward_result.get("error", "reward_sync_unavailable"))
+	if not prefetched_rewards.is_empty():
+		_apply_prefetched_login_rewards(prefetched_rewards)
+	elif not rewards_error.is_empty():
+		_last_login_reward_error = rewards_error
 	return true
 
 static func validate_city_name(value: String) -> String:
@@ -465,24 +468,51 @@ func register_city_name(value: String) -> bool:
 		JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 	return true
 
-func claim_login_rewards() -> Dictionary:
+func _apply_prefetched_login_rewards(rewards: Dictionary) -> void:
+	var balances: Dictionary = rewards.get("balances", {})
+	if balances.has("simoleons"):
+		EconomyManager.simoleons = maxi(0, int(balances.simoleons))
+	if balances.has("sim_cash"):
+		EconomyManager.sim_cash = maxi(0, int(balances.sim_cash))
+	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
+	EconomyManager.sim_cash_changed.emit(EconomyManager.sim_cash)
+	profile_revision = maxi(profile_revision, int(rewards.get("revision", profile_revision)))
+	_last_login_rewards = rewards.duplicate(true)
+	_last_login_reward_error = ""
+
+func _claim_login_rewards_background(expected_player_id: int) -> void:
+	if not is_authenticated() or player_id != expected_player_id:
+		return
+	var result := await claim_login_rewards(expected_player_id)
+	if not bool(result.get("ok", false)) and player_id == expected_player_id:
+		_last_login_reward_error = str(result.get("error", "reward_sync_unavailable"))
+
+func claim_login_rewards(expected_player_id: int = -1) -> Dictionary:
 	if not is_authenticated() or _api_base().is_empty():
 		return {"ok": false, "error": "sign_in_required"}
+	var claiming_player_id := player_id
+	if expected_player_id > 0 and expected_player_id != claiming_player_id:
+		return {"ok": false, "error": "session_changed"}
+	var starting_simoleons := EconomyManager.simoleons
+	var starting_sim_cash := EconomyManager.sim_cash
 	var headers := PackedStringArray(["Authorization: Bearer " + access_token])
 	var response := await _request_json(_api_base() + "/v1/rewards/claim", HTTPClient.METHOD_POST, headers, {})
 	if not response.ok:
 		push_warning("Could not claim login rewards: " + response.error)
 		return {"ok": false, "error": response.error}
+	if not is_authenticated() or player_id != claiming_player_id:
+		return {"ok": false, "error": "session_changed"}
 	profile_revision = maxi(profile_revision, int(response.body.get("revision", profile_revision)))
 	_last_login_rewards = response.body.duplicate(true)
 	var balances: Dictionary = response.body.get("balances", {})
-	EconomyManager.simoleons = maxi(0, int(balances.get("simoleons", EconomyManager.simoleons)))
-	EconomyManager.sim_cash = maxi(0, int(balances.get("sim_cash", EconomyManager.sim_cash)))
+	var simoleons_delta := int(balances.get("simoleons", starting_simoleons)) - starting_simoleons
+	var sim_cash_delta := int(balances.get("sim_cash", starting_sim_cash)) - starting_sim_cash
+	EconomyManager.simoleons = maxi(0, EconomyManager.simoleons + simoleons_delta)
+	EconomyManager.sim_cash = maxi(0, EconomyManager.sim_cash + sim_cash_delta)
 	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	EconomyManager.sim_cash_changed.emit(EconomyManager.sim_cash)
-	# The live player-scoped city is already restored locally. Do not replace
-	# it with the reward endpoint's possibly older/default game_state; the
-	# normal SaveManager queue persists the updated balances with the current city.
+	if has_node("/root/SaveManager") and SaveManager.persistence_ready:
+		SaveManager.save_game()
 	return response.body
 
 func _activate_session(data: Dictionary, label: String) -> void:
@@ -1017,7 +1047,9 @@ func _complete_google_sign_in(
 	nonce: String,
 	prefetched_auth_response: Dictionary = {},
 	prefetched_profile: Dictionary = {},
-	bootstrap_error: String = ""
+	prefetched_rewards: Dictionary = {},
+	bootstrap_error: String = "",
+	rewards_error: String = ""
 ) -> void:
 	if nonce.is_empty() or not _google_pending_nonces.has(nonce):
 		return
@@ -1038,7 +1070,9 @@ func _complete_google_sign_in(
 		if not silent_attempt:
 			authentication_feedback.emit("Google sign-in was cancelled. Reload the page to try again.", false)
 		return
-	var success := await sign_in_with_google_id_token(id_token, nonce, prefetched_auth_response, prefetched_profile)
+	var success := await sign_in_with_google_id_token(
+		id_token, nonce, prefetched_auth_response, prefetched_profile, prefetched_rewards, rewards_error
+	)
 	print("[MshinStartupTrace] google_auth_flow_complete success=%s elapsed_ms=%d" % [str(success), Time.get_ticks_msec() - auth_flow_started_ms])
 	if success:
 		# Authentication and private profile restoration may finish before the
@@ -1073,6 +1107,11 @@ func _complete_google_sign_in(
 			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
 			if not should_show_city_name_onboarding():
 				JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
+			# Only use the Godot HTTPRequest fallback when the launcher's bounded
+			# reward prefetch was unavailable. It runs after reveal and cannot block
+			# the first interactive city frame.
+			if prefetched_rewards.is_empty():
+				call_deferred("_claim_login_rewards_background", player_id)
 		_update_google_identity_from_token(id_token)
 		_set_google_auto_sign_in(true)
 		var reward_parts: PackedStringArray = []
