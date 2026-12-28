@@ -61,6 +61,8 @@ func _restore_city() -> void:
 	if not OS.has_feature("web") and DisplayServer.get_name() != "headless":
 		world_presentation.call_deferred("build_authored_nature_after_restore")
 		world_presentation.call_deferred("start_background_presentation")
+		DayNightWeatherManager.call_deferred("initialize_optional_celestial_visuals")
+		HighwayTrafficManager.call_deferred("start_initial_fleet")
 	# Publish 100% for the critical city-ready boundary. Optional scenery is
 	# deliberately excluded and cannot move the login progress backwards.
 	if OS.has_feature("web"):
