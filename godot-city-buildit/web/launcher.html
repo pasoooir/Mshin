@@ -633,7 +633,9 @@
           startupGameProgress = Number.isFinite(request.progress)
             ? Math.max(0, Math.min(100, request.progress))
             : null;
-          updateStartupSplash();
+          // The authenticated handoff owns the final 100% state. Ignore any
+          // final child progress event after the parent has accepted auth.
+          if (window.__mshinAuthenticated !== true) updateStartupSplash();
           return;
         }
         if (request.type === 'mshin-auth-preferences') {
