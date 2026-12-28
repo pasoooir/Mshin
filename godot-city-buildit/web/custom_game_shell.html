@@ -344,6 +344,7 @@
       }).then(() => {
         engineStarted = true;
         startupProfile.engineStartedAt = performance.now();
+        startupProfile.engineStartedWallTime = Date.now();
         startupProfile.ready = gameReady;
         if (startupPhase) {
           renderStartupPhase();
