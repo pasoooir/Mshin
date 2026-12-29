@@ -4,14 +4,15 @@ class_name HighwayLandmarkDistrict
 ## Compact, fully procedural transport, spaceflight and ceremonial campuses.
 ## All geometry is generated from native Godot meshes; no external tower asset.
 const DISTRICT_CENTER := Vector3(-164.0, 0.0, 4.0)
-const AIRPORT_CENTER := Vector3(-198.0, 0.0, -30.0)
-const SPACE_CENTER := Vector3(-150.0, 0.0, 42.0)
-const BASE_CENTER := Vector3(-150.0, 0.0, -68.0)
+const AIRPORT_CENTER := Vector3(-198.0, 0.0, -5.0)
+const SPACE_CENTER := Vector3(-150.0, 0.0, 100.0)
+const BASE_CENTER := Vector3(-150.0, 0.0, -85.0)
 
 var _aircraft: Array[Dictionary] = []
 var _walkers: Array[Dictionary] = []
 var _flag_mesh: MeshInstance3D
 var _flag_phase := 0.0
+var _surface_noise := FastNoiseLite.new()
 
 static func build(parent: Node3D) -> Node3D:
 	var old := parent.get_node_or_null("HighwayLandmarkDistrict")
@@ -39,6 +40,35 @@ func _mat(color: Color, roughness: float = 0.8, metallic: float = 0.0, emission:
 	m.albedo_color = color
 	m.roughness = roughness
 	m.metallic = metallic
+	# Compact generated surface maps give each material its own fine-scale grain
+	# without network assets or expensive high-resolution image downloads.
+	const TEX_SIZE := 96
+	_surface_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	_surface_noise.frequency = 0.085
+	_surface_noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_surface_noise.fractal_octaves = 3
+	var albedo := Image.create(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGBA8)
+	var normal := Image.create(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGBA8)
+	var height_field: Array[float] = []
+	for y in range(TEX_SIZE):
+		for x in range(TEX_SIZE):
+			height_field.append(_surface_noise.get_noise_2d(float(x), float(y)))
+	for y in range(TEX_SIZE):
+		for x in range(TEX_SIZE):
+			var index := y * TEX_SIZE + x
+			var h := height_field[index]
+			var grain := 0.88 + (h + 1.0) * 0.12
+			var base := color * grain
+			albedo.set_pixel(x, y, Color(base.r, base.g, base.b, 1.0))
+			var left_h: float = height_field[y * TEX_SIZE + maxi(x - 1, 0)]
+			var right_h: float = height_field[y * TEX_SIZE + mini(x + 1, TEX_SIZE - 1)]
+			var up_h: float = height_field[maxi(y - 1, 0) * TEX_SIZE + x]
+			var down_h: float = height_field[mini(y + 1, TEX_SIZE - 1) * TEX_SIZE + x]
+			normal.set_pixel(x, y, Color(0.5 - (right_h - left_h) * 0.18, 0.5 - (down_h - up_h) * 0.18, 1.0, 1.0))
+	m.albedo_texture = ImageTexture.create_from_image(albedo)
+	m.normal_enabled = true
+	m.normal_texture = ImageTexture.create_from_image(normal)
+	m.normal_scale = 0.22
 	if emission != Color.BLACK:
 		m.emission_enabled = true
 		m.emission = emission
@@ -128,9 +158,8 @@ func _build_airport() -> void:
 		var hx := 31.0 + h * 13.0
 		_box(self, "AircraftHangar", Vector3(11, 6.2, 12), AIRPORT_CENTER + Vector3(hx, 3.2, 4), terminal)
 		_box(self, "HangarDoor", Vector3(0.14, 4.8, 8.5), AIRPORT_CENTER + Vector3(hx - 5.58, 2.7, 4), dark)
-	# Passenger jets: landing rolls east, departing aircraft accelerates west.
-	_make_airliner("LandingPassengerJet", AIRPORT_CENTER + Vector3(-47, 2.0, -20), 1.0, 0.0)
-	_make_airliner("DepartingPassengerJet", AIRPORT_CENTER + Vector3(47, 2.0, -20), -1.0, 0.0)
+	# One passenger airliner follows a closed, continuous take-off/circuit/landing path.
+	_make_airliner("PassengerAircraft", AIRPORT_CENTER + Vector3(-47, 1.9, -20), 1.0, 0.0)
 	# Runway edge lights, taxiway lamps and service vehicles.
 	for x in range(-48, 49, 8):
 		for z in [-27.8, -12.2]:
@@ -153,35 +182,71 @@ func _make_airliner(label: String, start: Vector3, direction: float, phase: floa
 	_box(aircraft, "MainWing", Vector3(3.8, 0.18, 13.0), Vector3(0.2, -0.02, 0), wing, Vector3(0, 0, -0.035))
 	_box(aircraft, "Tailplane", Vector3(1.8, 0.13, 4.6), Vector3(-4.0, 0.55, 0), wing)
 	_box(aircraft, "VerticalFin", Vector3(1.7, 1.9, 0.18), Vector3(-4.2, 1.15, 0), navy)
-	_box(aircraft, "EngineLeft", Vector3(1.6, 0.72, 1.05), Vector3(0.0, -0.55, -3.2), navy)
-	_box(aircraft, "EngineRight", Vector3(1.6, 0.72, 1.05), Vector3(0.0, -0.55, 3.2), navy)
-	for i in range(12):
-		_sphere(aircraft, "PassengerWindow", 0.11, Vector3(-2.8 + i * 0.52, 0.31, -0.68), window, Vector3(1.0, 0.55, 0.5))
-	_sphere(aircraft, "LandingGearNose", 0.22, Vector3(3.0, -0.85, 0), navy, Vector3(0.8, 1.2, 0.8))
 	for side in [-1.0, 1.0]:
-		_cylinder(aircraft, "MainLandingGear", 0.22, 0.22, Vector3(-0.2, -0.8, side * 3.4), navy, 10).rotation.x = PI * 0.5
-	_aircraft.append({"node": aircraft, "direction": direction, "phase": phase, "speed": 0.0})
+		_box(aircraft, "EngineNacelle", Vector3(1.7, 0.78, 1.05), Vector3(0.0, -0.55, side * 3.2), navy)
+		_cylinder(aircraft, "EngineIntake", 0.34, 0.08, Vector3(0.9, -0.55, side * 3.2), window, 16).rotation.z = PI * 0.5
+	for i in range(18):
+		_sphere(aircraft, "PassengerWindow", 0.105, Vector3(-3.8 + i * 0.43, 0.31, -0.68), window, Vector3(1.0, 0.55, 0.5))
+	var wheels: Array[MeshInstance3D] = []
+	wheels.append(_sphere(aircraft, "NoseWheel", 0.22, Vector3(3.0, -0.85, 0), navy, Vector3(0.65, 1.2, 1.0)))
+	for side in [-1.0, 1.0]:
+		wheels.append(_sphere(aircraft, "MainWheel", 0.25, Vector3(-0.2, -0.8, side * 3.4), navy, Vector3(0.65, 1.2, 1.0)))
+	_aircraft.append({"node": aircraft, "phase": 0.0, "elapsed": 0.0, "wait": 0.0, "curve": _make_flight_route(), "wheels": wheels, "last_yaw": 0.0})
+
+func _make_flight_route() -> Curve3D:
+	var route := Curve3D.new()
+	route.bake_interval = 1.5
+	var points := [
+		Vector3(-245, 1.9, -25), Vector3(-215, 1.9, -25), Vector3(-180, 1.9, -25),
+		Vector3(-148, 2.0, -25), Vector3(-132, 13, -38), Vector3(-112, 42, -82),
+		Vector3(-82, 72, -145), Vector3(0, 86, -220), Vector3(145, 84, -175),
+		Vector3(245, 78, -25), Vector3(185, 82, 145), Vector3(35, 88, 225),
+		Vector3(-125, 82, 190), Vector3(-235, 62, 80), Vector3(-220, 38, 5),
+		Vector3(-185, 14, -25), Vector3(-148, 2.0, -25), Vector3(-180, 1.9, -25),
+		Vector3(-215, 1.9, -25), Vector3(-245, 1.9, -25)
+	]
+	for point in points:
+		route.add_point(point)
+	return route
 
 func _animate_aircraft(delta: float) -> void:
 	for item in _aircraft:
 		var plane: Node3D = item.node
-		var phase := fposmod(float(item.phase) + delta * (0.055 if item.direction > 0 else 0.075), 1.0)
-		item.phase = phase
-		var x := lerpf(-47.0, 47.0, phase) if item.direction > 0 else lerpf(47.0, -47.0, phase)
-		var altitude := 2.0
-		if item.direction < 0:
-			# Take-off rotation and climb as the departing aircraft crosses the far threshold.
-			var climb := smoothstep(0.76, 0.99, phase)
-			altitude += climb * 9.0
-			plane.rotation.z = -climb * 0.10
-		else:
-			# A descending approach settles onto the runway, then rolls out.
-			var flare := 1.0 - smoothstep(0.0, 0.28, phase)
-			altitude += flare * 7.0
-			plane.rotation.z = flare * 0.045
-		plane.position = AIRPORT_CENTER + Vector3(x, altitude, -20)
-		plane.rotation.y = 0.0 if item.direction > 0 else PI
-
+		if float(item.wait) > 0.0:
+			item.wait = maxf(0.0, float(item.wait) - delta)
+			continue
+		var route: Curve3D = item.curve
+		var route_length := route.get_baked_length()
+		var duration := 82.0
+		item.elapsed = minf(float(item.elapsed) + delta, duration)
+		var progress := clampf(float(item.elapsed) / duration, 0.0, 1.0)
+		# Ease the first runway segment into acceleration and preserve a smooth
+		# continuous curve through climb, a full city circuit and final approach.
+		var eased_progress := progress
+		if progress < 0.075:
+			eased_progress = 0.075 * pow(progress / 0.075, 1.55)
+		var distance := eased_progress * route_length
+		var position := route.sample_baked(distance, true)
+		var tangent := route.sample_baked(distance + 1.2, true) - route.sample_baked(maxf(0.0, distance - 1.2), true)
+		if tangent.length_squared() < 0.001:
+			tangent = Vector3.RIGHT
+		tangent = tangent.normalized()
+		plane.position = position
+		var yaw := atan2(-tangent.z, tangent.x)
+		var horizontal_speed := Vector2(tangent.x, tangent.z).length()
+		var pitch := atan2(tangent.y, maxf(horizontal_speed, 0.001))
+		var yaw_delta := wrapf(yaw - float(item.last_yaw), -PI, PI)
+		var bank := clampf(-yaw_delta * 2.8, -0.34, 0.34)
+		plane.rotation = Vector3(pitch, yaw, bank)
+		item.last_yaw = yaw
+		var ground_factor := 1.0 - smoothstep(0.0, 0.11, progress)
+		for wheel in item.wheels:
+			wheel.rotation.z = float(item.elapsed) * (2.8 * ground_factor)
+		if progress >= 1.0:
+			plane.position = Vector3(-225.0, 1.9, -25.0)
+			plane.rotation = Vector3.ZERO
+			item.elapsed = 0.0
+			item.wait = 20.0
 func _build_space_center() -> void:
 	var concrete := _mat(Color("#AEB5B5"), 0.88)
 	var white := _mat(Color("#E5E8E5"), 0.62)
