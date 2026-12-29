@@ -339,6 +339,96 @@ func get_road_upgrade_cost(grid_pos: Vector2i) -> int:
 	var level := get_road_level(grid_pos)
 	return ROAD_UPGRADE_COSTS_PER_TILE[level - 1] if level <= ROAD_UPGRADE_COSTS_PER_TILE.size() else 0
 
+func _road_neighbor_count(grid_pos: Vector2i) -> int:
+	var count := 0
+	for direction in CARDINAL_DIRECTIONS:
+		if roads.has(grid_pos + direction):
+			count += 1
+	return count
+
+# Returns the straight, same-level road run containing the selected tile.
+# Junctions are boundaries, so an upgrade never silently spreads down a branch.
+func get_road_upgrade_run(grid_pos: Vector2i) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	if not roads.has(grid_pos):
+		return result
+	var level := get_road_level(grid_pos)
+	var horizontal := int(roads.has(grid_pos + DIR_LEFT)) + int(roads.has(grid_pos + DIR_RIGHT))
+	var vertical := int(roads.has(grid_pos + DIR_UP)) + int(roads.has(grid_pos + DIR_DOWN))
+	var axis := [DIR_LEFT, DIR_RIGHT] if horizontal >= vertical and horizontal > 0 else [DIR_UP, DIR_DOWN]
+	if horizontal == 0 and vertical == 0:
+		result.append(grid_pos)
+		return result
+	result.append(grid_pos)
+	for direction in axis:
+		var cursor: Vector2i = grid_pos + direction
+		var guard := 0
+		while roads.has(cursor) and get_road_level(cursor) == level and guard < 512:
+			if _road_neighbor_count(cursor) != 2:
+				break
+			result.append(cursor)
+			cursor += direction
+			guard += 1
+	return result
+
+func get_road_upgrade_run_cost(cells: Array[Vector2i]) -> int:
+	var total := 0
+	for cell in cells:
+		total += get_road_upgrade_cost(cell)
+	return total
+
+func get_road_upgrade_run_error(cells: Array[Vector2i]) -> String:
+	if cells.is_empty():
+		return "Select an existing road tile to upgrade."
+	for cell in cells:
+		var reason := get_road_upgrade_error(cell)
+		if not reason.is_empty() and not reason.begins_with("Not enough Simoleons"):
+			return reason
+	var total_cost := get_road_upgrade_run_cost(cells)
+	var economy := _get_optional_autoload("EconomyManager")
+	if economy == null:
+		return "Economy service is unavailable."
+	if bool(economy.call("can_afford", total_cost)):
+		return ""
+	var rate := maxi(1, int(economy.get("SIMCASH_TO_SIMOLEONS_RATE")))
+	var cash_cost := int(ceil(float(total_cost) / float(rate)))
+	if int(economy.get("sim_cash")) >= cash_cost:
+		return ""
+	return "Insufficient funds. This road run costs %d Simoleons or %d SimCash." % [total_cost, cash_cost]
+
+func get_road_upgrade_run_payment_label(cells: Array[Vector2i]) -> String:
+	var total_cost := get_road_upgrade_run_cost(cells)
+	var economy := _get_optional_autoload("EconomyManager")
+	if economy == null:
+		return "%d Simoleons" % total_cost
+	if bool(economy.call("can_afford", total_cost)):
+		return "%s Simoleons" % economy.call("get_formatted_simoleons") if total_cost >= 1000 else "%d Simoleons" % total_cost
+	var rate := maxi(1, int(economy.get("SIMCASH_TO_SIMOLEONS_RATE")))
+	return "%d SimCash" % int(ceil(float(total_cost) / float(rate)))
+
+func upgrade_road_run(cells: Array[Vector2i]) -> bool:
+	if get_road_upgrade_run_error(cells) != "":
+		return false
+	var total_cost := get_road_upgrade_run_cost(cells)
+	var economy := _get_optional_autoload("EconomyManager")
+	if economy == null:
+		return false
+	var paid := bool(economy.call("spend_simoleons", total_cost, {"source": "road_upgrade_run", "tile_count": cells.size()}))
+	if not paid:
+		var rate := maxi(1, int(economy.get("SIMCASH_TO_SIMOLEONS_RATE")))
+		var cash_cost := int(ceil(float(total_cost) / float(rate)))
+		paid = bool(economy.call("spend_sim_cash", cash_cost))
+	if not paid:
+		return false
+	for cell in cells:
+		var new_level := get_road_level(cell) + 1
+		road_levels[cell] = new_level
+	for cell in cells:
+		_refresh_road_neighborhood(cell)
+		road_upgraded.emit(cell, get_road_level(cell))
+	_queue_service_recalculation()
+	return true
+
 func get_road_upgrade_error(grid_pos: Vector2i) -> String:
 	if not roads.has(grid_pos):
 		return "Tap an existing road tile to upgrade it."
