@@ -327,8 +327,8 @@ func _add_road_upgrade_highlight(cells: Array[Vector2i], valid: bool) -> void:
 	border_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var carriageway_width := PlacementGeometry.ASPHALT_WIDTH - 2.0 * SIDEWALK_CLEAR_WIDTH - 2.0 * CURB_WIDTH
 	const FILL_Y: float = 0.20
-	const BORDER_Y: float = 0.25
-	const BORDER_WIDTH: float = 0.10
+	const BORDER_Y: float = 0.34
+	const BORDER_WIDTH: float = 0.16
 	for cell in cells:
 		var cell_center := Vector3(float(cell.x) * GRID_SIZE + GRID_HALF, 0.0, float(cell.y) * GRID_SIZE + GRID_HALF)
 		var connections := get_road_connections(cell)
@@ -354,7 +354,7 @@ func _add_road_upgrade_highlight(cells: Array[Vector2i], valid: bool) -> void:
 		fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		fill_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		fill_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		fill_material.albedo_color = Color(0.08, 0.62, 1.0, 0.24) if valid else Color(1.0, 0.18, 0.12, 0.24)
+		fill_material.albedo_color = Color(0.05, 0.72, 1.0, 0.42) if valid else Color(1.0, 0.18, 0.12, 0.42)
 		var fill_instance := MeshInstance3D.new()
 		fill_instance.name = "RoadUpgradeSelectionFill"
 		fill_instance.mesh = fill_mesh
@@ -368,7 +368,7 @@ func _add_road_upgrade_highlight(cells: Array[Vector2i], valid: bool) -> void:
 		border_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		border_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		border_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		border_material.albedo_color = Color(1.0, 0.76, 0.16, 0.98) if valid else Color(1.0, 0.18, 0.12, 0.98)
+		border_material.albedo_color = Color(1.0, 0.84, 0.22, 1.0) if valid else Color(1.0, 0.18, 0.12, 1.0)
 		var border_instance := MeshInstance3D.new()
 		border_instance.name = "RoadUpgradeSelectionBorder"
 		border_instance.mesh = border_mesh
