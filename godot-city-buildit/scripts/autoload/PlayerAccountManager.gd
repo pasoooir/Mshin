@@ -1108,7 +1108,6 @@ func _complete_google_sign_in(
 				world_presentation.call_deferred("start_background_presentation")
 			DayNightWeatherManager.call_deferred("initialize_optional_celestial_visuals")
 			HighwayTrafficManager.call_deferred("start_initial_fleet")
-			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
 			if not should_show_city_name_onboarding():
 				JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 			# Only use the Godot HTTPRequest fallback when the launcher's bounded
