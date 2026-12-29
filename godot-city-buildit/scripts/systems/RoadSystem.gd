@@ -402,7 +402,7 @@ func get_road_upgrade_run_payment_label(cells: Array[Vector2i]) -> String:
 	if economy == null:
 		return "%d Simoleons" % total_cost
 	if bool(economy.call("can_afford", total_cost)):
-		return "%s Simoleons" % economy.call("get_formatted_simoleons") if total_cost >= 1000 else "%d Simoleons" % total_cost
+		return "%d Simoleons" % total_cost
 	var rate := maxi(1, int(economy.get("SIMCASH_TO_SIMOLEONS_RATE")))
 	return "%d SimCash" % int(ceil(float(total_cost) / float(rate)))
 
