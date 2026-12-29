@@ -607,9 +607,13 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Military parade ground must contain three saluting soldiers.")
 		await _finish(1, scene, road_system)
 		return
-	var aircraft_nodes := landmark_district.find_children("*Aircraft*", "Node3D", true, false)
-	if aircraft_nodes.size() != 1 or landmark_district.get_node_or_null("LandingPassengerJet") != null or landmark_district.get_node_or_null("DepartingPassengerJet") != null:
-		push_error("[RoadVisualSmoke] Exactly one passenger aircraft node must exist in the airport.")
+	var aircraft_nodes := landmark_district.find_children("*", "Node3D", true, false)
+	var aircraft_node_count := 0
+	for aircraft_node in aircraft_nodes:
+		if aircraft_node.get_class() == "Node3D" and str(aircraft_node.name).to_lower().contains("aircraft"):
+			aircraft_node_count += 1
+	if aircraft_node_count != 1 or landmark_district.get_node_or_null("PassengerAircraft") == null or landmark_district.get_node_or_null("LandingPassengerJet") != null or landmark_district.get_node_or_null("DepartingPassengerJet") != null:
+		push_error("[RoadVisualSmoke] Exactly one passenger aircraft node must exist in the airport; found %d." % aircraft_node_count)
 		await _finish(1, scene, road_system)
 		return
 	var facility_light_names := ["AirportTerminalNightLighting", "NASALaunchPadNightLighting", "MilitaryParadeNightLighting"]
