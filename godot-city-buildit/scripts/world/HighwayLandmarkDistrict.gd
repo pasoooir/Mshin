@@ -77,6 +77,9 @@ func _build_towers() -> void:
 	tower.name = "UserAuthoredTower"
 	add_child(tower)
 	imported_model.name = "ImportedFBXModel"
+	# The supplied FBX uses Z-up. Rotate its long Z axis into Godot's Y-up
+	# before calculating the actual tower height and ground footprint.
+	imported_model.rotation.x = PI * 0.5
 	tower.add_child(imported_model)
 	_fit_user_tower_to_campus(tower)
 
@@ -130,6 +133,10 @@ func _fit_user_tower_to_campus(tower: Node3D) -> void:
 		return
 	var scale_factor := USER_TOWER_TARGET_HEIGHT / combined_bounds.size.y
 	var bounds_center := combined_bounds.position + combined_bounds.size * 0.5
+	if combined_bounds.size.x > 60.0 or combined_bounds.size.z > 40.0:
+		push_error("[HighwayLandmarkDistrict] Corrected FBX orientation exceeds the reserved campus footprint: %s" % str(combined_bounds))
+		tower.queue_free()
+		return
 	tower.scale = Vector3.ONE * scale_factor
 	tower.position = Vector3(
 		DISTRICT_CENTER.x - bounds_center.x * scale_factor,

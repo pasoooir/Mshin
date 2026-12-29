@@ -28,6 +28,7 @@ var _permanent_highway_centerline := PackedVector3Array()
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
+const LANDMARK_CLEAR_RECT := Rect2(-210.0, -57.0, 99.0, 122.0)
 
 # Cover the complete mobile pan/zoom envelope with continuous terrain.
 # The old 238 x 288 m patch was narrower than the 844x390 overview frustum,
@@ -989,6 +990,9 @@ func _is_lawn_ground_position_allowed(x: float, z: float) -> bool:
 	if not _is_lawn_ground_boundary_position_allowed(x, z):
 		return false
 	if _is_permanent_highway_footprint(x, z):
+		return false
+	# Clear the landmark campus and apron from decorative 3D turf as well as foliage.
+	if LANDMARK_CLEAR_RECT.has_point(Vector2(x, z)):
 		return false
 	# Roads can only exist inside the coastal build grid. Avoid asking the
 	# RoadSystem to scan its 3x3 cell neighbourhood for every meadow tile;
