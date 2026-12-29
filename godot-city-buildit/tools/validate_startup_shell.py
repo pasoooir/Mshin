@@ -52,11 +52,24 @@ def main() -> int:
     if "coldCacheWriteVerified" not in profiler:
         errors.append("The startup benchmark must wait for background cache writes before measuring warm navigation.")
 
+    launcher = (PROJECT / "web" / "launcher.html").read_text(encoding="utf-8")
+    if "width: min(520px, calc(100% - 28px))" not in launcher:
+        errors.append("The authenticated splash panel must remain compact so the intro artwork stays visible.")
+    if "height: 8px" not in launcher or "background: rgba(3, 15, 28, .56)" not in launcher:
+        errors.append("The authenticated splash progress treatment must remain slim and translucent.")
+    if "mshin_remember_google" not in launcher or "Max-Age=31536000" not in launcher:
+        errors.append("A one-year browser-local remembered Google sign-in preference must be available.")
+    if "rememberGoogleSignIn();" not in launcher or "hasRememberedGoogleSignIn()" not in launcher:
+        errors.append("Remembered sign-in must be activated only after verified authentication and reused on next launch.")
+    cookie_writer = launcher.split("const rememberGoogleSignIn = () => {", 1)[1].split("};", 1)[0]
+    if any(secret in cookie_writer for secret in ("credential", "access_token", "id_token", "authResponseJson")):
+        errors.append("Google credentials and session tokens must never be written to the remembered-sign-in cookie.")
+
     if errors:
         for error in errors:
             print(f"[StartupShellAudit] ERROR: {error}")
         return 1
-    print("[StartupShellAudit] PASS: optional cache setup is bounded, startup errors remain visible, and PCK/WASM cache evidence is explicit.")
+    print("[StartupShellAudit] PASS: bounded cache setup, visible startup errors, PCK/WASM cache evidence, compact splash, and credential-free remembered sign-in.")
     return 0
 
 
