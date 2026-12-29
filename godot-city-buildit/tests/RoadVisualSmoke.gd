@@ -642,8 +642,8 @@ func _run() -> void:
 	var passenger_aircraft := landmark_district.get_node("PassengerAircraft") as Node3D
 	var aircraft_start := passenger_aircraft.position
 	var marching_soldiers := landmark_district.find_children("MarchingSoldier_*", "Node3D", true, false)
-	if marching_soldiers.size() != 6:
-		push_error("[RoadVisualSmoke] Military campus must contain a six-person marching formation.")
+	if marching_soldiers.size() != 3:
+		push_error("[RoadVisualSmoke] Military campus must contain a three-person marching formation.")
 		await _finish(1, scene, road_system)
 		return
 	var marching_start := marching_soldiers[0].position
