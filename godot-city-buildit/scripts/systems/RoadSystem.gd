@@ -1470,6 +1470,10 @@ func _add_road_markings(yellow_surface_tool: SurfaceTool, white_surface_tool: Su
 	# straight/terminal segment; intersection conflict areas remain clear.
 	if tile_kind in [TILE_STRAIGHT, TILE_END]:
 		_add_solid_city_centerline(yellow_surface_tool, grid_pos, main_axis)
+		# Higher capacity levels add visible lane-guidance separators inside
+		# each direction. Keep the base local street's solid yellow median intact.
+		if road_level > 1:
+			_add_lane_divider_dashes(white_surface_tool, grid_pos, main_axis, road_level)
 
 func _add_solid_city_centerline(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i) -> void:
 	var size := Vector3(GRID_SIZE + 0.04, 0.014, CITY_CENTERLINE_SOLID_WIDTH) if axis.x != 0 else Vector3(CITY_CENTERLINE_SOLID_WIDTH, 0.014, GRID_SIZE + 0.04)
