@@ -1041,7 +1041,7 @@ func _show_road_confirmation(route: Array[Vector2i]) -> void:
 	_set_status("Road preview: %d tiles. Confirm to save this asphalt, or Cancel to discard it." % pending_road_confirmation.size())
 
 func _show_road_upgrade_confirmation(selected_cell: Vector2i) -> void:
-	var roads := _road_system()
+	var roads = _road_system()
 	if roads == null:
 		return
 	var run: Array[Vector2i] = roads.get_road_upgrade_run(selected_cell)
@@ -1074,7 +1074,7 @@ func _show_road_upgrade_confirmation(selected_cell: Vector2i) -> void:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 7)
 	road_confirmation_panel.add_child(content)
-	var level := roads.get_road_level(selected_cell)
+	var level: int = int(roads.get_road_level(selected_cell))
 	var title := Label.new()
 	title.text = "UPGRADE ROAD  ·  LEVEL %d → %d" % [level, level + 1]
 	title.add_theme_font_size_override("font_size", 17)
