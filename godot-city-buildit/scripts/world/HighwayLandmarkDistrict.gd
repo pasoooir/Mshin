@@ -155,7 +155,7 @@ func _mat(color: Color, roughness: float = 0.8, metallic: float = 0.0, emission:
 			var detail := detail_field[index]
 			var grain := clampf(0.91 + h * 0.055 + detail * 0.035, 0.78, 1.08)
 			albedo.set_pixel(x, y, Color(grain, grain, grain, 1.0))
-			roughness_map.set_pixel(x, y, Color(clampf(roughness + h * 0.045 + detail * 0.025, 0.0, 1.0), 0.0, 0.0, 1.0)
+			roughness_map.set_pixel(x, y, Color(clampf(roughness + h * 0.045 + detail * 0.025, 0.0, 1.0), 0.0, 0.0, 1.0))
 			var left_h: float = height_field[y * TEX_SIZE + maxi(x - 1, 0)]
 			var right_h: float = height_field[y * TEX_SIZE + mini(x + 1, TEX_SIZE - 1)]
 			var up_h: float = height_field[maxi(y - 1, 0) * TEX_SIZE + x]
