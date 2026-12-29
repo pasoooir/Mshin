@@ -249,22 +249,45 @@ func _ready() -> void:
 	var landmark_source := FileAccess.get_file_as_string("res://scripts/world/HighwayLandmarkDistrict.gd")
 	var world_source_for_landmarks := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	for landmark_contract in [
-		"preload(\"res://assets/models/residential/la_glass_tower.tscn\")",
-		"preload(\"res://assets/models/residential/la_dome_tower.tscn\")",
-		"preload(\"res://assets/models/commercial/la_office_tower.tscn\")",
-		"TOWER_SCENES[index].instantiate()",
+		"const TOWER_POSITIONS := [",
+		"Vector3(-174.0, 0.0, -13.0)",
+		"Vector3(-157.0, 0.0, 0.0)",
+		"Vector3(-174.0, 0.0, 13.0)",
+		"func _build_manhattan_modern_tower()",
+		"func _build_art_deco_landmark()",
+		"func _build_sculptural_contemporary_tower()",
+		"func _batch_box(",
+		"func _finish_tower_batches(",
+		"func _make_pbr(",
 		"BillboardEmissiveDisplay",
 		"BillboardSteelLeg_"
 	]:
 		if not landmark_source.contains(landmark_contract):
-			push_error("[VisualPresentationSmoke] Western motorway landmark implementation is missing: " + landmark_contract)
+			push_error("[VisualPresentationSmoke] New York landmark architecture contract is missing: " + landmark_contract)
 			get_tree().quit(1)
 			return
-	# The system-generated highway showcase towers must stay at the reduced,
-	# uniform scale and keep their original ground positions. Player-built assets
-	# are not touched by this presentation-only district setting.
-	if HighwayLandmarkDistrictScript.TOWER_SCALES != [2.4, 2.4, 2.4] or HighwayLandmarkDistrictScript.TOWER_Z_OFFSETS != [-28.0, 0.0, 28.0]:
-		push_error("[VisualPresentationSmoke] System showcase towers must have equal reduced scale and preserve their original spacing")
+	# The system-generated landmark cluster has three individually authored
+	# footprints and an explicit Manhattan > Sculptural > Art Deco height order.
+	var expected_landmark_positions := [
+		Vector3(-174.0, 0.0, -13.0),
+		Vector3(-157.0, 0.0, 0.0),
+		Vector3(-174.0, 0.0, 13.0)
+	]
+	if HighwayLandmarkDistrictScript.TOWER_POSITIONS != expected_landmark_positions:
+		push_error("[VisualPresentationSmoke] Landmark cluster positions or compact staggered arrangement changed unexpectedly")
+		get_tree().quit(1)
+		return
+	var landmark_heights: Array = HighwayLandmarkDistrictScript.TOWER_HEIGHT_TARGETS
+	if landmark_heights.size() != 3 or not (landmark_heights[0] > landmark_heights[2] and landmark_heights[2] > landmark_heights[1]):
+		push_error("[VisualPresentationSmoke] Landmark tower height hierarchy must be Manhattan > Sculptural > Art Deco")
+		get_tree().quit(1)
+		return
+	if absf(float(landmark_heights[1]) / float(landmark_heights[0]) - 0.72) > 0.01 or absf(float(landmark_heights[2]) / float(landmark_heights[0]) - 0.86) > 0.01:
+		push_error("[VisualPresentationSmoke] Landmark height proportions must target 100%, 72% and 86%")
+		get_tree().quit(1)
+		return
+	if landmark_source.contains("TOWER_SCENES") or landmark_source.contains("TOWER_SCALES") or landmark_source.contains("TOWER_Z_OFFSETS"):
+		push_error("[VisualPresentationSmoke] Legacy identical tower template and uniform-scale implementation must be removed")
 		get_tree().quit(1)
 		return
 	if landmark_source.contains("StylizedFoliageSystem") or landmark_source.contains("LandmarkLowPolyFoliage") or landmark_source.contains("_build_landscaping"):
