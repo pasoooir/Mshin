@@ -646,7 +646,7 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Military campus must contain a three-person marching formation.")
 		await _finish(1, scene, road_system)
 		return
-	var marching_start := marching_soldiers[0].position
+	var marching_start: Vector3 = (marching_soldiers[0] as Node3D).position
 	for _frame in range(90):
 		await get_tree().process_frame
 	if passenger_aircraft.position.distance_to(aircraft_start) < 0.2:
