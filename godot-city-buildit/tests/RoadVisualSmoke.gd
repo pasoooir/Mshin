@@ -585,6 +585,15 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Procedural special-facilities district is missing.")
 		await _finish(1, scene, road_system)
 		return
+	var facility_geometry: Dictionary = landmark_district.get_facility_geometry_report()
+	if not facility_geometry.violations.is_empty():
+		push_error("[RoadVisualSmoke] Rendered campus mesh bounds overlap or escape their reserved sites: %s" % [facility_geometry.violations])
+		await _finish(1, scene, road_system)
+		return
+	if facility_geometry.counts.airport < 20 or facility_geometry.counts.space < 15 or facility_geometry.counts.military < 15:
+		push_error("[RoadVisualSmoke] Live per-mesh geometry audit missed a facility: %s" % [facility_geometry.counts])
+		await _finish(1, scene, road_system)
+		return
 	for required_node in ["PassengerRunway", "TerminalMain", "AirportParkingSurface", "NASAReusableShuttleStack", "LaunchTowerFrame", "NASAParkingSurface", "NationalFlagPole", "CeremonialFlagCloth", "MilitaryVehicleParking", "SalutingSoldier_0", "MarchingSoldier_00", "PassengerAircraft"]:
 		if landmark_district.get_node_or_null(required_node) == null:
 			push_error("[RoadVisualSmoke] Required procedural facility component is missing: " + required_node)
