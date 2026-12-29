@@ -676,8 +676,8 @@ func _run() -> void:
 	var saved_facility_camera_pitch: float = camera_rig.camera_pitch_degrees
 	var saved_facility_camera_yaw: float = camera_rig.orbit_pivot.rotation_degrees.y
 	var facility_closeup_views := [
-		{"file": "15-airport-closeup.png", "center": Vector3(-198.0, 0.0, -5.0)},
-		{"file": "16-space-center-closeup.png", "center": Vector3(-150.0, 0.0, 100.0)},
+		{"file": "15-airport-closeup.png", "center": Vector3(-218.0, 0.0, -15.0)},
+		{"file": "16-space-center-closeup.png", "center": Vector3(-162.0, 0.0, 112.0)},
 		{"file": "17-military-base-closeup.png", "center": Vector3(-150.0, 0.0, -85.0)}
 	]
 	for closeup in facility_closeup_views:
@@ -686,8 +686,8 @@ func _run() -> void:
 		camera_rig.focus_target = camera_rig.global_position
 		camera_rig.focus_zoom_target = -1.0
 		camera_rig.is_focus_animating = false
-		camera_rig.current_zoom = 64.0
-		camera_rig.camera_pitch_degrees = 48.0
+		camera_rig.current_zoom = 42.0
+		camera_rig.camera_pitch_degrees = 52.0
 		camera_rig.orbit_pivot.rotation_degrees.y = -42.0
 		camera_rig._update_camera_transform()
 		for _frame in range(5):
