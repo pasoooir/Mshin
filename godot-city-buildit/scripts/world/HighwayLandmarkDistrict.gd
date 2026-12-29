@@ -51,7 +51,7 @@ func get_facility_geometry_report() -> Dictionary:
 		if branch_name == "PassengerAircraft":
 			continue
 		var owner := ""
-		if branch_name.begins_with("Airport") or branch_name in ["PassengerRunway", "RunwayCenterline", "RunwayThreshold", "ThresholdStripe", "Taxiway", "Apron", "TerminalMain", "TerminalGlassFront", "TerminalRoofCanopy", "TerminalMullion", "ControlTowerShaft", "ControlTowerCab", "ControlTowerRoof", "ControlTowerAntenna", "AircraftHangar", "HangarDoor", "RunwayEdgeLight", "AirportServiceVan", "VanWindow", "ApronStandLine", "AirportConcourse"]:
+		if branch_name.begins_with("Airport") or branch_name.begins_with("RunwayCenterline") or branch_name in ["PassengerRunway", "RunwayCenterline", "RunwayThreshold", "ThresholdStripe", "Taxiway", "Apron", "TerminalMain", "TerminalGlassFront", "TerminalRoofCanopy", "TerminalMullion", "ControlTowerShaft", "ControlTowerCab", "ControlTowerRoof", "ControlTowerAntenna", "AircraftHangar", "HangarDoor", "RunwayEdgeLight", "AirportServiceVan", "VanWindow", "ApronStandLine", "AirportConcourse"]:
 			owner = "airport"
 		elif branch_name.begins_with("NASA") or branch_name.begins_with("SpaceCenter") or branch_name in ["AssemblyBuildingRoof", "AssemblyFacadeBay", "NASAHighBayDoor", "LaunchPadFoundation", "LaunchDeck", "FlameTrench", "LaunchTowerFrame", "LaunchTowerRearLeg", "GantryPlatform", "GantryCrossBrace", "LightningMast", "VisitorCenterGlass", "NASAInsigniaDisc", "NASAInsigniaOrbit"]:
 			owner = "space"
