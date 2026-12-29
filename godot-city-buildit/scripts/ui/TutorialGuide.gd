@@ -167,6 +167,8 @@ var _target_highlight: Control
 var _bubble_tail: Control
 var _panel_tween: Tween
 var _coach_toggle_button: Button
+var _show_next_time_checkbox: CheckBox
+var auto_show_next_time := true
 var _production_panel_was_open := false
 var _finger_elapsed := 0.0
 var _road_tutorial_phase := ""
@@ -198,7 +200,7 @@ func _initialize_after_city_restore() -> void:
 		_refresh_guide()
 	# First-time onboarding is visible automatically. Players can dismiss it,
 	# but the initial road pointer must not depend on discovering the help button.
-	_dismissed = completed or _first_run_auto_opened
+	_dismissed = completed or not auto_show_next_time
 	if completed or _dismissed:
 		_panel.hide()
 		if is_instance_valid(_bubble_tail):
@@ -704,6 +706,17 @@ func _build_guide_panel() -> void:
 	_skip_button.pressed.connect(_skip_tutorial)
 	actions.add_child(_skip_button)
 
+	_show_next_time_checkbox = CheckBox.new()
+	_show_next_time_checkbox.name = "ShowGuideNextTimeCheckBox"
+	_show_next_time_checkbox.text = "Show this guide automatically next time"
+	_show_next_time_checkbox.button_pressed = auto_show_next_time
+	_show_next_time_checkbox.focus_mode = Control.FOCUS_ALL
+	_show_next_time_checkbox.add_theme_font_size_override("font_size", 15)
+	_show_next_time_checkbox.add_theme_color_override("font_color", Color("#D7F0FA"))
+	_show_next_time_checkbox.mouse_filter = Control.MOUSE_FILTER_STOP
+	_show_next_time_checkbox.toggled.connect(_on_show_next_time_toggled)
+	layout.add_child(_show_next_time_checkbox)
+
 	_target_highlight = TutorialTargetHighlight.new()
 	_target_highlight.name = "TutorialTargetHighlight"
 	_target_highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1164,6 +1177,12 @@ func _close_guide() -> void:
 func open_help() -> void:
 	_reopen_guide()
 
+
+func _on_show_next_time_toggled(enabled: bool) -> void:
+	auto_show_next_time = enabled
+	_save_progress(false)
+
+
 func _reopen_guide() -> void:
 	_dismissed = false
 	if is_instance_valid(_panel):
@@ -1222,6 +1241,7 @@ func _load_progress() -> void:
 	current_step = clampi(int(config.get_value("tutorial", "current_step", 0)), 0, STEP_DATA.size())
 	completed = bool(config.get_value("tutorial", "completed", false))
 	_first_run_auto_opened = bool(config.get_value("tutorial", "first_run_auto_opened", false))
+	auto_show_next_time = bool(config.get_value("tutorial", "auto_show_next_time", true))
 	var saved_milestones: Variant = config.get_value("tutorial", "milestones", {})
 	var has_city_name_history: bool = false
 	if saved_milestones is Dictionary:
@@ -1245,6 +1265,7 @@ func _save_progress(persist_city: bool = true) -> void:
 	config.set_value("tutorial", "current_step", current_step)
 	config.set_value("tutorial", "completed", completed)
 	config.set_value("tutorial", "first_run_auto_opened", _first_run_auto_opened)
+	config.set_value("tutorial", "auto_show_next_time", auto_show_next_time)
 	config.set_value("tutorial", "milestones", milestones)
 	var directory := ProjectSettings.globalize_path(save_path.get_base_dir())
 	DirAccess.make_dir_recursive_absolute(directory)
