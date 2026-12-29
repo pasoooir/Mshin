@@ -904,7 +904,7 @@ func _is_build_overlay_active() -> bool:
 
 
 func _build_highway_landmark_district() -> void:
-	# This script preloads three tower scenes; load it only after the city is visible.
+	# Load the owner's FBX landmark only after the city is visible.
 	var landmark_script := load("res://scripts/world/HighwayLandmarkDistrict.gd") as Script
 	if landmark_script == null:
 		push_warning("[WorldPresentation] Highway landmark district script could not be loaded.")

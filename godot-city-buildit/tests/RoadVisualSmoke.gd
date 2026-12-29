@@ -579,79 +579,48 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	# Verify the three live procedural landmark meshes, their distinct heights,
-	# and non-overlapping footprints before recording the dedicated skyline frame.
+	# Verify the single owner-authored FBX tower is loaded and rendered.
 	var landmark_district := world_presentation.get_node_or_null("HighwayLandmarkDistrict") as Node3D
 	if landmark_district == null:
 		push_error("[RoadVisualSmoke] The live highway landmark district is missing.")
 		await _finish(1, scene, road_system)
 		return
-	var expected_towers := {
-		"ManhattanModernTower": 75.0,
-		"ArtDecoLandmarkTower": 54.0,
-		"SculpturalContemporaryTower": 65.0
-	}
-	var tower_bounds: Dictionary = {}
-	var tower_heights: Dictionary = {}
-	for tower_name in expected_towers.keys():
-		var tower_root := landmark_district.get_node_or_null(str(tower_name)) as Node3D
-		if tower_root == null:
-			push_error("[RoadVisualSmoke] Missing purpose-built tower: " + str(tower_name))
-			await _finish(1, scene, road_system)
-			return
-		var tower_meshes := tower_root.find_children("*", "MeshInstance3D", true, false)
-		if tower_meshes.size() < 4:
-			push_error("[RoadVisualSmoke] %s has too few real 3D mesh batches: %d." % [tower_name, tower_meshes.size()])
-			await _finish(1, scene, road_system)
-			return
-		var combined_bounds := AABB()
-		var has_bounds := false
-		for candidate in tower_meshes:
-			var mesh_instance := candidate as MeshInstance3D
-			if mesh_instance == null or mesh_instance.mesh == null:
-				continue
-			var mesh_bounds := mesh_instance.get_aabb()
-			combined_bounds = mesh_bounds if not has_bounds else combined_bounds.merge(mesh_bounds)
-			has_bounds = true
-		if not has_bounds:
-			push_error("[RoadVisualSmoke] %s contains no renderable mesh geometry." % tower_name)
-			await _finish(1, scene, road_system)
-			return
-		if combined_bounds.size.y < float(expected_towers[tower_name]):
-			push_error("[RoadVisualSmoke] %s is shorter than its architectural height target: %.2f m." % [tower_name, combined_bounds.size.y])
-			await _finish(1, scene, road_system)
-			return
-		tower_bounds[tower_name] = combined_bounds
-		tower_heights[tower_name] = combined_bounds.size.y
-	if not (tower_heights["ManhattanModernTower"] > tower_heights["SculpturalContemporaryTower"] and tower_heights["SculpturalContemporaryTower"] > tower_heights["ArtDecoLandmarkTower"]):
-		push_error("[RoadVisualSmoke] Landmark height hierarchy must be Manhattan > Sculptural > Art Deco: %s." % str(tower_heights))
+	var tower_root := landmark_district.get_node_or_null("UserAuthoredTower") as Node3D
+	if tower_root == null:
+		push_error("[RoadVisualSmoke] The owner-authored FBX tower was not instantiated.")
 		await _finish(1, scene, road_system)
 		return
-	var tower_names := ["ManhattanModernTower", "ArtDecoLandmarkTower", "SculpturalContemporaryTower"]
-	for first_index in range(tower_names.size()):
-		for second_index in range(first_index + 1, tower_names.size()):
-			var first_name: String = tower_names[first_index]
-			var second_name: String = tower_names[second_index]
-			var first_root := landmark_district.get_node(first_name) as Node3D
-			var second_root := landmark_district.get_node(second_name) as Node3D
-			var first_bounds: AABB = tower_bounds[first_name]
-			var second_bounds: AABB = tower_bounds[second_name]
-			var first_center := first_root.position + first_bounds.position + first_bounds.size * 0.5
-			var second_center := second_root.position + second_bounds.position + second_bounds.size * 0.5
-			var overlap_x := (first_bounds.size.x + second_bounds.size.x) * 0.5 - absf(first_center.x - second_center.x)
-			var overlap_z := (first_bounds.size.z + second_bounds.size.z) * 0.5 - absf(first_center.z - second_center.z)
-			if overlap_x > 0.05 and overlap_z > 0.05:
-				push_error("[RoadVisualSmoke] Landmark footprints overlap: %s / %s." % [first_name, second_name])
-				await _finish(1, scene, road_system)
-				return
-	print("[RoadVisualSmoke] Landmark geometry PASS: %s." % str(tower_heights))
+	var tower_meshes := tower_root.find_children("*", "MeshInstance3D", true, false)
+	if tower_meshes.is_empty():
+		push_error("[RoadVisualSmoke] The imported FBX has no renderable MeshInstance3D nodes.")
+		await _finish(1, scene, road_system)
+		return
+	var tower_bounds := AABB()
+	var has_tower_bounds := false
+	for candidate in tower_meshes:
+		var mesh_instance := candidate as MeshInstance3D
+		if mesh_instance == null or mesh_instance.mesh == null:
+			continue
+		var mesh_bounds := mesh_instance.get_aabb().transformed(landmark_district.global_transform.affine_inverse() * mesh_instance.global_transform)
+		tower_bounds = mesh_bounds if not has_tower_bounds else tower_bounds.merge(mesh_bounds)
+		has_tower_bounds = true
+	if not has_tower_bounds or tower_bounds.size.y < 68.0 or tower_bounds.size.y > 76.0:
+		push_error("[RoadVisualSmoke] Imported FBX tower bounds are invalid after normalization: %s." % str(tower_bounds))
+		await _finish(1, scene, road_system)
+		return
+	for removed_tower_name in ["ManhattanModernTower", "ArtDecoLandmarkTower", "SculpturalContemporaryTower"]:
+		if landmark_district.get_node_or_null(removed_tower_name) != null:
+			push_error("[RoadVisualSmoke] Removed procedural tower still exists: " + removed_tower_name)
+			await _finish(1, scene, road_system)
+			return
+	print("[RoadVisualSmoke] Owner FBX tower PASS: meshes=%d bounds=%s." % [tower_meshes.size(), str(tower_bounds)])
 	camera_rig.current_zoom = 105.0
 	camera_rig.orbit_pivot.rotation_degrees.y = -32.0
 	camera_rig._update_camera_transform()
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("09-landmark-new-york-cluster.png"):
+	if not await _capture("09-landmark-owner-fbx.png"):
 		await _finish(1, scene, road_system)
 		return
 
