@@ -247,7 +247,6 @@ func _build_art_deco_landmark() -> void:
 		var half_z: float = [5.4, 4.4, 3.25][tier]
 		var floor_count: int = maxi(1, int(tier_h / 2.7))
 		var column_count: int = [5, 4, 3][tier]
-		var pane_width: float = (half_x * 2.0 - 0.9) / float(column_count)
 		var pane_height: float = tier_h / float(floor_count) - 0.30
 		for floor_index in range(1, floor_count):
 			var y: float = tier_y - tier_h * 0.5 + float(floor_index) * (tier_h / float(floor_count))
@@ -256,10 +255,12 @@ func _build_art_deco_landmark() -> void:
 		for side in range(4):
 			var sign: float = 1.0 if side < 2 else -1.0
 			var front: bool = side % 2 == 0
+			var face_half: float = half_x if front else half_z
+			var pane_width: float = (face_half * 2.0 - 0.9) / float(column_count)
 			for floor_index in range(floor_count):
 				var window_y: float = tier_y - tier_h * 0.5 + (float(floor_index) + 0.5) * (tier_h / float(floor_count))
 				for bay_index in range(column_count):
-					var offset: float = -half_x + 0.45 + (float(bay_index) + 0.5) * pane_width
+					var offset: float = -face_half + 0.45 + (float(bay_index) + 0.5) * pane_width
 					var pane_size := Vector3(pane_width - 0.12, pane_height, 0.07) if front else Vector3(0.07, pane_height, pane_width - 0.12)
 					var pane_pos := Vector3(offset, window_y, sign * (half_z + 0.06)) if front else Vector3(sign * (half_x + 0.06), window_y, offset)
 					_batch_box(batches, "glass", pane_size, pane_pos)
