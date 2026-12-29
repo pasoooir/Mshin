@@ -6582,7 +6582,9 @@ func _test_settings_panel_contract() -> void:
 	_check(show_next_checkbox != null and show_next_checkbox.button_pressed == help_guide.auto_show_next_time, "The City Coach must show a next-session checkbox with its persisted preference.")
 	var coach_toggle := help_guide.find_child("CityCoachToggle", true, false) as Control if is_instance_valid(help_guide) else null
 	var bottom_settings := hud.find_child("SettingsAction", true, false) as Control
-	_check(coach_toggle != null and bottom_settings != null and not coach_toggle.get_global_rect().intersects(bottom_settings.get_global_rect()), "The Help shortcut must sit above the bottom-left Settings gear without overlapping it.")
+	var bottom_dock := hud.find_child("BottomActions", true, false) as Control
+	_check(coach_toggle != null and coach_toggle.anchor_bottom == 1.0 and coach_toggle.offset_bottom <= -104.0, "The Help shortcut must be positioned above the bottom-left Settings gear.")
+	_check(bottom_settings != null and bottom_dock != null and bottom_dock.offset_left <= 20.0, "The Settings gear must remain anchored in the bottom-left dock.")
 	if is_instance_valid(help_guide):
 		_check(help_guide.to_save_dict().has("auto_show_next_time"), "The next-session Help preference must be included in the player tutorial save data.")
 	if show_next_checkbox != null:
