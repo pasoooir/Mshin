@@ -1180,7 +1180,7 @@ func _show_road_upgrade_confirmation(selected_cell: Vector2i, road_system: Node)
 func _confirm_pending_road_upgrade() -> void:
 	if pending_road_upgrade.is_empty():
 		return
-	var roads := _road_system()
+	var roads = _road_system()
 	if roads == null:
 		_cancel_pending_road_upgrade()
 		_set_status("Road system is unavailable. No payment was taken.")
@@ -1200,7 +1200,7 @@ func _confirm_pending_road_upgrade() -> void:
 func _cancel_pending_road_upgrade() -> void:
 	pending_road_upgrade.clear()
 	pending_road_upgrade_currency = ""
-	var roads := _road_system()
+	var roads = _road_system()
 	if roads != null:
 		roads.clear_road_preview()
 	if is_instance_valid(road_upgrade_confirmation_layer):
