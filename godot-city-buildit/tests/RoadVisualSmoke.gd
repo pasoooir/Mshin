@@ -612,6 +612,33 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Exactly one passenger aircraft node must exist in the airport.")
 		await _finish(1, scene, road_system)
 		return
+	var facility_light_names := ["AirportTerminalNightLighting", "NASALaunchPadNightLighting", "MilitaryParadeNightLighting"]
+	var day_night_manager := get_node_or_null("/root/DayNightWeatherManager")
+	if day_night_manager == null:
+		push_error("[RoadVisualSmoke] Day/night manager is missing for facility lighting acceptance.")
+		await _finish(1, scene, road_system)
+		return
+	var previous_game_hour := float(day_night_manager.get("game_time_hours"))
+	day_night_manager.set("game_time_hours", 0.0)
+	for _frame in range(3):
+		await get_tree().process_frame
+	for light_name in facility_light_names:
+		var night_light := landmark_district.get_node_or_null(light_name) as OmniLight3D
+		if night_light == null or night_light.light_energy < 0.5:
+			push_error("[RoadVisualSmoke] Facility night lighting failed at " + light_name)
+			await _finish(1, scene, road_system)
+			return
+	day_night_manager.set("game_time_hours", 12.0)
+	for _frame in range(3):
+		await get_tree().process_frame
+	for light_name in facility_light_names:
+		var day_light := landmark_district.get_node_or_null(light_name) as OmniLight3D
+		if day_light == null or day_light.light_energy > 0.02:
+			push_error("[RoadVisualSmoke] Facility lights must dim during daylight: " + light_name)
+			day_night_manager.set("game_time_hours", previous_game_hour)
+			await _finish(1, scene, road_system)
+			return
+	day_night_manager.set("game_time_hours", previous_game_hour)
 	var passenger_aircraft := landmark_district.get_node("PassengerAircraft") as Node3D
 	var aircraft_start := passenger_aircraft.position
 	var marching_soldiers := landmark_district.find_children("MarchingSoldier_*", "Node3D", true, false)
