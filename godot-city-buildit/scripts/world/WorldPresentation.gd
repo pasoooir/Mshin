@@ -28,7 +28,7 @@ var _permanent_highway_centerline := PackedVector3Array()
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
-const LANDMARK_CLEAR_RECT := Rect2(-254.0, -112.0, 132.0, 252.0)
+const LANDMARK_CLEAR_RECT := Rect2(-254.0, -117.0, 132.0, 257.0)
 
 # Cover the complete mobile pan/zoom envelope with continuous terrain.
 # The old 238 x 288 m patch was narrower than the 844x390 overview frustum,
