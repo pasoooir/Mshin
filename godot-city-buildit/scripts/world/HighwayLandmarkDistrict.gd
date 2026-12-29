@@ -2,7 +2,7 @@ extends Node3D
 class_name HighwayLandmarkDistrict
 
 ## Landmark cluster on the western verge of the existing coastal motorway.
-## Uses the locally authored LA showcase building archetypes and local Godot meshes only.
+## Uses locally authored New York-inspired landmark geometry and Godot meshes only.
 
 const DISTRICT_CENTER := Vector3(-164.0, 0.0, 4.0)
 const DISTRICT_HALF_EXTENTS := Vector2(48.0, 66.0)
@@ -11,9 +11,9 @@ const BILLBOARD_POSITION := Vector3(-127.0, 0.0, 42.0)
 # Three purpose-built skyline landmarks. These are isolated showcase meshes,
 # not BuildManager assets and never enter the player-building catalog.
 const TOWER_POSITIONS := [
-	Vector3(-174.0, 0.0, -13.0),
-	Vector3(-157.0, 0.0, 0.0),
-	Vector3(-174.0, 0.0, 13.0)
+	Vector3(-184.0, 0.0, -16.0),
+	Vector3(-164.0, 0.0, 0.0),
+	Vector3(-144.0, 0.0, 16.0)
 ]
 const TOWER_HEIGHT_TARGETS := [78.75, 56.8, 67.7]
 
@@ -152,7 +152,7 @@ func _build_manhattan_modern_tower() -> void:
 	var root := _make_tower_root("ManhattanModernTower", TOWER_POSITIONS[0])
 	var materials := {
 		"mass": _make_pbr(Color("#183B55"), 0.24, 0.24),
-		"glass": _make_pbr(Color("#39718D"), 0.16, 0.22, Color("#6FAFCB"), 0.10),
+		"glass": _make_pbr(Color("#39718D"), 0.12, 0.36, Color("#6FAFCB"), 0.06),
 		"steel": _make_pbr(Color("#B8C8CE"), 0.34, 0.78),
 		"dark": _make_pbr(Color("#1C2C38"), 0.42, 0.58),
 		"stone": _make_pbr(Color("#C6C9C4"), 0.76, 0.08)
@@ -164,8 +164,8 @@ func _build_manhattan_modern_tower() -> void:
 	_batch_box(batches, "mass", Vector3(14.0, podium_height, 12.0), Vector3(0.0, podium_height * 0.5, 0.0))
 	_batch_box(batches, "glass", Vector3(12.2, 1.8, 10.4), Vector3(0.0, 3.2, 0.0))
 	_batch_box(batches, "steel", Vector3(14.5, 0.32, 12.5), Vector3(0.0, podium_height, 0.0))
-	_batch_box(batches, "mass", Vector3(11.6, shaft_height, 9.8), Vector3(0.0, podium_height + shaft_height * 0.5, 0.0))
-	_batch_box(batches, "mass", Vector3(9.4, upper_height, 8.0), Vector3(0.55, podium_height + shaft_height + upper_height * 0.5, -0.35))
+	_batch_box(batches, "glass", Vector3(11.6, shaft_height, 9.8), Vector3(0.0, podium_height + shaft_height * 0.5, 0.0))
+	_batch_box(batches, "glass", Vector3(9.4, upper_height, 8.0), Vector3(0.55, podium_height + shaft_height + upper_height * 0.5, -0.35))
 	# Curtain wall: four correctly oriented elevations, real recessed glass
 	# panels, repeated floor spandrels and narrow metal mullions.
 	var floor_height: float = shaft_height / 19.0
@@ -287,38 +287,38 @@ func _build_sculptural_contemporary_tower() -> void:
 	var root := _make_tower_root("SculpturalContemporaryTower", TOWER_POSITIONS[2])
 	var materials := {
 		"mass": _make_pbr(Color("#245C66"), 0.22, 0.24),
-		"glass": _make_pbr(Color("#4B9294"), 0.17, 0.24, Color("#80C4BC"), 0.09),
+		"glass": _make_pbr(Color("#397B83"), 0.13, 0.34, Color("#80C4BC"), 0.05),
 		"silver": _make_pbr(Color("#C1D0CE"), 0.32, 0.76),
 		"dark": _make_pbr(Color("#253A43"), 0.40, 0.52),
 		"stone": _make_pbr(Color("#A8B5B0"), 0.72, 0.10)
 	}
 	var batches := _new_tower_batches(materials)
 	# Offset stacked volumes: broad lower body, east-shifted middle, west-shifted crown.
-	_batch_box(batches, "mass", Vector3(15.0, 4.0, 13.0), Vector3(0.0, 2.0, 0.0))
-	_batch_box(batches, "mass", Vector3(11.2, 22.0, 9.8), Vector3(-0.7, 15.0, -0.3))
-	_batch_box(batches, "mass", Vector3(9.2, 18.0, 8.2), Vector3(2.1, 35.0, 0.8))
-	_batch_box(batches, "mass", Vector3(7.0, 10.0, 6.6), Vector3(-1.3, 49.0, -1.0))
+	_batch_box(batches, "mass", Vector3(13.0, 4.0, 11.0), Vector3(0.0, 2.0, 0.0))
+	_batch_box(batches, "glass", Vector3(10.0, 22.0, 8.6), Vector3(-0.7, 15.0, -0.3))
+	_batch_box(batches, "glass", Vector3(8.6, 18.0, 7.4), Vector3(2.1, 35.0, 0.8))
+	_batch_box(batches, "glass", Vector3(6.4, 10.0, 5.8), Vector3(-1.3, 49.0, -1.0))
 	# Exposed glazing on each elevation, broken into shifted panels.
-	_batch_box(batches, "glass", Vector3(10.4, 20.0, 0.10), Vector3(-0.7, 15.0, 4.66))
-	_batch_box(batches, "glass", Vector3(10.4, 20.0, 0.10), Vector3(-0.7, 15.0, -5.26))
-	_batch_box(batches, "glass", Vector3(0.10, 17.0, 8.6), Vector3(6.76, 35.0, 0.8))
-	_batch_box(batches, "glass", Vector3(0.10, 17.0, 8.6), Vector3(-4.06, 35.0, 0.8))
-	_batch_box(batches, "glass", Vector3(6.5, 9.0, 0.10), Vector3(-1.3, 49.0, 2.36))
-	_batch_box(batches, "glass", Vector3(6.5, 9.0, 0.10), Vector3(-1.3, 49.0, -4.36))
+	_batch_box(batches, "glass", Vector3(9.2, 20.0, 0.10), Vector3(-0.7, 15.0, 4.36))
+	_batch_box(batches, "glass", Vector3(9.2, 20.0, 0.10), Vector3(-0.7, 15.0, -4.36))
+	_batch_box(batches, "glass", Vector3(0.10, 17.0, 6.8), Vector3(4.46, 35.0, 0.8))
+	_batch_box(batches, "glass", Vector3(0.10, 17.0, 6.8), Vector3(-4.66, 35.0, 0.8))
+	_batch_box(batches, "glass", Vector3(5.8, 9.0, 0.10), Vector3(-1.3, 49.0, 2.96))
+	_batch_box(batches, "glass", Vector3(5.8, 9.0, 0.10), Vector3(-1.3, 49.0, -2.96))
 	# Terrace slabs and planted-looking but non-vegetated roof ledges.
 	for terrace_y in [9.0, 27.0, 45.0]:
-		_batch_box(batches, "silver", Vector3(15.8, 0.34, 13.8), Vector3(0.0, terrace_y, 0.0))
-		_batch_box(batches, "dark", Vector3(15.5, 0.10, 0.28), Vector3(0.0, terrace_y + 0.22, 6.85))
-		_batch_box(batches, "dark", Vector3(0.28, 0.10, 13.5), Vector3(7.75, terrace_y + 0.22, 0.0))
+		_batch_box(batches, "silver", Vector3(13.8, 0.34, 11.8), Vector3(0.0, terrace_y, 0.0))
+		_batch_box(batches, "dark", Vector3(13.5, 0.10, 0.28), Vector3(0.0, terrace_y + 0.22, 5.85))
+		_batch_box(batches, "dark", Vector3(0.28, 0.10, 11.5), Vector3(6.85, terrace_y + 0.22, 0.0))
 	# Diagonal braces, rotated real box geometry, not painted lines.
-	_batch_box(batches, "silver", Vector3(0.42, 26.0, 0.42), Vector3(5.7, 22.0, 6.0), Vector3(0.0, 0.0, deg_to_rad(13.0)))
-	_batch_box(batches, "silver", Vector3(0.42, 26.0, 0.42), Vector3(-5.7, 22.0, -6.0), Vector3(0.0, 0.0, deg_to_rad(-13.0)))
-	_batch_box(batches, "silver", Vector3(0.36, 20.0, 0.36), Vector3(6.8, 40.0, -4.0), Vector3(deg_to_rad(11.0), 0.0, deg_to_rad(-8.0)))
-	_batch_box(batches, "silver", Vector3(0.36, 20.0, 0.36), Vector3(-4.6, 40.0, 5.0), Vector3(deg_to_rad(-11.0), 0.0, deg_to_rad(8.0)))
-	_batch_box(batches, "silver", Vector3(8.2, 0.38, 7.6), Vector3(-1.3, 54.2, -1.0))
-	_batch_box(batches, "glass", Vector3(5.8, 3.2, 5.5), Vector3(-1.3, 56.0, -1.0))
+	_batch_box(batches, "silver", Vector3(0.42, 26.0, 0.42), Vector3(4.8, 22.0, 5.3), Vector3(0.0, 0.0, deg_to_rad(13.0)))
+	_batch_box(batches, "silver", Vector3(0.42, 26.0, 0.42), Vector3(-4.8, 22.0, -5.3), Vector3(0.0, 0.0, deg_to_rad(-13.0)))
+	_batch_box(batches, "silver", Vector3(0.36, 20.0, 0.36), Vector3(5.6, 40.0, -3.6), Vector3(deg_to_rad(11.0), 0.0, deg_to_rad(-8.0)))
+	_batch_box(batches, "silver", Vector3(0.36, 20.0, 0.36), Vector3(-4.2, 40.0, 4.2), Vector3(deg_to_rad(-11.0), 0.0, deg_to_rad(8.0)))
+	_batch_box(batches, "silver", Vector3(7.6, 0.38, 6.8), Vector3(-1.3, 54.2, -1.0))
+	_batch_box(batches, "glass", Vector3(5.4, 3.2, 5.0), Vector3(-1.3, 56.0, -1.0))
 	_batch_box(batches, "silver", Vector3(0.18, 3.4, 0.18), Vector3(-1.3, 66.0, -1.0))
-	_batch_box(batches, "stone", Vector3(15.5, 0.55, 13.5), Vector3(0.0, 0.30, 0.0))
+	_batch_box(batches, "stone", Vector3(13.5, 0.55, 11.5), Vector3(0.0, 0.30, 0.0))
 	_finish_tower_batches(root, batches)
 
 
