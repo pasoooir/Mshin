@@ -20,7 +20,7 @@ const EDGE_FADE_WIDTH := 34.0
 const FACILITY_CLEAR_RECTS: Array[Rect2] = [
     Rect2(-251.0, -39.0, 106.0, 68.0),
     Rect2(-177.5, 71.0, 55.0, 66.0),
-    Rect2(-177.0, -108.0, 54.0, 46.0)
+    Rect2(-177.0, -113.0, 54.0, 51.0)
 ]
 
 var _materials: Dictionary = {}
