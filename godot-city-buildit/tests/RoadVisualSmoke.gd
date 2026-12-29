@@ -669,8 +669,10 @@ func _run() -> void:
 						for vertex in upgraded_vertices:
 							upgraded_min_lateral = minf(upgraded_min_lateral, absf(vertex.z))
 		upgraded_tile.free()
-	if upgraded_white_vertices <= 0 or upgraded_min_lateral <= level_one_min_lateral + 0.10:
-		push_error("[RoadVisualSmoke] Level 2 upgrade did not shift lane-guidance marking geometry from the Level 1 centerline.")
+	# The upgraded straight must gain paired white lane-guidance dashes at
+	# the configured 0.28 m offset; existing directional arrows are not enough.
+	if upgraded_white_vertices <= committed_white_vertices or upgraded_min_lateral < 0.20 or upgraded_min_lateral > 0.35:
+		push_error("[RoadVisualSmoke] Level 2 must add paired lane-guidance dashes at the expected lateral offset; vertices=%d min_offset=%.3f." % [upgraded_white_vertices, upgraded_min_lateral])
 		await _finish(1, scene, road_system)
 		return
 	var service_alert_close := hud.find_child("ServiceWarningsClose", true, false) as Button
