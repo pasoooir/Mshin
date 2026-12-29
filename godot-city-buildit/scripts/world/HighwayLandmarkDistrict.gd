@@ -58,7 +58,11 @@ func get_facility_geometry_report() -> Dictionary:
 		if owner.is_empty():
 			continue
 		counts[owner] += 1
-		var bounds: AABB = (node as MeshInstance3D).get_transformed_aabb()
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			violations.append("%s mesh %s has no geometry resource" % [owner, node.name])
+			continue
+		var bounds := _transform_mesh_aabb(mesh_instance.mesh.get_aabb(), mesh_instance.global_transform)
 		var mesh_rect := Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)
 		var own_rect: Rect2 = footprints[owner]
 		if mesh_rect.position.x < own_rect.position.x - 0.2 or mesh_rect.position.y < own_rect.position.y - 0.2 or mesh_rect.end.x > own_rect.end.x + 0.2 or mesh_rect.end.y > own_rect.end.y + 0.2:
@@ -67,6 +71,23 @@ func get_facility_geometry_report() -> Dictionary:
 			if other != owner and mesh_rect.intersects(footprints[other]):
 				violations.append("%s mesh %s intersects %s: %s" % [owner, node.name, other, mesh_rect])
 	return {"counts": counts, "violations": violations, "footprints": footprints}
+
+func _transform_mesh_aabb(local_bounds: AABB, world_transform: Transform3D) -> AABB:
+	var first_corner := world_transform * local_bounds.position
+	var minimum := first_corner
+	var maximum := first_corner
+	for x_side in [0, 1]:
+		for y_side in [0, 1]:
+			for z_side in [0, 1]:
+				var corner := Vector3(
+					local_bounds.position.x + (local_bounds.size.x if x_side == 1 else 0.0),
+					local_bounds.position.y + (local_bounds.size.y if y_side == 1 else 0.0),
+					local_bounds.position.z + (local_bounds.size.z if z_side == 1 else 0.0)
+				)
+				var world_corner := world_transform * corner
+				minimum = minimum.min(world_corner)
+				maximum = maximum.max(world_corner)
+	return AABB(minimum, maximum - minimum)
 
 func _process(delta: float) -> void:
 	_flag_phase += delta * 2.1
