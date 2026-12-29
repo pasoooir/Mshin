@@ -50,7 +50,7 @@ func _build_forecourt() -> void:
 	var pavement := _material(Color("#777D7C"), 0.94)
 	var dark_paving := _material(Color("#555F61"), 0.96)
 	var white_paint := _material(Color("#E7E4D8"), 0.82)
-	_add_box(self, "LandmarkPavedCampus", Vector3(82.0, 0.22, 112.0), DISTRICT_CENTER + Vector3(0.0, -0.12, 0.0), pavement)
+	_add_box(self, "LandmarkPavedCampus", Vector3(82.0, 0.11, 112.0), DISTRICT_CENTER + Vector3(0.0, 0.055, 0.0), pavement)
 	_add_box(self, "LandmarkFrontApron", Vector3(13.0, 0.10, 92.0), Vector3(-122.5, 0.025, 4.0), dark_paving)
 	# A restrained parking court gives the towers a believable street-level base.
 	for row in range(2):
@@ -112,9 +112,24 @@ func _fit_user_tower_to_campus(tower: Node3D) -> void:
 		var local_bounds := mesh_instance.get_aabb()
 		var mesh_bounds: AABB = _transform_aabb(local_bounds, relative_transform)
 		var surface_materials: Array[String] = []
+		var facade_palette: Array[Color] = [
+			Color("#7896A8"), Color("#34556D"), Color("#B8C7D0"),
+			Color("#506F84"), Color("#91AAB8"), Color("#263F52")
+		]
 		for surface_index in range(mesh_instance.mesh.get_surface_count()):
 			var surface_material := mesh_instance.mesh.surface_get_material(surface_index)
 			surface_materials.append(surface_material.resource_name if surface_material != null else "<none>")
+			# Preserve textured authored materials; tint only plain white surfaces
+			# because the repository contains no external FBX texture files.
+			var standard_material := surface_material as StandardMaterial3D
+			if standard_material != null and standard_material.albedo_texture == null:
+				var source_color := standard_material.albedo_color
+				if source_color.r > 0.92 and source_color.g > 0.92 and source_color.b > 0.92:
+					var facade_material := standard_material.duplicate() as StandardMaterial3D
+					facade_material.albedo_color = facade_palette[surface_index % facade_palette.size()]
+					facade_material.metallic = 0.38
+					facade_material.roughness = 0.32
+					mesh_instance.set_surface_override_material(surface_index, facade_material)
 		print("[HighwayLandmarkDistrict][FBX_DIAGNOSTIC] mesh=%s class=%s local_bounds=%s campus_bounds=%s surfaces=%d materials=%s override=%s" % [
 			mesh_instance.name,
 			mesh_instance.mesh.get_class(),
