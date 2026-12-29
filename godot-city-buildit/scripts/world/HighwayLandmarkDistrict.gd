@@ -77,8 +77,9 @@ func _build_towers() -> void:
 	tower.name = "UserAuthoredTower"
 	add_child(tower)
 	imported_model.name = "ImportedFBXModel"
-	# The imported mesh bounds show this FBX is already Y-up; preserve its
-	# authored orientation and normalize from its actual vertical axis.
+	# The FBX scene root contains a Z-up to Y-up conversion that rotates the
+	# mesh back onto its side in Godot 4.3. Counter-rotate it before measuring.
+	imported_model.rotation.x = PI * 0.5
 	tower.add_child(imported_model)
 	_fit_user_tower_to_campus(tower)
 
