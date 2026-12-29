@@ -264,8 +264,9 @@ func _ready() -> void:
 		"NASAReusableShuttleStack",
 		"NationalFlagPole",
 		"SalutingSoldier_",
-		"LandingPassengerJet",
-		"DepartingPassengerJet"
+		"PassengerAircraft",
+		"_make_flight_route",
+		"20.0"
 	]:
 		if not landmark_source.contains(facility_contract):
 			push_error("[VisualPresentationSmoke] Procedural facility feature is missing: " + facility_contract)
@@ -293,6 +294,17 @@ func _ready() -> void:
 	var facility_east_edge := HighwayLandmarkDistrictScript.SPACE_CENTER.x + 28.0
 	if facility_east_edge >= highway_west_clear_edge:
 		push_error("[VisualPresentationSmoke] Procedural facilities must remain outside the motorway shoulder and safety edge")
+		get_tree().quit(1)
+		return
+	var airport_footprint := Rect2(HighwayLandmarkDistrictScript.AIRPORT_CENTER.x - 53.0, HighwayLandmarkDistrictScript.AIRPORT_CENTER.z - 34.0, 106.0, 68.0)
+	var space_footprint := Rect2(HighwayLandmarkDistrictScript.SPACE_CENTER.x - 27.5, HighwayLandmarkDistrictScript.SPACE_CENTER.z - 29.0, 55.0, 66.0)
+	var military_footprint := Rect2(HighwayLandmarkDistrictScript.BASE_CENTER.x - 27.0, HighwayLandmarkDistrictScript.BASE_CENTER.z - 23.0, 54.0, 46.0)
+	if airport_footprint.intersects(space_footprint) or airport_footprint.intersects(military_footprint) or space_footprint.intersects(military_footprint):
+		push_error("[VisualPresentationSmoke] Facility ground footprints overlap: airport=%s space=%s military=%s" % [airport_footprint, space_footprint, military_footprint])
+		get_tree().quit(1)
+		return
+	if airport_footprint.end.x >= highway_west_clear_edge or space_footprint.end.x >= highway_west_clear_edge or military_footprint.end.x >= highway_west_clear_edge:
+		push_error("[VisualPresentationSmoke] Facility footprint enters the motorway safety envelope")
 		get_tree().quit(1)
 		return
 	if HighwayLandmarkDistrictScript.AIRPORT_CENTER.x + 53.0 >= highway_west_clear_edge:
