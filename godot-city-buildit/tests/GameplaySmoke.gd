@@ -4018,8 +4018,8 @@ func _test_road_painting_drag(road_system) -> void:
 		white_l2.begin(Mesh.PRIMITIVE_TRIANGLES)
 		sidewalk_l2.begin(Mesh.PRIMITIVE_TRIANGLES)
 		road_system._add_road_markings(yellow_l2, white_l2, sidewalk_l2, Vector2i.ZERO, RoadSystemScript.TILE_STRAIGHT, straight_dirs, 2)
-		_check(_surface_tool_vertex_count(yellow_l2) == 6, "Upgraded two-way roads must retain the continuous yellow opposing-traffic centerline.")
-		_check(_surface_tool_vertex_count(white_l2) == 18, "Road upgrade level must not invent extra physical lanes inside the local-road width.")
+		_check(_surface_tool_vertex_count(yellow_l2) == 12, "Level 2 roads must use a double yellow opposing-traffic median.")
+		_check(_surface_tool_vertex_count(white_l2) == 18, "Level 2 road markings must not invent extra physical lanes inside the local-road width.")
 	
 		var yellow_end := SurfaceTool.new()
 		var white_end := SurfaceTool.new()
