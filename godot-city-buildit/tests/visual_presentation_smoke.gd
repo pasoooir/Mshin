@@ -303,6 +303,28 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Passenger aircraft route does not cover a full city circuit.")
 		get_tree().quit(1)
 		return
+	if aircraft_curve.get_point_count() < 20:
+		push_error("[VisualPresentationSmoke] Aircraft circuit is missing controlled route segments.")
+		get_tree().quit(1)
+		return
+	var route_start := aircraft_curve.get_point_position(0)
+	var route_end := aircraft_curve.get_point_position(aircraft_curve.get_point_count() - 1)
+	var route_min_x := 99999.0
+	var route_max_x := -99999.0
+	var route_min_z := 99999.0
+	var route_max_z := -99999.0
+	var route_max_y := -99999.0
+	for point_index in range(aircraft_curve.get_point_count()):
+		var route_point := aircraft_curve.get_point_position(point_index)
+		route_min_x = minf(route_min_x, route_point.x)
+		route_max_x = maxf(route_max_x, route_point.x)
+		route_min_z = minf(route_min_z, route_point.z)
+		route_max_z = maxf(route_max_z, route_point.z)
+		route_max_y = maxf(route_max_y, route_point.y)
+	if route_start.distance_to(route_end) > 0.01 or route_min_x > -230.0 or route_max_x < 230.0 or route_min_z > -210.0 or route_max_z < 210.0 or route_max_y < 80.0:
+		push_error("[VisualPresentationSmoke] Flight route must close smoothly and circle the city at altitude.")
+		get_tree().quit(1)
+		return
 	facility_instance.queue_free()
 	await get_tree().process_frame
 	if landmark_source.contains("res://tower/3d-model.fbx") or landmark_source.contains("res://assets/3d/tower/Radio_Antenna_01.glb"):
