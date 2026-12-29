@@ -53,7 +53,7 @@ func get_facility_geometry_report() -> Dictionary:
 			owner = "airport"
 		elif branch_name.begins_with("NASA") or branch_name in ["AssemblyBuildingRoof", "AssemblyFacadeBay", "NASAHighBayDoor", "LaunchPadFoundation", "LaunchDeck", "FlameTrench", "LaunchTowerFrame", "LaunchTowerRearLeg", "GantryPlatform", "GantryCrossBrace", "LightningMast", "VisitorCenterGlass", "NASAInsigniaDisc", "NASAInsigniaOrbit"]:
 			owner = "space"
-		elif branch_name.begins_with("Military") or branch_name.begins_with("SalutingSoldier") or branch_name in ["ParadeSquare", "BarracksRoof", "BarracksEntrance", "NationalFlagPole", "FlagpoleFinial", "CeremonialFlagCloth", "ParadeGroundLamp"]:
+		elif branch_name.begins_with("Military") or branch_name.begins_with("SalutingSoldier") or branch_name.begins_with("MarchingSoldier") or branch_name in ["ParadeSquare", "BarracksRoof", "BarracksEntrance", "NationalFlagPole", "FlagpoleFinial", "CeremonialFlagCloth", "ParadeGroundLamp"]:
 			owner = "military"
 		if owner.is_empty():
 			continue
@@ -179,6 +179,11 @@ func _build_airport() -> void:
 			_box(self, "ThresholdStripe", Vector3(0.65, 0.028, 0.8), AIRPORT_CENTER + Vector3(end_x * 0.92, 0.28, -24.2 + stripe * 1.65), white)
 	_box(self, "Taxiway", Vector3(70, 0.10, 7), AIRPORT_CENTER + Vector3(4, 0.18, 1), asphalt)
 	_box(self, "Apron", Vector3(46, 0.10, 22), AIRPORT_CENTER + Vector3(-20, 0.18, 15), concrete)
+	# Dedicated passenger parking bays and pedestrian access behind the terminal.
+	_box(self, "AirportParkingSurface", Vector3(32, 0.07, 9), AIRPORT_CENTER + Vector3(-23, 0.22, 7.0), asphalt)
+	for i in range(7):
+		_box(self, "AirportParkingDivider", Vector3(0.12, 0.025, 7.2), AIRPORT_CENTER + Vector3(-38.0 + float(i) * 5.0, 0.27, 7.0), white)
+	_box(self, "AirportPedestrianWalkway", Vector3(34, 0.08, 2.0), AIRPORT_CENTER + Vector3(-23, 0.24, 13.0), concrete)
 	for i in range(7):
 		_box(self, "ApronStandLine", Vector3(0.14, 0.025, 8), AIRPORT_CENTER + Vector3(-39 + i * 6.1, 0.25, 16), yellow)
 	_box(self, "TerminalMain", Vector3(39, 5.2, 8), AIRPORT_CENTER + Vector3(-23, 2.8, 29), terminal)
@@ -331,6 +336,11 @@ func _build_space_center() -> void:
 		_box(self, "GantryPlatform", Vector3(18, 0.32, 1.2), SPACE_CENTER + Vector3(-11.5, float(y), 12), steel)
 		_box(self, "GantryCrossBrace", Vector3(0.22, 5.0, 0.22), SPACE_CENTER + Vector3(-11.5, float(y) + 2.0, 12), orange, Vector3(0, 0, 0.65))
 	_cylinder(self, "LightningMast", 0.08, 6.0, SPACE_CENTER + Vector3(-3, 27, 12), steel, 8)
+	# Visitor parking and a marked service road link the visitor center to the pad.
+	_box(self, "NASAParkingSurface", Vector3(21, 0.08, 8), SPACE_CENTER + Vector3(15, 0.24, 29), concrete)
+	for i in range(6):
+		_box(self, "NASAParkingDivider", Vector3(0.12, 0.025, 6.4), SPACE_CENTER + Vector3(6.5 + float(i) * 3.2, 0.29, 29), white)
+	_box(self, "NASASiteAccessRoad", Vector3(3.2, 0.08, 30), SPACE_CENTER + Vector3(15, 0.20, 0), dark)
 	_box(self, "NASAVisitorCenter", Vector3(18, 4.2, 8), SPACE_CENTER + Vector3(15, 2.2, 19), white)
 	_box(self, "VisitorCenterGlass", Vector3(16, 2.4, 0.1), SPACE_CENTER + Vector3(15, 2.4, 14.9), glass)
 	# NASA insignia as simple blue disc and white orbit/star geometry.
@@ -350,6 +360,15 @@ func _build_military_base() -> void:
 	_box(self, "MilitaryBarracks", Vector3(22, 4.8, 8), BASE_CENTER + Vector3(0, 2.5, -23), sand)
 	_box(self, "BarracksRoof", Vector3(23, 0.6, 9), BASE_CENTER + Vector3(0, 5.2, -23), olive)
 	_box(self, "BarracksEntrance", Vector3(3, 3.3, 0.18), BASE_CENTER + Vector3(0, 1.9, -18.85), khaki)
+	# Guarded vehicle entrance, service parking and painted parade-square markings.
+	_box(self, "MilitaryVehicleParking", Vector3(22, 0.08, 8), BASE_CENTER + Vector3(12, 0.22, -17), concrete)
+	for i in range(6):
+		_box(self, "MilitaryParkingDivider", Vector3(0.12, 0.025, 6.4), BASE_CENTER + Vector3(3.0 + float(i) * 3.2, 0.27, -17), white)
+	for x in [-8.0, 8.0]:
+		_box(self, "MilitaryGatePost", Vector3(0.8, 3.2, 0.8), BASE_CENTER + Vector3(x, 1.7, -22.5), khaki)
+	_box(self, "MilitaryGateHeader", Vector3(17, 0.55, 0.8), BASE_CENTER + Vector3(0, 3.2, -22.5), brass)
+	for x in [-12.0, -6.0, 0.0, 6.0, 12.0]:
+		_box(self, "ParadeGroundLaneMarking", Vector3(0.16, 0.025, 24), BASE_CENTER + Vector3(x, 0.28, 0), white)
 	# Flagpole, finial, halyard and a procedural waving cloth mesh.
 	_cylinder(self, "NationalFlagPole", 0.22, 17.0, BASE_CENTER + Vector3(0, 8.7, 0), brass, 16)
 	_sphere(self, "FlagpoleFinial", 0.35, BASE_CENTER + Vector3(0, 17.35, 0), brass)
