@@ -246,6 +246,11 @@ func _ready() -> void:
 			return
 		tower_model.queue_free()
 	await get_tree().process_frame
+	var foliage_source := FileAccess.get_file_as_string("res://scripts/world/LockedLandFoliage.gd")
+	if not foliage_source.contains("const LANDMARK_VEGETATION_CLEAR_RECT := Rect2(-210.0, -57.0, 99.0, 122.0)") or not foliage_source.contains("LANDMARK_VEGETATION_CLEAR_RECT.has_point(Vector2(position.x, position.z))"):
+		push_error("[VisualPresentationSmoke] Locked-land trees, shrubs and grass must be excluded from the complete tower campus and apron.")
+		get_tree().quit(1)
+		return
 	var landmark_source := FileAccess.get_file_as_string("res://scripts/world/HighwayLandmarkDistrict.gd")
 	var world_source_for_landmarks := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	for landmark_contract in [
