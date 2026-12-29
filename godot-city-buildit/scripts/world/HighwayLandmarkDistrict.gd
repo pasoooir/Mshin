@@ -7,6 +7,9 @@ const DISTRICT_CENTER := Vector3(-164.0, 0.0, 4.0)
 const AIRPORT_CENTER := Vector3(-198.0, 0.0, -5.0)
 const SPACE_CENTER := Vector3(-150.0, 0.0, 100.0)
 const BASE_CENTER := Vector3(-150.0, 0.0, -85.0)
+const AIRPORT_FOOTPRINT := Rect2(-251.0, -39.0, 106.0, 68.0)
+const SPACE_FOOTPRINT := Rect2(-177.5, 71.0, 55.0, 66.0)
+const BASE_FOOTPRINT := Rect2(-177.0, -108.0, 54.0, 46.0)
 
 var _aircraft: Array[Dictionary] = []
 var _walkers: Array[Dictionary] = []
@@ -29,6 +32,38 @@ func _ready() -> void:
 	_build_space_center()
 	_build_military_base()
 	_build_people()
+
+func get_facility_geometry_report() -> Dictionary:
+	var footprints := {
+		"airport": AIRPORT_FOOTPRINT,
+		"space": SPACE_FOOTPRINT,
+		"military": BASE_FOOTPRINT
+	}
+	var counts := {"airport": 0, "space": 0, "military": 0}
+	var violations: Array[String] = []
+	for node in find_children("*", "MeshInstance3D", true, false):
+		var branch: Node = node
+		while branch.get_parent() != self and branch.get_parent() != null:
+			branch = branch.get_parent()
+		var branch_name := str(branch.name)
+		if branch_name == "PassengerAircraft":
+			continue
+		var owner := ""
+		if branch_name.begins_with("Airport") or branch_name in ["PassengerRunway", "RunwayCenterline", "RunwayThreshold", "ThresholdStripe", "Taxiway", "Apron", "TerminalMain", "TerminalGlassFront", "TerminalRoofCanopy", "TerminalMullion", "ControlTowerShaft", "ControlTowerCab", "ControlTowerRoof", "ControlTowerAntenna", "AircraftHangar", "HangarDoor", "RunwayEdgeLight", "AirportServiceVan", "VanWindow", "ApronStandLine", "AirportConcourse"]:
+			owner = "airport"
+		elif branch_name.begins_with("NASA") or branch_name in ["AssemblyBuildingRoof", "AssemblyFacadeBay", "NASAHighBayDoor", "LaunchPadFoundation", "LaunchDeck", "FlameTrench", "LaunchTowerFrame", "LaunchTowerRearLeg", "GantryPlatform", "GantryCrossBrace", "LightningMast", "VisitorCenterGlass", "NASAInsigniaDisc", "NASAInsigniaOrbit"]:
+			owner = "space"
+		elif branch_name.begins_with("Military") or branch_name.begins_with("SalutingSoldier") or branch_name in ["ParadeSquare", "BarracksRoof", "BarracksEntrance", "NationalFlagPole", "FlagpoleFinial", "CeremonialFlagCloth", "ParadeGroundLamp"]:
+			owner = "military"
+		if owner.is_empty():
+			continue
+		counts[owner] += 1
+		var bounds: AABB = (node as MeshInstance3D).get_transformed_aabb()
+		var mesh_rect := Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)
+		for other in footprints:
+			if other != owner and mesh_rect.intersects(footprints[other]):
+				violations.append("%s mesh %s intersects %s: %s" % [owner, node.name, other, mesh_rect])
+	return {"counts": counts, "violations": violations, "footprints": footprints}
 
 func _process(delta: float) -> void:
 	_flag_phase += delta * 2.1
@@ -62,8 +97,7 @@ func _mat(color: Color, roughness: float = 0.8, metallic: float = 0.0, emission:
 			var index := y * TEX_SIZE + x
 			var h := height_field[index]
 			var grain := 0.88 + (h + 1.0) * 0.12
-			var base := color * grain
-			albedo.set_pixel(x, y, Color(base.r, base.g, base.b, 1.0))
+			albedo.set_pixel(x, y, Color(grain, grain, grain, 1.0))
 			var left_h: float = height_field[y * TEX_SIZE + maxi(x - 1, 0)]
 			var right_h: float = height_field[y * TEX_SIZE + mini(x + 1, TEX_SIZE - 1)]
 			var up_h: float = height_field[maxi(y - 1, 0) * TEX_SIZE + x]
