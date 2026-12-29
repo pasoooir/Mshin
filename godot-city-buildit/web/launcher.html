@@ -118,15 +118,34 @@
       // Remember only the user's preference on this browser. Never persist Google
       // credentials, ID tokens, access tokens, or the Cloudflare session token here.
       const REMEMBER_GOOGLE_COOKIE = 'mshin_remember_google';
-      const hasRememberedGoogleSignIn = () => document.cookie.split(';').some(part =>
-        part.trim() === REMEMBER_GOOGLE_COOKIE + '=1'
-      );
-      const rememberGoogleSignIn = () => {
+      const REMEMBER_GOOGLE_STORAGE = 'mshin_remember_google';
+      const REMEMBER_GOOGLE_MAX_AGE_SECONDS = 34560000; // Browser cookie lifetime cap: 400 days.
+      const hasRememberedGoogleSignIn = () => {
+        try {
+          if (window.localStorage.getItem(REMEMBER_GOOGLE_STORAGE) === '1') return true;
+        } catch (_) {
+          // Storage may be disabled; the persistent cookie remains a fallback.
+        }
+        return document.cookie.split(';').some(part =>
+          part.trim() === REMEMBER_GOOGLE_COOKIE + '=1'
+        );
+      };
+      const writeRememberGoogleCookie = () => {
         document.cookie = REMEMBER_GOOGLE_COOKIE
-          + '=1; Max-Age=31536000; Path=/Mshin/; SameSite=Lax; Secure';
+          + '=1; Max-Age=' + REMEMBER_GOOGLE_MAX_AGE_SECONDS + '; Path=/Mshin/; SameSite=Lax; Secure';
+      };
+      const rememberGoogleSignIn = () => {
+        try {
+          // localStorage has no application-defined expiry; browsers may still clear site data.
+          window.localStorage.setItem(REMEMBER_GOOGLE_STORAGE, '1');
+        } catch (_) {
+          // Continue with the rolling persistent cookie when storage is unavailable.
+        }
+        writeRememberGoogleCookie();
         window.__mshinAutoSelect = true;
       };
       window.__mshinAutoSelect = hasRememberedGoogleSignIn();
+      if (window.__mshinAutoSelect) writeRememberGoogleCookie();
       let frame = null;
       let playPending = false;
       const immersiveGate = document.getElementById('immersive-gate');

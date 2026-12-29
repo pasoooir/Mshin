@@ -57,8 +57,10 @@ def main() -> int:
         errors.append("The authenticated splash panel must remain compact so the intro artwork stays visible.")
     if "height: 8px" not in launcher or "background: rgba(3, 15, 28, .56)" not in launcher:
         errors.append("The authenticated splash progress treatment must remain slim and translucent.")
-    if "mshin_remember_google" not in launcher or "Max-Age=31536000" not in launcher:
-        errors.append("A one-year browser-local remembered Google sign-in preference must be available.")
+    if "mshin_remember_google" not in launcher or "Max-Age=" not in launcher or "REMEMBER_GOOGLE_MAX_AGE_SECONDS = 34560000" not in launcher:
+        errors.append("The remembered Google sign-in cookie must use the browser's 400-day persistent-cookie limit.")
+    if "localStorage.setItem(REMEMBER_GOOGLE_STORAGE, '1')" not in launcher or "localStorage.getItem(REMEMBER_GOOGLE_STORAGE)" not in launcher:
+        errors.append("Remembered Google sign-in must also persist without an application-defined expiry in localStorage.")
     if "rememberGoogleSignIn();" not in launcher or "hasRememberedGoogleSignIn()" not in launcher:
         errors.append("Remembered sign-in must be activated only after verified authentication and reused on next launch.")
     cookie_writer = launcher.split("const rememberGoogleSignIn = () => {", 1)[1].split("};", 1)[0]
@@ -69,7 +71,7 @@ def main() -> int:
         for error in errors:
             print(f"[StartupShellAudit] ERROR: {error}")
         return 1
-    print("[StartupShellAudit] PASS: bounded cache setup, visible startup errors, PCK/WASM cache evidence, compact splash, and credential-free remembered sign-in.")
+    print("[StartupShellAudit] PASS: bounded cache setup, visible startup errors, PCK/WASM cache evidence, compact splash, persistent credential-free remembered sign-in.")
     return 0
 
 
