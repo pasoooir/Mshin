@@ -181,6 +181,9 @@ jobs:
           test -s artifacts/visual-acceptance/07-special-facilities.png
           test -s artifacts/visual-acceptance/08-special-facilities-clean.png
           test -s artifacts/visual-acceptance/09-special-facilities.png
+          test -s artifacts/visual-acceptance/15-airport-closeup.png
+          test -s artifacts/visual-acceptance/16-space-center-closeup.png
+          test -s artifacts/visual-acceptance/17-military-base-closeup.png
 
       - name: Upload landmark skyline captures for early visual review
         if: always()
