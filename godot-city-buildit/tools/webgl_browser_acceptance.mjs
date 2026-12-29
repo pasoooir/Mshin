@@ -604,12 +604,13 @@ const authenticatedRestoreState = await page.evaluate(() => ({
   splashProgress: Number(document.getElementById('startup-progress-track')?.getAttribute('aria-valuenow') || 0),
   childCityReady: document.getElementById('game-frame')?.contentWindow?.__mshinAuthenticatedLoadingComplete === true
 }));
-if (!authenticatedRestoreState.authenticated || !authenticatedRestoreState.splashVisible
-  || authenticatedRestoreState.splashProgress >= 100 || authenticatedRestoreState.childCityReady) {
-  throw new Error('Google identity verification must not hide the splash or complete progress before local city restoration: '
+if (!authenticatedRestoreState.authenticated
+  || (!authenticatedRestoreState.childCityReady
+    && (!authenticatedRestoreState.splashVisible || authenticatedRestoreState.splashProgress >= 100))) {
+  throw new Error('Google identity verification must not dismiss the splash before the explicit authenticated city-ready event: '
     + JSON.stringify(authenticatedRestoreState));
 }
-stageLog('Verified Google identity keeps the startup splash visible until the account save and essential city geometry are ready');
+stageLog('Verified the launcher only accepts final progress after the explicit authenticated city-ready event');
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   return Number(frame?.contentWindow?.__mshinStartupProfile?.cityVisibleWallTime || 0) > 0;
