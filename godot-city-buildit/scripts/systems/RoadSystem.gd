@@ -320,6 +320,19 @@ func _add_road_preview_grid(cells: Array[Vector2i], valid: bool) -> void:
 	_road_preview_root.add_child(grid_instance)
 
 
+func show_road_upgrade_selection(cells: Array[Vector2i], valid: bool = true) -> void:
+	clear_road_preview()
+	for cell in cells:
+		if roads.has(cell) and not _road_preview_cells.has(cell):
+			_road_preview_cells.append(cell)
+	if _road_preview_cells.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	if not is_instance_valid(_road_preview_root):
+		return
+	_road_preview_root.visible = true
+	_add_road_preview_grid(_road_preview_cells, valid)
+
+
 func get_road_level(grid_pos: Vector2i) -> int:
 	return clampi(int(road_levels.get(grid_pos, 1)), 1, 4)
 
@@ -358,6 +371,139 @@ func get_road_upgrade_error(grid_pos: Vector2i) -> String:
 	if economy_manager == null or not bool(economy_manager.call("can_afford", cost)):
 		return "Not enough Simoleons. Upgrade costs %d per tile." % cost
 	return ""
+
+func get_road_run_upgrade_quote(run: Array[Vector2i]) -> Dictionary:
+	if run.is_empty():
+		return {"success": false, "error": "Select a straight, connected road section first."}
+	var game_manager := _get_optional_autoload("GameManager")
+	var economy_manager := _get_optional_autoload("EconomyManager")
+	if game_manager == null or economy_manager == null:
+		return {"success": false, "error": "Road upgrade services are unavailable."}
+	var unique_cells: Array[Vector2i] = []
+	var seen: Dictionary = {}
+	var total_cost := 0
+	var min_level := 4
+	var max_level := 1
+	var min_target_level := 4
+	var max_target_level := 1
+	var city_level := int(game_manager.get("level"))
+	for cell in run:
+		if seen.has(cell):
+			continue
+		seen[cell] = true
+		if not roads.has(cell):
+			return {"success": false, "error": "The selected road section changed. Select it again."}
+		if cell == GATEWAY_ROAD_CELL or is_system_seeded_gateway_entrance_cell(cell):
+			return {"success": false, "error": "The permanent highway Gateway cannot be upgraded."}
+		if not is_road_connected_to_gateway(cell):
+			return {"success": false, "error": "Every selected road tile must be connected to the highway Gateway."}
+		var level := get_road_level(cell)
+		if level >= 4:
+			return {"success": false, "error": "The selected section contains a road already at maximum capacity level."}
+		var required_level := ROAD_UPGRADE_REQUIRED_LEVELS[level - 1]
+		if city_level < required_level:
+			return {"success": false, "error": "This section includes a Level %d upgrade. Unlocks at City Level %d." % [level + 1, required_level]}
+		total_cost += ROAD_UPGRADE_COSTS_PER_TILE[level - 1]
+		min_level = mini(min_level, level)
+		max_level = maxi(max_level, level)
+		min_target_level = mini(min_target_level, level + 1)
+		max_target_level = maxi(max_target_level, level + 1)
+		unique_cells.append(cell)
+	if unique_cells.is_empty():
+		return {"success": false, "error": "No editable road tiles were selected."}
+	var simoleons_balance := int(economy_manager.get("simoleons"))
+	var simcash_balance := int(economy_manager.get("sim_cash"))
+	var simcash_rate := maxi(1, int(CityRules.MSHIN_SIMCASH_TO_SIMOLEONS_RATE))
+	var currency := ""
+	var amount := 0
+	if simoleons_balance >= total_cost:
+		currency = "simoleons"
+		amount = total_cost
+	elif simcash_balance >= ceili(float(total_cost) / float(simcash_rate)):
+		currency = "sim_cash"
+		amount = ceili(float(total_cost) / float(simcash_rate))
+	else:
+		return {
+			"success": false,
+			"error": "Insufficient balance. This section costs %s Simoleons or %d SimCash." % [String.num_int64(total_cost), ceili(float(total_cost) / float(simcash_rate))]
+		}
+	return {
+		"success": true,
+		"cells": unique_cells,
+		"tile_count": unique_cells.size(),
+		"total_simoleons": total_cost,
+		"currency": currency,
+		"amount": amount,
+		"simcash_rate": simcash_rate,
+		"from_level_min": min_level,
+		"from_level_max": max_level,
+		"to_level_min": min_target_level,
+		"to_level_max": max_target_level
+	}
+
+
+func get_road_level_benefits(level: int) -> String:
+	match clampi(level, 1, 4):
+		1:
+			return "Standard two-way local street, basic centre marking and base traffic capacity."
+		2:
+			return "2× traffic capacity and an additional lane-guidance marking."
+		3:
+			return "3× traffic capacity and denser lane-guidance markings for clearer vehicle flow."
+		_:
+			return "4× traffic capacity and the most detailed lane-guidance markings available for local streets."
+
+
+func upgrade_road_run(run: Array[Vector2i], selected_currency: String) -> Dictionary:
+	var quote := get_road_run_upgrade_quote(run)
+	if not bool(quote.get("success", false)):
+		return quote
+	if str(quote.get("currency", "")) != selected_currency:
+		return {"success": false, "error": "Your balance changed. Review the updated price and confirm again."}
+	var economy_manager := _get_optional_autoload("EconomyManager")
+	if economy_manager == null:
+		return {"success": false, "error": "Economy service is unavailable."}
+	var amount := int(quote.get("amount", 0))
+	var paid := false
+	if selected_currency == "simoleons":
+		paid = bool(economy_manager.call("spend_simoleons", amount, {
+			"source": "road_run_upgrade",
+			"tile_count": int(quote.get("tile_count", 0)),
+			"from_level_min": int(quote.get("from_level_min", 1)),
+			"to_level_max": int(quote.get("to_level_max", 2))
+		}))
+	elif selected_currency == "sim_cash":
+		paid = bool(economy_manager.call("spend_sim_cash", amount))
+	if not paid:
+		return {"success": false, "error": "Payment could not be completed. No road tiles were changed."}
+
+	var affected: Dictionary = {}
+	var upgraded_cells: Array[Vector2i] = quote.get("cells", [])
+	for cell in upgraded_cells:
+		var new_level := get_road_level(cell) + 1
+		road_levels[cell] = new_level
+		affected[cell] = true
+		for direction in CARDINAL_DIRECTIONS:
+			var neighbour: Vector2i = cell + direction
+			if roads.has(neighbour):
+				affected[neighbour] = true
+		road_upgraded.emit(cell, new_level)
+	var affected_cells: Array[Vector2i] = []
+	for affected_variant in affected.keys():
+		var affected_cell: Vector2i = affected_variant
+		_refresh_road_mesh(affected_cell)
+		affected_cells.append(affected_cell)
+	_refresh_road_render_chunks_for_cells(affected_cells)
+	_queue_service_recalculation()
+	return {
+		"success": true,
+		"tile_count": upgraded_cells.size(),
+		"currency": selected_currency,
+		"amount": amount,
+		"to_level_min": int(quote.get("to_level_min", 2)),
+		"to_level_max": int(quote.get("to_level_max", 2))
+	}
+
 
 func upgrade_road(grid_pos: Vector2i) -> bool:
 	if get_road_upgrade_error(grid_pos) != "":
