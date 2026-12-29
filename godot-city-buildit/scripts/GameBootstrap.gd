@@ -63,14 +63,6 @@ func _restore_city() -> void:
 		if not bool(world_presentation.get("is_world_geometry_ready")):
 			await world_presentation.world_geometry_ready
 		StartupProfiler.end_stage("game.wait_world_geometry", {"ready": bool(world_presentation.get("is_world_geometry_ready"))})
-
-	# Authentication alone is not the city-ready boundary. Keep the parent
-	# launcher splash visible until the account-scoped save has been loaded,
-	# essential world geometry is ready, and the restored city has rendered.
-	if OS.has_feature("web") and PlayerAccountManager.is_authenticated():
-		await get_tree().process_frame
-		await get_tree().process_frame
-		JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
 	# Core city geometry is the startup gate. Optional presentation is not.
 	# Tunnel visual acceptance reloads simulate the post-login browser view
 	# without running Google sign-in again. Start the same deferred highway
