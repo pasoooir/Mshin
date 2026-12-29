@@ -671,6 +671,38 @@ func _run() -> void:
 	if not await _capture("09-special-facilities.png"):
 		await _finish(1, scene, road_system)
 		return
+	var saved_facility_camera_position := camera_rig.global_position
+	var saved_facility_camera_zoom := camera_rig.current_zoom
+	var saved_facility_camera_pitch := camera_rig.camera_pitch_degrees
+	var saved_facility_camera_yaw := camera_rig.orbit_pivot.rotation_degrees.y
+	var facility_closeup_views := [
+		{"file": "15-airport-closeup.png", "center": Vector3(-198.0, 0.0, -5.0)},
+		{"file": "16-space-center-closeup.png", "center": Vector3(-150.0, 0.0, 100.0)},
+		{"file": "17-military-base-closeup.png", "center": Vector3(-150.0, 0.0, -85.0)}
+	]
+	for closeup in facility_closeup_views:
+		var view_center: Vector3 = closeup.center
+		camera_rig.global_position = view_center + Vector3(0.0, 24.0, 0.0)
+		camera_rig.focus_target = camera_rig.global_position
+		camera_rig.focus_zoom_target = -1.0
+		camera_rig.is_focus_animating = false
+		camera_rig.current_zoom = 64.0
+		camera_rig.camera_pitch_degrees = 48.0
+		camera_rig.orbit_pivot.rotation_degrees.y = -42.0
+		camera_rig._update_camera_transform()
+		for _frame in range(5):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		if not await _capture(str(closeup.file)):
+			await _finish(1, scene, road_system)
+			return
+	camera_rig.global_position = saved_facility_camera_position
+	camera_rig.current_zoom = saved_facility_camera_zoom
+	camera_rig.camera_pitch_degrees = saved_facility_camera_pitch
+	camera_rig.orbit_pivot.rotation_degrees.y = saved_facility_camera_yaw
+	camera_rig._update_camera_transform()
+	for _frame in range(3):
+		await get_tree().process_frame
 
 	# The imported mountain backdrop was intentionally removed. Keep validating
 	# the independent production tunnel portals that frame the highway ends.
