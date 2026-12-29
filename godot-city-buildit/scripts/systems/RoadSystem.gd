@@ -355,7 +355,7 @@ func _add_road_upgrade_highlight(cells: Array[Vector2i]) -> void:
 		fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		fill_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		fill_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		fill_material.albedo_color = Color(0.08, 0.62, 1.0, 0.24)
+		fill_material.albedo_color = Color(0.08, 0.62, 1.0, 0.24) if valid else Color(1.0, 0.18, 0.12, 0.24)
 		var fill_instance := MeshInstance3D.new()
 		fill_instance.name = "RoadUpgradeSelectionFill"
 		fill_instance.mesh = fill_mesh
@@ -369,7 +369,7 @@ func _add_road_upgrade_highlight(cells: Array[Vector2i]) -> void:
 		border_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		border_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		border_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		border_material.albedo_color = Color(1.0, 0.76, 0.16, 0.98)
+		border_material.albedo_color = Color(1.0, 0.76, 0.16, 0.98) if valid else Color(1.0, 0.18, 0.12, 0.98)
 		var border_instance := MeshInstance3D.new()
 		border_instance.name = "RoadUpgradeSelectionBorder"
 		border_instance.mesh = border_mesh
