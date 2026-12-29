@@ -15,6 +15,7 @@ const TOWER_POSITIONS := [
 	Vector3(-157.0, 0.0, 0.0),
 	Vector3(-174.0, 0.0, 13.0)
 ]
+const TOWER_HEIGHT_TARGETS := [78.75, 56.8, 67.7]
 
 
 static func build(parent: Node3D) -> Node3D:
