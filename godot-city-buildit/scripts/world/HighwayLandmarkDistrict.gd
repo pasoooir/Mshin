@@ -393,13 +393,14 @@ func _animate_flag() -> void:
 		return
 	_flag_mesh.mesh = _make_flag_mesh()
 
-func _make_soldier(label: String, origin: Vector3, uniform: Material, cloth: Material, trim: Material, salute: bool) -> void:
+func _make_soldier(label: String, origin: Vector3, uniform: Material, cloth: Material, trim: Material, salute: bool) -> Node3D:
 	var person := Node3D.new()
 	person.name = label
 	person.position = origin
 	add_child(person)
 	_cylinder(person, "Boots", 0.34, 0.18, Vector3(0, 0.1, 0), uniform, 8)
-	_box(person, "Legs", Vector3(0.58, 0.9, 0.38), Vector3(0, 0.62, 0), uniform)
+	_box(person, "LegLeft", Vector3(0.24, 0.9, 0.34), Vector3(-0.16, 0.62, 0), uniform)
+	_box(person, "LegRight", Vector3(0.24, 0.9, 0.34), Vector3(0.16, 0.62, 0), uniform)
 	_box(person, "Torso", Vector3(0.72, 0.95, 0.44), Vector3(0, 1.55, 0), cloth)
 	_sphere(person, "Head", 0.32, Vector3(0, 2.28, 0), _mat(Color("#C99A78")))
 	_cylinder(person, "Helmet", 0.37, 0.22, Vector3(0, 2.52, 0), uniform, 12)
@@ -408,6 +409,7 @@ func _make_soldier(label: String, origin: Vector3, uniform: Material, cloth: Mat
 	arm.rotation.z = -0.85 if salute else 0.0
 	_box(person, "LeftArm", Vector3(0.19, 0.8, 0.2), Vector3(-0.38, 1.72, 0), cloth)
 	_box(person, "RifleSilhouette", Vector3(0.12, 1.1, 0.12), Vector3(-0.48, 1.55, -0.22), uniform)
+	return person
 
 func _build_people() -> void:
 	# Airport passengers and ground crew move along the terminal and apron.
@@ -420,6 +422,14 @@ func _build_people() -> void:
 	for i in range(3):
 		var person := _make_walker("NASAEngineer_%02d" % i, SPACE_CENTER + Vector3(10.0 + i * 2.2, 0.18, -1.0), i + 22)
 		_walkers.append(person)
+	# A compact six-person marching detail moves in formation across the parade square.
+	var uniform := _mat(Color("#59664C"), 0.82)
+	var khaki := _mat(Color("#C1B58F"), 0.88)
+	var brass := _mat(Color("#C7A34B"), 0.36, 0.72)
+	for i in range(6):
+		var origin := BASE_CENTER + Vector3(-12.0 + float(i) * 4.8, 0.18, 14.0)
+		var soldier := _make_soldier("MarchingSoldier_%02d" % i, origin, uniform, khaki, brass, false)
+		_walkers.append({"node": soldier, "origin": origin, "phase": float(i) * 0.42, "radius": 3.2, "march": true})
 
 func _make_walker(label: String, origin: Vector3, seed: int) -> Dictionary:
 	var p := Node3D.new()
@@ -441,6 +451,15 @@ func _animate_people(delta: float) -> void:
 		item.phase = phase
 		var origin: Vector3 = item.origin
 		var radius := float(item.radius)
-		p.position = origin + Vector3(sin(phase) * radius, 0.0, cos(phase * 0.73) * radius * 0.55)
-		p.rotation.y = atan2(cos(phase * 0.73), cos(phase))
+		if bool(item.get("march", false)):
+			p.position = origin + Vector3(sin(phase * 0.35) * 0.8, 0.0, sin(phase * 0.55) * radius)
+			p.rotation.y = 0.12 * sin(phase * 0.35)
+			var stride := sin(phase * 3.4) * 0.48
+			(p.get_node("LegLeft") as MeshInstance3D).rotation.x = stride
+			(p.get_node("LegRight") as MeshInstance3D).rotation.x = -stride
+			(p.get_node("SalutingArm") as MeshInstance3D).rotation.z = sin(phase * 3.4) * 0.18
+			(p.get_node("LeftArm") as MeshInstance3D).rotation.z = -sin(phase * 3.4) * 0.18
+		else:
+			p.position = origin + Vector3(sin(phase) * radius, 0.0, cos(phase * 0.73) * radius * 0.55)
+			p.rotation.y = atan2(cos(phase * 0.73), cos(phase))
 
