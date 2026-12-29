@@ -150,8 +150,12 @@ func _fit_user_tower_to_campus(tower: Node3D) -> void:
 		return
 	var scale_factor := USER_TOWER_TARGET_HEIGHT / combined_bounds.size.y
 	var bounds_center := combined_bounds.position + combined_bounds.size * 0.5
-	if combined_bounds.size.x * scale_factor > 60.0 or combined_bounds.size.z * scale_factor > 40.0:
-		push_error("[HighwayLandmarkDistrict] Corrected FBX orientation exceeds the reserved campus footprint after normalization: %s scale=%.4f" % [str(combined_bounds), scale_factor])
+	var fitted_width := combined_bounds.size.x * scale_factor
+	var fitted_depth := combined_bounds.size.z * scale_factor
+	# Keep the new owner FBX at its original proportions and fit it against
+	# the actual paved forecourt, rather than the previous model's smaller limits.
+	if fitted_width > 82.0 or fitted_depth > 112.0:
+		push_error("[HighwayLandmarkDistrict] Owner FBX exceeds the paved campus footprint after uniform normalization: width=%.2fm depth=%.2fm scale=%.4f" % [fitted_width, fitted_depth, scale_factor])
 		tower.queue_free()
 		return
 	tower.scale = Vector3.ONE * scale_factor
