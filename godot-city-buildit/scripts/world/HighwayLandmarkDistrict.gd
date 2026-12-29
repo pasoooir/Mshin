@@ -51,7 +51,7 @@ func get_facility_geometry_report() -> Dictionary:
 		var owner := ""
 		if branch_name.begins_with("Airport") or branch_name in ["PassengerRunway", "RunwayCenterline", "RunwayThreshold", "ThresholdStripe", "Taxiway", "Apron", "TerminalMain", "TerminalGlassFront", "TerminalRoofCanopy", "TerminalMullion", "ControlTowerShaft", "ControlTowerCab", "ControlTowerRoof", "ControlTowerAntenna", "AircraftHangar", "HangarDoor", "RunwayEdgeLight", "AirportServiceVan", "VanWindow", "ApronStandLine", "AirportConcourse"]:
 			owner = "airport"
-		elif branch_name.begins_with("NASA") or branch_name in ["AssemblyBuildingRoof", "AssemblyFacadeBay", "NASAHighBayDoor", "LaunchPadFoundation", "LaunchDeck", "FlameTrench", "LaunchTowerFrame", "LaunchTowerRearLeg", "GantryPlatform", "GantryCrossBrace", "LightningMast", "VisitorCenterGlass", "NASAInsigniaDisc", "NASAInsigniaOrbit"]:
+		elif branch_name.begins_with("NASA") or branch_name.begins_with("SpaceCenter") or branch_name in ["AssemblyBuildingRoof", "AssemblyFacadeBay", "NASAHighBayDoor", "LaunchPadFoundation", "LaunchDeck", "FlameTrench", "LaunchTowerFrame", "LaunchTowerRearLeg", "GantryPlatform", "GantryCrossBrace", "LightningMast", "VisitorCenterGlass", "NASAInsigniaDisc", "NASAInsigniaOrbit"]:
 			owner = "space"
 		elif branch_name.begins_with("Military") or branch_name.begins_with("SalutingSoldier") or branch_name.begins_with("MarchingSoldier") or branch_name.begins_with("ParadeGround") or branch_name in ["ParadeSquare", "BarracksRoof", "BarracksEntrance", "NationalFlagPole", "FlagpoleFinial", "CeremonialFlagCloth", "ParadeGroundLamp"]:
 			owner = "military"
@@ -235,9 +235,16 @@ func _make_airliner(label: String, start: Vector3, direction: float, phase: floa
 	for i in range(18):
 		_sphere(aircraft, "PassengerWindow", 0.105, Vector3(-3.8 + i * 0.43, 0.31, -0.68), window, Vector3(1.0, 0.55, 0.5))
 	var wheels: Array[MeshInstance3D] = []
-	wheels.append(_sphere(aircraft, "NoseWheel", 0.22, Vector3(3.0, -0.85, 0), navy, Vector3(0.65, 1.2, 1.0)))
+	_box(aircraft, "NoseGearStrut", Vector3(0.16, 0.9, 0.16), Vector3(3.0, -0.43, 0), wing)
 	for side in [-1.0, 1.0]:
-		wheels.append(_sphere(aircraft, "MainWheel", 0.25, Vector3(-0.2, -0.8, side * 3.4), navy, Vector3(0.65, 1.2, 1.0)))
+		_box(aircraft, "MainGearStrut", Vector3(0.18, 0.8, 0.18), Vector3(-0.2, -0.42, side * 3.4), wing)
+	var nose_wheel := _cylinder(aircraft, "NoseWheel", 0.22, 0.22, Vector3(3.0, -0.85, 0), navy, 12)
+	nose_wheel.rotation.x = PI * 0.5
+	wheels.append(nose_wheel)
+	for side in [-1.0, 1.0]:
+		var main_wheel := _cylinder(aircraft, "MainWheel", 0.25, 0.22, Vector3(-0.2, -0.8, side * 3.4), navy, 12)
+		main_wheel.rotation.x = PI * 0.5
+		wheels.append(main_wheel)
 	_aircraft.append({"node": aircraft, "phase": 0.0, "elapsed": 0.0, "wait": 0.0, "curve": _make_flight_route(), "wheels": wheels, "last_yaw": 0.0})
 
 func _make_flight_route() -> Curve3D:
@@ -291,10 +298,14 @@ func _animate_aircraft(delta: float) -> void:
 		var yaw := atan2(-tangent.z, tangent.x)
 		var horizontal_speed := Vector2(tangent.x, tangent.z).length()
 		var pitch := atan2(tangent.y, maxf(horizontal_speed, 0.001))
-		var yaw_delta := wrapf(yaw - float(item.last_yaw), -PI, PI)
-		var bank := clampf(-yaw_delta * 2.8, -0.34, 0.34)
+		var previous_tangent := route.sample_baked(maxf(0.0, distance - 7.0), true)
+		var next_tangent := route.sample_baked(minf(route_length, distance + 7.0), true)
+		var incoming := (position - previous_tangent).normalized()
+		var outgoing := (next_tangent - position).normalized()
+		var turn_cross := incoming.x * outgoing.z - incoming.z * outgoing.x
+		var turn_angle := atan2(turn_cross, clampf(incoming.dot(outgoing), -1.0, 1.0))
+		var bank := clampf(-turn_angle * 1.6, -0.38, 0.38)
 		plane.rotation = Vector3(bank, yaw, pitch)
-		item.last_yaw = yaw
 		var ground_factor := clampf(1.0 - smoothstep(0.0, 0.11, progress) + smoothstep(0.94, 1.0, progress), 0.0, 1.0)
 		for wheel in item.wheels:
 			wheel.rotation.z = float(item.elapsed) * (2.8 * ground_factor)
@@ -477,10 +488,14 @@ func _animate_people(delta: float) -> void:
 			p.position = origin + Vector3(sin(phase * 0.35) * 0.8, 0.0, sin(phase * 0.55) * radius)
 			p.rotation.y = 0.12 * sin(phase * 0.35)
 			var stride := sin(phase * 3.4) * 0.48
-			(p.get_node("LegLeft") as MeshInstance3D).rotation.x = stride
-			(p.get_node("LegRight") as MeshInstance3D).rotation.x = -stride
-			(p.get_node("SalutingArm") as MeshInstance3D).rotation.z = sin(phase * 3.4) * 0.18
-			(p.get_node("LeftArm") as MeshInstance3D).rotation.z = -sin(phase * 3.4) * 0.18
+			var left_leg := p.get_node("LegLeft") as MeshInstance3D
+			var right_leg := p.get_node("LegRight") as MeshInstance3D
+			var right_arm := p.get_node("SalutingArm") as MeshInstance3D
+			var left_arm := p.get_node("LeftArm") as MeshInstance3D
+			left_leg.rotation.x = stride
+			right_leg.rotation.x = -stride
+			right_arm.rotation.z = sin(phase * 3.4) * 0.18
+			left_arm.rotation.z = -sin(phase * 3.4) * 0.18
 		else:
 			p.position = origin + Vector3(sin(phase) * radius, 0.0, cos(phase * 0.73) * radius * 0.55)
 			p.rotation.y = atan2(cos(phase * 0.73), cos(phase))
