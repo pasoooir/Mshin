@@ -333,7 +333,6 @@ func _add_road_upgrade_highlight(cells: Array[Vector2i]) -> void:
 		var cell_center := Vector3(float(cell.x) * GRID_SIZE + GRID_HALF, 0.0, float(cell.y) * GRID_SIZE + GRID_HALF)
 		var connections := get_road_connections(cell)
 		var horizontal := connections.has(DIR_LEFT) or connections.has(DIR_RIGHT)
-		var vertical := connections.has(DIR_UP) or connections.has(DIR_DOWN)
 		if horizontal:
 			_append_top_quad(fill_tool, Vector2i.ZERO, cell_center + Vector3(0.0, FILL_Y, 0.0), Vector3(GRID_SIZE - 0.12, 0.008, carriageway_width - 0.14))
 			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(0.0, BORDER_Y, -carriageway_width * 0.5), Vector3(GRID_SIZE, 0.008, BORDER_WIDTH))
