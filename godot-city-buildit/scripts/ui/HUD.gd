@@ -472,15 +472,6 @@ func _apply_calm_first_entry_presentation() -> void:
 		for child in actions.get_children():
 			if child is Control:
 				child.visible = child.name == "SettingsAction"
-		var more_button := Button.new()
-		more_button.name = "MoreActionsButton"
-		more_button.text = "•••"
-		more_button.tooltip_text = "More city options"
-		more_button.custom_minimum_size = Vector2(70.0, 76.0) * _ui_scale
-		more_button.focus_mode = Control.FOCUS_NONE
-		more_button.pressed.connect(_toggle_starter_more_actions)
-		actions.add_child(more_button)
-		more_button.visible = true
 
 func _reveal_starter_build_categories() -> void:
 	var toolbar_items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/RightToolbarItems") as VBoxContainer
@@ -492,20 +483,6 @@ func _reveal_starter_build_categories() -> void:
 	var land_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/Tool_LandExpansion") as Control
 	if is_instance_valid(land_button):
 		land_button.show()
-
-func _toggle_starter_more_actions() -> void:
-	var actions := get_node_or_null("BottomActions") as HBoxContainer
-	if not is_instance_valid(actions):
-		return
-	_starter_more_actions_open = not _starter_more_actions_open
-	for child in actions.get_children():
-		if child is Control:
-			child.visible = _starter_more_actions_open or child.name in ["SettingsAction", "MoreActionsButton"]
-	var more_button := get_node_or_null("BottomActions/MoreActionsButton") as Button
-	if is_instance_valid(more_button):
-		more_button.text = "×" if _starter_more_actions_open else "•••"
-		more_button.tooltip_text = "Close city options" if _starter_more_actions_open else "More city options"
-
 
 func _on_building_selection_blocked(type_id: String, reason: String, next_step: String) -> void:
 	var title := str(BuildManager.building_types.get(type_id, {}).get("name", type_id))
@@ -652,11 +629,15 @@ func _apply_responsive_layout() -> void:
 		context_header.offset_bottom = 230.0 * scale_factor
 	var actions := get_node_or_null("BottomActions") as Control
 	if actions:
-		var half_actions := minf(viewport_size.x * 0.42, 360.0 * scale_factor)
-		actions.offset_left = -half_actions
-		actions.offset_right = half_actions
-		actions.offset_top = -112.0 * scale_factor
-		actions.offset_bottom = -12.0 * scale_factor
+		# Keep the sole Settings control fixed in the bottom-left corner.
+		actions.anchor_left = 0.0
+		actions.anchor_right = 0.0
+		actions.anchor_top = 1.0
+		actions.anchor_bottom = 1.0
+		actions.offset_left = 14.0 * scale_factor
+		actions.offset_right = 94.0 * scale_factor
+		actions.offset_top = -94.0 * scale_factor
+		actions.offset_bottom = -14.0 * scale_factor
 
 func _build_top_hud() -> void:
 	# Hide scene-authored legacy counters; build the reference's two-corner layout.
@@ -1141,28 +1122,18 @@ func _build_toolbars() -> void:
 	land_button.pressed.connect(_on_land_expansion_pressed)
 	bottom_actions = HBoxContainer.new()
 	bottom_actions.name = "BottomActions"
-	bottom_actions.anchor_left = 0.5
-	bottom_actions.anchor_right = 0.5
+	bottom_actions.anchor_left = 0.0
+	bottom_actions.anchor_right = 0.0
 	bottom_actions.anchor_top = 1.0
 	bottom_actions.anchor_bottom = 1.0
-	bottom_actions.offset_left = -300.0 * _ui_scale
-	bottom_actions.offset_right = 300.0 * _ui_scale
-	bottom_actions.offset_top = -104.0 * _ui_scale
+	bottom_actions.offset_left = 14.0 * _ui_scale
+	bottom_actions.offset_right = 94.0 * _ui_scale
+	bottom_actions.offset_top = -94.0 * _ui_scale
 	bottom_actions.offset_bottom = -14.0 * _ui_scale
-	bottom_actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	bottom_actions.alignment = BoxContainer.ALIGNMENT_BEGIN
 	bottom_actions.add_theme_constant_override("separation", 10)
 	bottom_actions.z_index = 62
 	add_child(bottom_actions)
-	for item in [["city_needs","City Needs"],["trade","Trade"],["regions","Regions"],["achievements","Achievements"],["save","Save"]]:
-		var button := _make_icon_button(str(item[0]), str(item[1]), Vector2(86, 76) * _ui_scale)
-		button.name = "CityNeedsAction" if str(item[0]) == "city_needs" else str(item[0]).capitalize() + "Action"
-		bottom_actions.add_child(button)
-		match str(item[0]):
-			"city_needs": button.pressed.connect(_on_city_needs_pressed)
-			"trade": button.pressed.connect(_on_trade_pressed)
-			"achievements": button.pressed.connect(_on_achievements_pressed)
-			"regions": button.pressed.connect(_on_regions_pressed)
-			"save": button.pressed.connect(_on_save_pressed)
 	var settings_button := _make_icon_button("settings", "Settings", Vector2(70, 76) * _ui_scale)
 	settings_button.name = "SettingsAction"
 	settings_button.pressed.connect(_on_settings_pressed)
@@ -1788,8 +1759,7 @@ func _finish_submenu_row(show_back: bool = false) -> void:
 	submenu_scroll.modulate.a = 0.0
 	var tween := submenu_scroll.create_tween()
 	tween.tween_property(submenu_scroll, "modulate:a", 1.0, 0.20)
-	if bottom_actions:
-		bottom_actions.hide()
+	# Settings remains accessible while the contextual catalog is open.
 
 func _select_building_type(type_id: String) -> void:
 	if not BuildManager.building_types.has(type_id):
@@ -1827,8 +1797,7 @@ func _select_building_type(type_id: String) -> void:
 		_highlight_submenu_choice(type_id)
 		if submenu_scroll:
 			submenu_scroll.show()
-		if bottom_actions:
-			bottom_actions.hide()
+		# Keep the Settings shortcut visible in the bottom-left during placement.
 	else:
 		status_label.text = "Could not enter placement mode for %s." % str(definition.get("name", type_id))
 
