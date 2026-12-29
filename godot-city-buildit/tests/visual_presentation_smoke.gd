@@ -269,9 +269,9 @@ func _ready() -> void:
 	# The system-generated landmark cluster has three individually authored
 	# footprints and an explicit Manhattan > Sculptural > Art Deco height order.
 	var expected_landmark_positions := [
-		Vector3(-174.0, 0.0, -13.0),
-		Vector3(-157.0, 0.0, 0.0),
-		Vector3(-174.0, 0.0, 13.0)
+		Vector3(-184.0, 0.0, -16.0),
+		Vector3(-164.0, 0.0, 0.0),
+		Vector3(-144.0, 0.0, 16.0)
 	]
 	if HighwayLandmarkDistrictScript.TOWER_POSITIONS != expected_landmark_positions:
 		push_error("[VisualPresentationSmoke] Landmark cluster positions or compact staggered arrangement changed unexpectedly")
