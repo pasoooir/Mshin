@@ -486,7 +486,6 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Newly committed player-built tiles contain no permanent white lane-marking geometry.")
 		await _finish(1, scene, road_system)
 		return
-	var level_one_white_vertices := committed_white_vertices
 	if committed_yellow_vertices <= 0:
 		push_error("[RoadVisualSmoke] Newly committed two-way road tiles contain no permanent yellow opposing-traffic centerline.")
 		await _finish(1, scene, road_system)
