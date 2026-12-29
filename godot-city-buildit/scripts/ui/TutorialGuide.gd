@@ -200,8 +200,8 @@ func _initialize_after_city_restore() -> void:
 		_refresh_guide()
 	# First-time onboarding is visible automatically. Players can dismiss it,
 	# but the initial road pointer must not depend on discovering the help button.
-	_dismissed = completed or not auto_show_next_time
-	if completed or _dismissed:
+	_dismissed = not auto_show_next_time
+	if _dismissed:
 		_panel.hide()
 		if is_instance_valid(_bubble_tail):
 			_bubble_tail.hide()
@@ -225,10 +225,11 @@ func _build_coach_toggle_button() -> void:
 	coach_button.anchor_top = 1.0
 	coach_button.anchor_right = 0.0
 	coach_button.anchor_bottom = 1.0
-	coach_button.offset_left = 16.0
-	coach_button.offset_top = -74.0
-	coach_button.offset_right = 70.0
-	coach_button.offset_bottom = -20.0
+	coach_button.offset_left = 14.0
+	# The Settings gear occupies the bottom-left dock; place Help directly above it.
+	coach_button.offset_top = -158.0
+	coach_button.offset_right = 68.0
+	coach_button.offset_bottom = -104.0
 	coach_button.add_theme_font_size_override("font_size", 28)
 	coach_button.add_theme_color_override("font_color", Color("#F4FAFF"))
 	var style := StyleBoxFlat.new()
@@ -1207,6 +1208,7 @@ func to_save_dict() -> Dictionary:
 		"current_step": current_step,
 		"completed": completed,
 		"tutorial_enabled": tutorial_enabled,
+		"auto_show_next_time": auto_show_next_time,
 		"milestones": milestones.duplicate(true)
 	}
 
@@ -1217,6 +1219,9 @@ func from_save_dict(data: Dictionary) -> void:
 	current_step = clampi(int(data.get("current_step", 0)), 0, STEP_DATA.size())
 	completed = bool(data.get("completed", false))
 	tutorial_enabled = bool(data.get("tutorial_enabled", true))
+	auto_show_next_time = bool(data.get("auto_show_next_time", auto_show_next_time))
+	if is_instance_valid(_show_next_time_checkbox):
+		_show_next_time_checkbox.set_pressed_no_signal(auto_show_next_time)
 	var saved_milestones: Variant = data.get("milestones", {})
 	if saved_milestones is Dictionary:
 		for key in milestones:
