@@ -9,7 +9,7 @@ const SPACE_CENTER := Vector3(-150.0, 0.0, 100.0)
 const BASE_CENTER := Vector3(-150.0, 0.0, -85.0)
 const AIRPORT_FOOTPRINT := Rect2(-251.0, -39.0, 106.0, 68.0)
 const SPACE_FOOTPRINT := Rect2(-177.5, 71.0, 55.0, 66.0)
-const BASE_FOOTPRINT := Rect2(-177.0, -108.0, 54.0, 46.0)
+const BASE_FOOTPRINT := Rect2(-177.0, -113.0, 54.0, 51.0)
 
 var _aircraft: Array[Dictionary] = []
 var _walkers: Array[Dictionary] = []
@@ -53,13 +53,16 @@ func get_facility_geometry_report() -> Dictionary:
 			owner = "airport"
 		elif branch_name.begins_with("NASA") or branch_name in ["AssemblyBuildingRoof", "AssemblyFacadeBay", "NASAHighBayDoor", "LaunchPadFoundation", "LaunchDeck", "FlameTrench", "LaunchTowerFrame", "LaunchTowerRearLeg", "GantryPlatform", "GantryCrossBrace", "LightningMast", "VisitorCenterGlass", "NASAInsigniaDisc", "NASAInsigniaOrbit"]:
 			owner = "space"
-		elif branch_name.begins_with("Military") or branch_name.begins_with("SalutingSoldier") or branch_name.begins_with("MarchingSoldier") or branch_name in ["ParadeSquare", "BarracksRoof", "BarracksEntrance", "NationalFlagPole", "FlagpoleFinial", "CeremonialFlagCloth", "ParadeGroundLamp"]:
+		elif branch_name.begins_with("Military") or branch_name.begins_with("SalutingSoldier") or branch_name.begins_with("MarchingSoldier") or branch_name.begins_with("ParadeGround") or branch_name in ["ParadeSquare", "BarracksRoof", "BarracksEntrance", "NationalFlagPole", "FlagpoleFinial", "CeremonialFlagCloth", "ParadeGroundLamp"]:
 			owner = "military"
 		if owner.is_empty():
 			continue
 		counts[owner] += 1
 		var bounds: AABB = (node as MeshInstance3D).get_transformed_aabb()
 		var mesh_rect := Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)
+		var own_rect: Rect2 = footprints[owner]
+		if mesh_rect.position.x < own_rect.position.x - 0.2 or mesh_rect.position.y < own_rect.position.y - 0.2 or mesh_rect.end.x > own_rect.end.x + 0.2 or mesh_rect.end.y > own_rect.end.y + 0.2:
+			violations.append("%s mesh %s escapes its campus bounds: %s" % [owner, node.name, mesh_rect])
 		for other in footprints:
 			if other != owner and mesh_rect.intersects(footprints[other]):
 				violations.append("%s mesh %s intersects %s: %s" % [owner, node.name, other, mesh_rect])
