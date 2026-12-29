@@ -1017,6 +1017,10 @@ func _test_straight_road_bulldoze_run() -> void:
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	_check(input_source.contains("ConfirmRoadButton") and input_source.contains("CancelRoadButton") and input_source.contains("_show_road_confirmation(route)"), "Every valid road stroke must wait for an explicit confirm or cancel decision.")
 	_check(input_source.contains("remove_straight_road_run(grid)") and road_source.contains("func get_straight_road_run("), "Road bulldozing must remove a complete straight run instead of a single tile.")
+	_check(input_source.contains("func _show_road_upgrade_confirmation(") and input_source.contains("ConfirmRoadUpgradeButton") and input_source.contains("CancelRoadUpgradeButton"), "Road upgrade selection must present explicit Confirm and Cancel controls.")
+	_check(input_source.contains("_show_road_upgrade_confirmation(cell, road_system)") and input_source.contains("upgrade_road_run(pending_road_upgrade, pending_road_upgrade_currency)"), "Tapping asphalt must select and confirm a whole straight road run, not immediately upgrade one tile.")
+	_check(road_source.contains("func get_road_run_upgrade_quote(") and road_source.contains("func upgrade_road_run(") and road_source.contains("No road tiles were changed."), "Road-run upgrade must quote and commit as one all-or-nothing transaction.")
+	_check(road_source.contains("show_road_upgrade_selection") and road_source.contains("get_road_level_benefits"), "The selected asphalt run must be highlighted and explain the actual capacity/marking benefits.")
 
 func _test_startup_loading_contract() -> void:
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
