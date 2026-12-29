@@ -14,7 +14,6 @@ const BASE_FOOTPRINT := Rect2(-177.0, -113.0, 54.0, 51.0)
 var _aircraft: Array[Dictionary] = []
 var _walkers: Array[Dictionary] = []
 var _flag_mesh: MeshInstance3D
-var _flag_phase := 0.0
 var _surface_noise := FastNoiseLite.new()
 var _surface_detail_noise := FastNoiseLite.new()
 var _surface_material_cache: Dictionary = {}
@@ -95,7 +94,6 @@ func _process(delta: float) -> void:
 	_flag_phase += delta * 2.1
 	_animate_aircraft(delta)
 	_animate_people(delta)
-	_animate_flag()
 	_animate_facility_lights()
 
 func _add_facility_light(label: String, position: Vector3, color: Color, energy: float, light_range: float) -> void:
@@ -434,7 +432,6 @@ func _build_military_base() -> void:
 	var olive := _mat(Color("#59664C"), 0.82)
 	var khaki := _mat(Color("#C1B58F"), 0.88)
 	var brass := _mat(Color("#C7A34B"), 0.36, 0.72)
-	var red := _mat(Color("#174B78"), 0.78)
 	var white := _mat(Color("#F1EDE0"), 0.78)
 	_ground("MilitaryParadeGround", BASE_CENTER, Vector2(54, 46), Color("#A6A08E"))
 	_box(self, "ParadeSquare", Vector3(30, 0.14, 28), BASE_CENTER + Vector3(0, 0.18, 0), concrete)
@@ -458,7 +455,7 @@ func _build_military_base() -> void:
 	_flag_mesh.name = "CeremonialFlagCloth"
 	_flag_mesh.position = BASE_CENTER + Vector3(0.18, 15.8, 0)
 	_flag_mesh.mesh = _make_flag_mesh()
-	_flag_mesh.material_override = red
+	_flag_mesh.material_override = _make_flag_material()
 	add_child(_flag_mesh)
 	# Three saluting soldiers face the flag at attention.
 	for i in range(3):
@@ -479,7 +476,7 @@ func _make_flag_mesh() -> ArrayMesh:
 			var u := float(x) / float(cols)
 			var v := float(y) / float(rows)
 			st.set_uv(Vector2(u, v))
-			st.add_vertex(Vector3(u * 5.0, -v * 2.8, 0.24 * sin(u * PI * 2.0 + _flag_phase) * u))
+			st.add_vertex(Vector3(u * 5.0, -v * 2.8, 0.0))
 	for y in range(rows):
 		for x in range(cols):
 			var a := y * (cols + 1) + x
@@ -489,10 +486,26 @@ func _make_flag_mesh() -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 
-func _animate_flag() -> void:
-	if _flag_mesh == null:
-		return
-	_flag_mesh.mesh = _make_flag_mesh()
+func _make_flag_material() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec4 flag_tint : source_color = vec4(0.09, 0.29, 0.47, 1.0);
+void vertex() {
+	float primary_wave = sin(UV.x * 6.28318 - TIME * 2.1 + UV.y * 0.35);
+	float secondary_wave = sin(UV.x * 12.56636 - TIME * 1.35);
+	VERTEX.z += (primary_wave * 0.19 + secondary_wave * 0.045) * UV.x;
+	VERTEX.y += cos(UV.x * 7.0 - TIME * 1.7) * UV.x * 0.025;
+}
+void fragment() {
+	ALBEDO = flag_tint.rgb;
+	ROUGHNESS = 0.84;
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	return material
 
 func _make_soldier(label: String, origin: Vector3, uniform: Material, cloth: Material, trim: Material, salute: bool) -> Node3D:
 	var person := Node3D.new()
@@ -527,8 +540,8 @@ func _build_people() -> void:
 	var uniform := _mat(Color("#59664C"), 0.82)
 	var khaki := _mat(Color("#C1B58F"), 0.88)
 	var brass := _mat(Color("#C7A34B"), 0.36, 0.72)
-	for i in range(6):
-		var origin := BASE_CENTER + Vector3(-12.0 + float(i) * 4.8, 0.18, 14.0)
+	for i in range(3):
+		var origin := BASE_CENTER + Vector3(-7.0 + float(i) * 7.0, 0.18, 14.0)
 		var soldier := _make_soldier("MarchingSoldier_%02d" % i, origin, uniform, khaki, brass, false)
 		_walkers.append({"node": soldier, "origin": origin, "phase": float(i) * 0.42, "radius": 3.2, "march": true})
 
