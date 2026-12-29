@@ -166,23 +166,49 @@ func _build_manhattan_modern_tower() -> void:
 	_batch_box(batches, "steel", Vector3(14.5, 0.32, 12.5), Vector3(0.0, podium_height, 0.0))
 	_batch_box(batches, "mass", Vector3(11.6, shaft_height, 9.8), Vector3(0.0, podium_height + shaft_height * 0.5, 0.0))
 	_batch_box(batches, "mass", Vector3(9.4, upper_height, 8.0), Vector3(0.55, podium_height + shaft_height + upper_height * 0.5, -0.35))
-	# Curtain wall: four real elevations with floor plates and narrow mullions.
+	# Curtain wall: four correctly oriented elevations, real recessed glass
+	# panels, repeated floor spandrels and narrow metal mullions.
+	var floor_height: float = shaft_height / 19.0
 	for side in range(4):
-		var sign := 1.0 if side % 2 == 0 else -1.0
-		var z_face := sign * 4.94 if side % 2 == 0 else 0.0
-		var x_face := sign * 5.84 if side % 2 == 1 else 0.0
-		var front := side % 2 == 0
-		var span := 10.9 if front else 12.7
+		var sign: float = 1.0 if side < 2 else -1.0
+		var front: bool = side % 2 == 0
+		var z_face: float = sign * 4.94 if front else 0.0
+		var x_face: float = sign * 5.84 if not front else 0.0
+		var span: float = 10.9 if front else 12.7
+		for floor_index in range(19):
+			var window_y: float = podium_height + (float(floor_index) + 0.5) * floor_height
+			for bay_index in range(8):
+				var offset: float = -5.0 + (float(bay_index) + 0.5) * 1.25
+				var pane_size := Vector3(1.08, floor_height - 0.22, 0.065) if front else Vector3(0.065, floor_height - 0.22, 1.08)
+				var pane_pos := Vector3(offset, window_y, z_face + sign * 0.025) if front else Vector3(x_face + sign * 0.025, window_y, offset)
+				_batch_box(batches, "glass", pane_size, pane_pos)
 		for floor_index in range(1, 19):
-			var y := podium_height + float(floor_index) * (shaft_height / 19.0)
+			var y: float = podium_height + float(floor_index) * floor_height
 			var band_size := Vector3(span, 0.075, 0.12) if front else Vector3(0.12, 0.075, span)
 			var band_pos := Vector3(0.0, y, z_face + sign * 0.055) if front else Vector3(x_face + sign * 0.055, y, 0.0)
 			_batch_box(batches, "steel", band_size, band_pos)
 		for mullion_index in range(9):
-			var offset := -5.0 + float(mullion_index) * 1.25
+			var offset: float = -5.0 + float(mullion_index) * 1.25
 			var mullion_size := Vector3(0.065, shaft_height, 0.11) if front else Vector3(0.11, shaft_height, 0.065)
 			var mullion_pos := Vector3(offset, podium_height + shaft_height * 0.5, z_face + sign * 0.06) if front else Vector3(x_face + sign * 0.06, podium_height + shaft_height * 0.5, offset)
 			_batch_box(batches, "dark", mullion_size, mullion_pos)
+	# The recessed upper shaft remains glazed instead of reading as a solid cap.
+	var upper_floor_height: float = upper_height / 4.0
+	for side in range(4):
+		var sign: float = 1.0 if side < 2 else -1.0
+		var front: bool = side % 2 == 0
+		for floor_index in range(4):
+			var window_y: float = podium_height + shaft_height + (float(floor_index) + 0.5) * upper_floor_height
+			for bay_index in range(6):
+				var offset: float = -4.2 + (float(bay_index) + 0.5) * 1.4
+				var pane_size := Vector3(1.18, upper_floor_height - 0.18, 0.065) if front else Vector3(0.065, upper_floor_height - 0.18, 1.18)
+				var pane_pos := Vector3(offset, window_y, sign * 4.05) if front else Vector3(sign * 4.75, window_y, offset)
+				_batch_box(batches, "glass", pane_size, pane_pos)
+		for mullion_index in range(7):
+			var offset: float = -4.2 + float(mullion_index) * 1.4
+			var mullion_size := Vector3(0.07, upper_height, 0.11) if front else Vector3(0.11, upper_height, 0.07)
+			var mullion_pos := Vector3(offset, podium_height + shaft_height + upper_height * 0.5, sign * 4.08) if front else Vector3(sign * 4.78, podium_height + shaft_height + upper_height * 0.5, offset)
+			_batch_box(batches, "steel", mullion_size, mullion_pos)
 	# Champagne vertical fins and a crisp double-height crown.
 	for x in [-5.35, 5.35]:
 		_batch_box(batches, "steel", Vector3(0.24, shaft_height + 1.0, 0.30), Vector3(x, podium_height + shaft_height * 0.5, 5.02))
