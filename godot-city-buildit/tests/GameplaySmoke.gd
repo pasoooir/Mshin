@@ -1035,10 +1035,11 @@ func _test_startup_loading_contract() -> void:
 	_check(shell_source.contains("Preparing your city") and shell_source.contains("engineStarted") and shell_source.contains("gameReady") and shell_source.contains("mshinCompleteAuthenticatedLoading"), "The browser loading overlay must remain visible until authenticated gameplay is ready.")
 	_check(shell_source.contains("pageToFirstRenderMs") and shell_source.contains("pageToCityVisibleMs") and shell_source.contains("pageToPlayableMs") and shell_source.contains("mshinMarkFirstRender") and shell_source.contains("mshinMarkPlayable"), "The browser startup profile must distinguish first render, first city visibility and playable readiness.")
 	_check(world_source.contains("_startup_completed_phase_count") and world_source.contains("float(_startup_completed_phase_count) / 4.0"), "Web startup progress must advance only when a real world-construction phase completes.")
-	var authenticated_city_ready_index := bootstrap_source.find("mshinCompleteAuthenticatedLoading")
+	var authenticated_city_ready_index := account_source.find("mshinCompleteAuthenticatedLoading")
 	_check(shell_source.contains("Math.min(70")
-		and authenticated_city_ready_index > bootstrap_source.find("SaveManager.load_game()")
-		and authenticated_city_ready_index > bootstrap_source.find("world_presentation.world_geometry_ready"),
+		and account_source.contains("_wait_for_save_manager_ready()")
+		and authenticated_city_ready_index > account_source.find("_notify_web_login_gate(true)")
+		and authenticated_city_ready_index > account_source.find("await essential_world.world_geometry_ready"),
 		"Startup progress must stop at 70% until Google authentication, account save restoration and essential world geometry are ready.")
 	_check(shell_source.contains("startupPhaseCount = 4") and shell_source.contains("formatElapsed") and shell_source.contains("Stage ' + currentStage"), "The loading overlay must show the current phase, completed-phase percentage and elapsed time.");
 	_check(graphics_source.contains('"terrain_divisions": 80'), "The default low graphics tier must use a reduced terrain mesh budget to shorten startup.")
