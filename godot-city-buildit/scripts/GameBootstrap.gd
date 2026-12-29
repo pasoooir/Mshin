@@ -55,8 +55,9 @@ func _restore_city() -> void:
 	if status and not account_ready and not tutorial_is_active:
 		status.text = "Your city is ready. Select Residential and place your first house beside a road."
 
-	# Keep the Web loading splash visible until procedural world generation and
-	# local save restoration have both completed. Native exports ignore this hook.
+	# Keep Web startup at the pre-auth progress ceiling until core world geometry
+	# and local save restoration are complete. PlayerAccountManager releases the
+	# final authenticated segment after its account and save-readiness checks.
 	var world_presentation := get_node_or_null("World/WorldPresentation")
 	if is_instance_valid(world_presentation):
 		StartupProfiler.begin_stage("game.wait_world_geometry")
