@@ -483,6 +483,7 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Newly committed player-built tiles contain no permanent white lane-marking geometry.")
 		await _finish(1, scene, road_system)
 		return
+	var level_one_white_vertices := committed_white_vertices
 	if committed_yellow_vertices <= 0:
 		push_error("[RoadVisualSmoke] Newly committed two-way road tiles contain no permanent yellow opposing-traffic centerline.")
 		await _finish(1, scene, road_system)
@@ -566,9 +567,16 @@ func _run() -> void:
 	var upgrade_panel := city_input.find_child("RoadUpgradeConfirmationPanel", true, false) as PanelContainer
 	var upgrade_confirm := city_input.find_child("ConfirmRoadUpgradeButton", true, false) as Button
 	var upgrade_cancel := city_input.find_child("CancelRoadUpgradeButton", true, false) as Button
+	var road_preview_root := road_system.get("_road_preview_root") as Node3D
+	var selection_fill := road_preview_root.find_child("RoadUpgradeSelectionFill", true, false) as MeshInstance3D if road_preview_root != null else null
+	var selection_border := road_preview_root.find_child("RoadUpgradeSelectionBorder", true, false) as MeshInstance3D if road_preview_root != null else null
 	var simoleons_quote: Dictionary = road_system.call("get_road_run_upgrade_quote", upgrade_run)
 	if upgrade_panel == null or upgrade_confirm == null or upgrade_cancel == null or not upgrade_confirm.visible or not upgrade_cancel.visible:
 		push_error("[RoadVisualSmoke] Whole-section road upgrade did not render its real confirmation panel and both actions.")
+		await _finish(1, scene, road_system)
+		return
+	if selection_fill == null or selection_border == null or selection_fill.mesh == null or selection_border.mesh == null:
+		push_error("[RoadVisualSmoke] Selected road section is missing its visible carriageway fill or bright perimeter highlight.")
 		await _finish(1, scene, road_system)
 		return
 	if not bool(simoleons_quote.get("success", false)) or int(simoleons_quote.get("tile_count", 0)) != 4 or int(simoleons_quote.get("amount", 0)) != 1200 or str(simoleons_quote.get("currency", "")) != "simoleons":
@@ -645,6 +653,25 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Confirm did not upgrade every tile in the selected straight section.")
 			await _finish(1, scene, road_system)
 			return
+	var upgraded_white_vertices := 0
+	for cell in upgrade_run:
+		var upgraded_tile: Node3D = road_system.call("_create_road_mesh", cell)
+		if upgraded_tile is MeshInstance3D and upgraded_tile.mesh is ArrayMesh:
+			var upgraded_mesh := upgraded_tile.mesh as ArrayMesh
+			for surface_index in range(upgraded_mesh.get_surface_count()):
+				if upgraded_mesh.surface_get_material(surface_index) == road_system.call("_get_white_marking_material"):
+					var upgraded_vertices: Variant = upgraded_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX]
+					if upgraded_vertices is PackedVector3Array:
+						upgraded_white_vertices += upgraded_vertices.size()
+		upgraded_tile.free()
+	if upgraded_white_vertices <= level_one_white_vertices:
+		push_error("[RoadVisualSmoke] Level 2 upgrade did not add its expected lane-guidance marking geometry.")
+		await _finish(1, scene, road_system)
+		return
+	var service_alert_close := hud.find_child("ServiceWarningsClose", true, false) as Button
+	if service_alert_close != null:
+		service_alert_close.pressed.emit()
+	await get_tree().process_frame
 	if not await _capture("16-road-upgraded.png"):
 		await _finish(1, scene, road_system)
 		return
