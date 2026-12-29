@@ -13,6 +13,7 @@ var _walkers: Array[Dictionary] = []
 var _flag_mesh: MeshInstance3D
 var _flag_phase := 0.0
 var _surface_noise := FastNoiseLite.new()
+var _surface_material_cache: Dictionary = {}
 
 static func build(parent: Node3D) -> Node3D:
 	var old := parent.get_node_or_null("HighwayLandmarkDistrict")
@@ -36,6 +37,9 @@ func _process(delta: float) -> void:
 	_animate_flag()
 
 func _mat(color: Color, roughness: float = 0.8, metallic: float = 0.0, emission: Color = Color.BLACK) -> StandardMaterial3D:
+	var cache_key := "%s|%.3f|%.3f|%s" % [color.to_html(), roughness, metallic, emission.to_html()]
+	if _surface_material_cache.has(cache_key):
+		return _surface_material_cache[cache_key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.roughness = roughness
@@ -73,6 +77,7 @@ func _mat(color: Color, roughness: float = 0.8, metallic: float = 0.0, emission:
 		m.emission_enabled = true
 		m.emission = emission
 		m.emission_energy_multiplier = 0.65
+	_surface_material_cache[cache_key] = m
 	return m
 
 func _box(parent: Node3D, name: String, size: Vector3, pos: Vector3, material: Material, rotation: Vector3 = Vector3.ZERO) -> MeshInstance3D:
@@ -205,8 +210,13 @@ func _make_flight_route() -> Curve3D:
 		Vector3(-185, 14, -25), Vector3(-148, 2.0, -25), Vector3(-180, 1.9, -25),
 		Vector3(-215, 1.9, -25), Vector3(-245, 1.9, -25)
 	]
-	for point in points:
-		route.add_point(point)
+	for index in range(points.size()):
+		var previous: Vector3 = points[maxi(index - 1, 0)]
+		var current: Vector3 = points[index]
+		var following: Vector3 = points[mini(index + 1, points.size() - 1)]
+		var in_handle := (previous - current) * 0.22
+		var out_handle := (following - current) * 0.22
+		route.add_point(current, in_handle, out_handle)
 	return route
 
 func _animate_aircraft(delta: float) -> void:
@@ -237,9 +247,9 @@ func _animate_aircraft(delta: float) -> void:
 		var pitch := atan2(tangent.y, maxf(horizontal_speed, 0.001))
 		var yaw_delta := wrapf(yaw - float(item.last_yaw), -PI, PI)
 		var bank := clampf(-yaw_delta * 2.8, -0.34, 0.34)
-		plane.rotation = Vector3(pitch, yaw, bank)
+		plane.rotation = Vector3(bank, yaw, pitch)
 		item.last_yaw = yaw
-		var ground_factor := 1.0 - smoothstep(0.0, 0.11, progress)
+		var ground_factor := clampf(1.0 - smoothstep(0.0, 0.11, progress) + smoothstep(0.94, 1.0, progress), 0.0, 1.0)
 		for wheel in item.wheels:
 			wheel.rotation.z = float(item.elapsed) * (2.8 * ground_factor)
 		if progress >= 1.0:
