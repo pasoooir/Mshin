@@ -716,7 +716,7 @@ func _build_top_hud() -> void:
 	level_badge_visual.set_progress(float(GameManager.experience) / float(maxi(1, GameManager.get_xp_needed())))
 
 	population_label = _add_stat_bar(top_stats, "population", "0", Color("#4BA3FF"), "City population", 142)
-	storage_label = _add_stat_bar(top_stats, "storage", "0/30", Color("#5BB8F5"), "City storage", 132)
+	storage_label = _add_stat_bar(top_stats, "storage", "0/30", Color("#5BB8F5"), "Open City Storage inventory", 132, _on_storage_pressed)
 
 	var happiness_row := HBoxContainer.new()
 	happiness_row.name = "HappinessStatRow"
@@ -893,14 +893,32 @@ func _update_context_header(category: String, detail: String = "") -> void:
 	context_header_subtitle.text = detail if not detail.is_empty() else "Select a building to view its details and requirements"
 	context_header.show()
 
-func _add_stat_bar(parent: Container, icon_name: String, initial_text: String, tint: Color, hint: String, width: float) -> Label:
-	var bar := PanelContainer.new()
+func _add_stat_bar(parent: Container, icon_name: String, initial_text: String, tint: Color, hint: String, width: float, action: Callable = Callable()) -> Label:
+	var bar: Control
+	if action.is_valid():
+		var button := Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.mouse_filter = Control.MOUSE_FILTER_STOP
+		button.add_theme_stylebox_override("normal", _capsule_style())
+		var hover_style := _capsule_style()
+		hover_style.bg_color = Color(0.13, 0.21, 0.30, 0.92)
+		hover_style.border_color = Color(0.48, 0.78, 0.96, 0.62)
+		button.add_theme_stylebox_override("hover", hover_style)
+		var pressed_style := _capsule_style()
+		pressed_style.bg_color = Color(0.06, 0.16, 0.25, 0.98)
+		pressed_style.border_color = Color("#72CFFF")
+		button.add_theme_stylebox_override("pressed", pressed_style)
+		button.pressed.connect(action)
+		bar = button
+	else:
+		var panel := PanelContainer.new()
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_theme_stylebox_override("panel", _capsule_style())
+		bar = panel
 	bar.name = icon_name.capitalize() + "StatBar"
 	bar.custom_minimum_size = Vector2(width * _ui_scale, 70 * _ui_scale)
 	bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.tooltip_text = hint
-	bar.add_theme_stylebox_override("panel", _capsule_style())
 	parent.add_child(bar)
 	var content := HBoxContainer.new()
 	content.add_theme_constant_override("separation", 7)
@@ -909,6 +927,7 @@ func _add_stat_bar(parent: Container, icon_name: String, initial_text: String, t
 	bar.add_child(content)
 	var icon := Icons.make_icon(icon_name, Vector2(54, 54) * _ui_scale)
 	icon.modulate = tint
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(icon)
 	var value := _make_hud_value(initial_text, int(22 * _ui_scale))
 	content.add_child(value)
@@ -1134,12 +1153,11 @@ func _build_toolbars() -> void:
 	bottom_actions.add_theme_constant_override("separation", 10)
 	bottom_actions.z_index = 62
 	add_child(bottom_actions)
-	for item in [["storage","Storage"],["city_needs","City Needs"],["trade","Trade"],["regions","Regions"],["achievements","Achievements"],["save","Save"]]:
+	for item in [["city_needs","City Needs"],["trade","Trade"],["regions","Regions"],["achievements","Achievements"],["save","Save"]]:
 		var button := _make_icon_button(str(item[0]), str(item[1]), Vector2(86, 76) * _ui_scale)
 		button.name = "CityNeedsAction" if str(item[0]) == "city_needs" else str(item[0]).capitalize() + "Action"
 		bottom_actions.add_child(button)
 		match str(item[0]):
-			"storage": button.pressed.connect(_on_storage_pressed)
 			"city_needs": button.pressed.connect(_on_city_needs_pressed)
 			"trade": button.pressed.connect(_on_trade_pressed)
 			"achievements": button.pressed.connect(_on_achievements_pressed)
