@@ -289,6 +289,25 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var aircraft_curve: Curve3D = facility_instance._aircraft[0].curve
+	facility_instance.set_process(false)
+	var aircraft_state: Dictionary = facility_instance._aircraft[0]
+	aircraft_state.elapsed = 82.0
+	facility_instance._animate_aircraft(0.001)
+	if not is_equal_approx(float(aircraft_state.wait), 20.0):
+		push_error("[VisualPresentationSmoke] Aircraft must wait exactly 20 seconds after stopping.")
+		get_tree().quit(1)
+		return
+	facility_instance._animate_aircraft(5.0)
+	if not is_equal_approx(float(aircraft_state.wait), 15.0):
+		push_error("[VisualPresentationSmoke] Aircraft turnaround timer is not counting down correctly.")
+		get_tree().quit(1)
+		return
+	facility_instance._animate_aircraft(15.0)
+	facility_instance._animate_aircraft(0.1)
+	if float(aircraft_state.elapsed) < 0.09 or float(aircraft_state.elapsed) > 0.11:
+		push_error("[VisualPresentationSmoke] Aircraft did not restart after its 20-second turnaround.")
+		get_tree().quit(1)
+		return
 	if aircraft_curve.get_baked_length() < 900.0:
 		push_error("[VisualPresentationSmoke] Passenger aircraft route does not cover a full city circuit.")
 		get_tree().quit(1)
