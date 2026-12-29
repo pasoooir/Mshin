@@ -5,8 +5,8 @@ class_name HighwayLandmarkDistrict
 ## All geometry is generated from native Godot meshes; no external tower asset.
 const DISTRICT_CENTER := Vector3(-164.0, 0.0, 4.0)
 const AIRPORT_CENTER := Vector3(-198.0, 0.0, -30.0)
-const SPACE_CENTER := Vector3(-125.0, 0.0, 42.0)
-const BASE_CENTER := Vector3(-125.0, 0.0, -68.0)
+const SPACE_CENTER := Vector3(-150.0, 0.0, 42.0)
+const BASE_CENTER := Vector3(-150.0, 0.0, -68.0)
 
 var _aircraft: Array[Dictionary] = []
 var _walkers: Array[Dictionary] = []
