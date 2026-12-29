@@ -70,6 +70,10 @@ func _build_forecourt() -> void:
 
 
 func _build_towers() -> void:
+	# Keep renderer-owned SurfaceTool/ArrayMesh creation out of Godot's dummy
+	# headless backend; the real-render RoadVisualSmoke validates these meshes.
+	if DisplayServer.get_name() == "headless":
+		return
 	_build_manhattan_modern_tower()
 	_build_art_deco_landmark()
 	_build_sculptural_contemporary_tower()
