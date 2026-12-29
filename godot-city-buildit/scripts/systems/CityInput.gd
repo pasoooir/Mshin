@@ -1125,7 +1125,7 @@ func _confirm_pending_road_upgrade() -> void:
 		road_confirmation_layer.queue_free()
 	road_confirmation_layer = null
 	road_confirmation_panel = null
-	var roads := _road_system()
+	var roads = _road_system()
 	if roads != null and roads.upgrade_road_run(run):
 		_set_status("Upgraded %d road tiles to level %d." % [run.size(), roads.get_road_level(run[0])])
 	else:
