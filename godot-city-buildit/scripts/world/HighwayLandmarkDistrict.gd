@@ -91,7 +91,6 @@ func _transform_mesh_aabb(local_bounds: AABB, world_transform: Transform3D) -> A
 	return AABB(minimum, maximum - minimum)
 
 func _process(delta: float) -> void:
-	_flag_phase += delta * 2.1
 	_animate_aircraft(delta)
 	_animate_people(delta)
 	_animate_facility_lights()
