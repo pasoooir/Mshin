@@ -1983,7 +1983,7 @@ func _start_road_upgrade_mode() -> void:
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	if road_system:
 		road_system.set_road_upgrade_mode(true)
-		status_label.text = "Road upgrade mode — tap a road tile. Unlocks: 4 lanes Lv 9, 6 lanes Lv 15, Avenue Lv 20. Width stays 7.4 m. Costs: 300 / 1200 / 1500 per tile."
+		status_label.text = "Road upgrade mode — tap a straight asphalt section, review its total cost and benefits, then Confirm or Cancel. Intersections and bends are protected."
 	else:
 		status_label.text = "Road system is unavailable."
 

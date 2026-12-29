@@ -320,6 +320,76 @@ func _add_road_preview_grid(cells: Array[Vector2i], valid: bool) -> void:
 	_road_preview_root.add_child(grid_instance)
 
 
+func _add_road_upgrade_highlight(cells: Array[Vector2i], valid: bool) -> void:
+	var fill_tool := SurfaceTool.new()
+	fill_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var border_tool := SurfaceTool.new()
+	border_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var carriageway_width := PlacementGeometry.ASPHALT_WIDTH - 2.0 * SIDEWALK_CLEAR_WIDTH - 2.0 * CURB_WIDTH
+	const FILL_Y: float = 0.20
+	const BORDER_Y: float = 0.34
+	const BORDER_WIDTH: float = 0.16
+	for cell in cells:
+		var cell_center := Vector3(float(cell.x) * GRID_SIZE + GRID_HALF, 0.0, float(cell.y) * GRID_SIZE + GRID_HALF)
+		var connections := get_road_connections(cell)
+		var horizontal := connections.has(DIR_LEFT) or connections.has(DIR_RIGHT)
+		if horizontal:
+			_append_top_quad(fill_tool, Vector2i.ZERO, cell_center + Vector3(0.0, FILL_Y, 0.0), Vector3(GRID_SIZE - 0.12, 0.008, carriageway_width - 0.14))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(0.0, BORDER_Y, -carriageway_width * 0.5), Vector3(GRID_SIZE, 0.008, BORDER_WIDTH))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(0.0, BORDER_Y, carriageway_width * 0.5), Vector3(GRID_SIZE, 0.008, BORDER_WIDTH))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(-GRID_HALF + BORDER_WIDTH * 0.5, BORDER_Y, 0.0), Vector3(BORDER_WIDTH, 0.008, carriageway_width))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(GRID_HALF - BORDER_WIDTH * 0.5, BORDER_Y, 0.0), Vector3(BORDER_WIDTH, 0.008, carriageway_width))
+		else:
+			# A road with no horizontal neighbor is vertical; this also provides
+			# a deterministic orientation for a one-tile connected section.
+			_append_top_quad(fill_tool, Vector2i.ZERO, cell_center + Vector3(0.0, FILL_Y, 0.0), Vector3(carriageway_width - 0.14, 0.008, GRID_SIZE - 0.12))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(-carriageway_width * 0.5, BORDER_Y, 0.0), Vector3(BORDER_WIDTH, 0.008, GRID_SIZE))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(carriageway_width * 0.5, BORDER_Y, 0.0), Vector3(BORDER_WIDTH, 0.008, GRID_SIZE))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(0.0, BORDER_Y, -GRID_HALF + BORDER_WIDTH * 0.5), Vector3(carriageway_width, 0.008, BORDER_WIDTH))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(0.0, BORDER_Y, GRID_HALF - BORDER_WIDTH * 0.5), Vector3(carriageway_width, 0.008, BORDER_WIDTH))
+	var fill_mesh := fill_tool.commit()
+	if fill_mesh.get_surface_count() > 0:
+		var fill_material := StandardMaterial3D.new()
+		fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fill_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		fill_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		fill_material.albedo_color = Color(0.05, 0.72, 1.0, 0.42) if valid else Color(1.0, 0.18, 0.12, 0.42)
+		var fill_instance := MeshInstance3D.new()
+		fill_instance.name = "RoadUpgradeSelectionFill"
+		fill_instance.mesh = fill_mesh
+		fill_instance.material_override = fill_material
+		fill_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_road_preview_root.add_child(fill_instance)
+	var border_mesh := border_tool.commit()
+	if border_mesh.get_surface_count() > 0:
+		var border_material := StandardMaterial3D.new()
+		border_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		border_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		border_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		border_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		border_material.albedo_color = Color(1.0, 0.84, 0.22, 1.0) if valid else Color(1.0, 0.18, 0.12, 1.0)
+		var border_instance := MeshInstance3D.new()
+		border_instance.name = "RoadUpgradeSelectionBorder"
+		border_instance.mesh = border_mesh
+		border_instance.material_override = border_material
+		border_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_road_preview_root.add_child(border_instance)
+
+
+func show_road_upgrade_selection(cells: Array[Vector2i], valid: bool = true) -> void:
+	clear_road_preview()
+	for cell in cells:
+		if roads.has(cell) and not _road_preview_cells.has(cell):
+			_road_preview_cells.append(cell)
+	if _road_preview_cells.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	if not is_instance_valid(_road_preview_root):
+		return
+	_add_road_upgrade_highlight(_road_preview_cells, valid)
+	_road_preview_root.visible = not _road_preview_root.get_children().is_empty()
+
+
 func get_road_level(grid_pos: Vector2i) -> int:
 	return clampi(int(road_levels.get(grid_pos, 1)), 1, 4)
 
@@ -358,6 +428,139 @@ func get_road_upgrade_error(grid_pos: Vector2i) -> String:
 	if economy_manager == null or not bool(economy_manager.call("can_afford", cost)):
 		return "Not enough Simoleons. Upgrade costs %d per tile." % cost
 	return ""
+
+func get_road_run_upgrade_quote(run: Array[Vector2i]) -> Dictionary:
+	if run.is_empty():
+		return {"success": false, "error": "Select a straight, connected road section first."}
+	var game_manager := _get_optional_autoload("GameManager")
+	var economy_manager := _get_optional_autoload("EconomyManager")
+	if game_manager == null or economy_manager == null:
+		return {"success": false, "error": "Road upgrade services are unavailable."}
+	var unique_cells: Array[Vector2i] = []
+	var seen: Dictionary = {}
+	var total_cost := 0
+	var min_level := 4
+	var max_level := 1
+	var min_target_level := 4
+	var max_target_level := 1
+	var city_level := int(game_manager.get("level"))
+	for cell in run:
+		if seen.has(cell):
+			continue
+		seen[cell] = true
+		if not roads.has(cell):
+			return {"success": false, "error": "The selected road section changed. Select it again."}
+		if cell == GATEWAY_ROAD_CELL or is_system_seeded_gateway_entrance_cell(cell):
+			return {"success": false, "error": "The permanent highway Gateway cannot be upgraded."}
+		if not is_road_connected_to_gateway(cell):
+			return {"success": false, "error": "Every selected road tile must be connected to the highway Gateway."}
+		var level := get_road_level(cell)
+		if level >= 4:
+			return {"success": false, "error": "The selected section contains a road already at maximum capacity level."}
+		var required_level := ROAD_UPGRADE_REQUIRED_LEVELS[level - 1]
+		if city_level < required_level:
+			return {"success": false, "error": "This section includes a Level %d upgrade. Unlocks at City Level %d." % [level + 1, required_level]}
+		total_cost += ROAD_UPGRADE_COSTS_PER_TILE[level - 1]
+		min_level = mini(min_level, level)
+		max_level = maxi(max_level, level)
+		min_target_level = mini(min_target_level, level + 1)
+		max_target_level = maxi(max_target_level, level + 1)
+		unique_cells.append(cell)
+	if unique_cells.is_empty():
+		return {"success": false, "error": "No editable road tiles were selected."}
+	var simoleons_balance := int(economy_manager.get("simoleons"))
+	var simcash_balance := int(economy_manager.get("sim_cash"))
+	var simcash_rate := maxi(1, int(CityRules.MSHIN_SIMCASH_TO_SIMOLEONS_RATE))
+	var currency := ""
+	var amount := 0
+	if simoleons_balance >= total_cost:
+		currency = "simoleons"
+		amount = total_cost
+	elif simcash_balance >= ceili(float(total_cost) / float(simcash_rate)):
+		currency = "sim_cash"
+		amount = ceili(float(total_cost) / float(simcash_rate))
+	else:
+		return {
+			"success": false,
+			"error": "Insufficient balance. This section costs %s Simoleons or %d SimCash." % [String.num_int64(total_cost), ceili(float(total_cost) / float(simcash_rate))]
+		}
+	return {
+		"success": true,
+		"cells": unique_cells,
+		"tile_count": unique_cells.size(),
+		"total_simoleons": total_cost,
+		"currency": currency,
+		"amount": amount,
+		"simcash_rate": simcash_rate,
+		"from_level_min": min_level,
+		"from_level_max": max_level,
+		"to_level_min": min_target_level,
+		"to_level_max": max_target_level
+	}
+
+
+func get_road_level_benefits(level: int) -> String:
+	match clampi(level, 1, 4):
+		1:
+			return "Standard two-way local street, basic centre marking and base traffic capacity."
+		2:
+			return "2× traffic capacity and a double yellow centreline for clearer opposing-flow separation."
+		3:
+			return "3× traffic capacity and reflective roadside edge markers for better visibility."
+		_:
+			return "4× traffic capacity and continuous high-visibility white edge lines."
+
+
+func upgrade_road_run(run: Array[Vector2i], selected_currency: String) -> Dictionary:
+	var quote := get_road_run_upgrade_quote(run)
+	if not bool(quote.get("success", false)):
+		return quote
+	if str(quote.get("currency", "")) != selected_currency:
+		return {"success": false, "error": "Your balance changed. Review the updated price and confirm again."}
+	var economy_manager := _get_optional_autoload("EconomyManager")
+	if economy_manager == null:
+		return {"success": false, "error": "Economy service is unavailable."}
+	var amount := int(quote.get("amount", 0))
+	var paid := false
+	if selected_currency == "simoleons":
+		paid = bool(economy_manager.call("spend_simoleons", amount, {
+			"source": "road_run_upgrade",
+			"tile_count": int(quote.get("tile_count", 0)),
+			"from_level_min": int(quote.get("from_level_min", 1)),
+			"to_level_max": int(quote.get("to_level_max", 2))
+		}))
+	elif selected_currency == "sim_cash":
+		paid = bool(economy_manager.call("spend_sim_cash", amount))
+	if not paid:
+		return {"success": false, "error": "Payment could not be completed. No road tiles were changed."}
+
+	var affected: Dictionary = {}
+	var upgraded_cells: Array[Vector2i] = quote.get("cells", [])
+	for cell in upgraded_cells:
+		var new_level := get_road_level(cell) + 1
+		road_levels[cell] = new_level
+		affected[cell] = true
+		for direction in CARDINAL_DIRECTIONS:
+			var neighbour: Vector2i = cell + direction
+			if roads.has(neighbour):
+				affected[neighbour] = true
+		road_upgraded.emit(cell, new_level)
+	var affected_cells: Array[Vector2i] = []
+	for affected_variant in affected.keys():
+		var affected_cell: Vector2i = affected_variant
+		_refresh_road_mesh(affected_cell)
+		affected_cells.append(affected_cell)
+	_refresh_road_render_chunks_for_cells(affected_cells)
+	_queue_service_recalculation()
+	return {
+		"success": true,
+		"tile_count": upgraded_cells.size(),
+		"currency": selected_currency,
+		"amount": amount,
+		"to_level_min": int(quote.get("to_level_min", 2)),
+		"to_level_max": int(quote.get("to_level_max", 2))
+	}
+
 
 func upgrade_road(grid_pos: Vector2i) -> bool:
 	if get_road_upgrade_error(grid_pos) != "":
@@ -870,10 +1073,11 @@ func remove_road(grid_pos: Vector2i) -> bool:
 	return true
 
 func get_straight_road_run(grid_pos: Vector2i) -> Array[Vector2i]:
-	# Resolve one complete straight street section from the selected tile.
+	# Resolve one complete player-editable straight street section. System-seeded
+	# Gateway access is a hard boundary: it must neither be upgraded nor removed.
 	# Stop before a bend or branch so the perpendicular street remains intact.
 	var result: Array[Vector2i] = []
-	if not roads.has(grid_pos) or grid_pos == GATEWAY_ROAD_CELL:
+	if not roads.has(grid_pos) or grid_pos == GATEWAY_ROAD_CELL or is_system_seeded_gateway_entrance_cell(grid_pos):
 		return result
 	var has_horizontal := roads.has(grid_pos + DIR_LEFT) or roads.has(grid_pos + DIR_RIGHT)
 	var has_vertical := roads.has(grid_pos + DIR_UP) or roads.has(grid_pos + DIR_DOWN)
@@ -890,7 +1094,7 @@ func get_straight_road_run(grid_pos: Vector2i) -> Array[Vector2i]:
 		var cursor := grid_pos
 		while true:
 			var next_cell: Vector2i = cursor + direction
-			if not roads.has(next_cell) or next_cell == GATEWAY_ROAD_CELL or seen.has(next_cell):
+			if not roads.has(next_cell) or next_cell == GATEWAY_ROAD_CELL or is_system_seeded_gateway_entrance_cell(next_cell) or seen.has(next_cell):
 				break
 			var perpendicular := Vector2i(-direction.y, direction.x)
 			if roads.has(next_cell + perpendicular) or roads.has(next_cell - perpendicular):
@@ -1262,14 +1466,51 @@ func _add_road_markings(yellow_surface_tool: SurfaceTool, white_surface_tool: Su
 	if main_axis == Vector2i.ZERO:
 		return
 
-	# A continuous yellow centre line separates opposing traffic on every
-	# straight/terminal segment; intersection conflict areas remain clear.
+	# A yellow median separates opposing traffic on every straight/terminal
+	# segment. Upgrades improve median and edge visibility without implying
+	# additional physical lanes or changing the 7.4 m road envelope.
 	if tile_kind in [TILE_STRAIGHT, TILE_END]:
-		_add_solid_city_centerline(yellow_surface_tool, grid_pos, main_axis)
+		if road_level <= 1:
+			_add_solid_city_centerline(yellow_surface_tool, grid_pos, main_axis)
+		else:
+			_add_double_city_centerline(yellow_surface_tool, grid_pos, main_axis)
+		if road_level >= 3:
+			_add_road_edge_markings(white_surface_tool, grid_pos, main_axis, road_level)
 
 func _add_solid_city_centerline(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i) -> void:
 	var size := Vector3(GRID_SIZE + 0.04, 0.014, CITY_CENTERLINE_SOLID_WIDTH) if axis.x != 0 else Vector3(CITY_CENTERLINE_SOLID_WIDTH, 0.014, GRID_SIZE + 0.04)
 	_append_top_quad(surface_tool, grid_pos, Vector3(0.0, ROAD_MARKING_Y, 0.0), size)
+
+
+func _add_double_city_centerline(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i) -> void:
+	var lateral := Vector2i(-axis.y, axis.x)
+	var line_size := Vector3(GRID_SIZE + 0.04, 0.014, 0.075) if axis.x != 0 else Vector3(0.075, 0.014, GRID_SIZE + 0.04)
+	for side_sign: float in [-1.0, 1.0]:
+		var center: Vector3 = _direction_to_world(lateral) * (0.13 * side_sign)
+		center.y = ROAD_MARKING_Y
+		_append_top_quad(surface_tool, grid_pos, center, line_size)
+
+
+func _add_road_edge_markings(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i, road_level: int) -> void:
+	var lateral := Vector2i(-axis.y, axis.x)
+	var edge_offset := PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH * 0.5 - 0.14
+	if road_level == 3:
+		# Short reflective edge markers improve night/rain visibility while
+		# remaining clearly outside the traffic lanes.
+		for side_sign in [-1.0, 1.0]:
+			for along_distance: float in [-0.55, 0.55]:
+				var center: Vector3 = _direction_to_world(axis) * along_distance + _direction_to_world(lateral) * (edge_offset * side_sign)
+				center.y = ROAD_MARKING_Y
+				var marker_size := Vector3(0.30, 0.012, 0.07) if axis.x != 0 else Vector3(0.07, 0.012, 0.30)
+				_append_top_quad(surface_tool, grid_pos, center, marker_size)
+	else:
+		# The top tier upgrades the reflectors to continuous high-visibility
+		# white edge lines; the carriageway and sidewalk geometry stay unchanged.
+		for side_sign in [-1.0, 1.0]:
+			var center: Vector3 = _direction_to_world(lateral) * (edge_offset * side_sign)
+			center.y = ROAD_MARKING_Y
+			var line_size := Vector3(GRID_SIZE + 0.04, 0.012, 0.07) if axis.x != 0 else Vector3(0.07, 0.012, GRID_SIZE + 0.04)
+			_append_top_quad(surface_tool, grid_pos, center, line_size)
 
 func _add_solid_centerline_arm(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
 	var center := _direction_to_world(direction) * 0.5
@@ -1312,6 +1553,8 @@ func _add_arm_center_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direc
 		_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _lane_divider_offsets(level: int) -> Array[float]:
+	# Retained for legacy geometry accounting helpers. These offsets are not
+	# used to add traffic lanes to the fixed-width local-road profile.
 	var offsets: Array[float] = []
 	match clampi(level, 1, 4):
 		1:
@@ -1327,6 +1570,7 @@ func _lane_divider_offsets(level: int) -> Array[float]:
 			offsets.append(0.70)
 	return offsets
 
+
 func _add_direction_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
 	# Paint paired arrows only at intervals so the two-way road stays legible
 	# without becoming visually cluttered. Each arrow points along its own lane.
@@ -1340,7 +1584,6 @@ func _add_direction_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, direct
 		var forward: Vector3 = _direction_to_world(arrow_direction)
 		var side: Vector3 = _direction_to_world(Vector2i(-arrow_direction.y, arrow_direction.x))
 		var arrow_y: float = ROAD_MARKING_Y
-		# Narrow shaft plus a broad triangular head form a clear road arrow.
 		var shaft_center: Vector3 = lane_center - forward * 0.10
 		shaft_center.y = arrow_y
 		var shaft_size: Vector3 = Vector3(0.48, 0.012, 0.11) if direction.x != 0 else Vector3(0.11, 0.012, 0.48)
@@ -1363,26 +1606,6 @@ func _add_direction_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, direct
 			))
 			surface_tool.add_vertex(point)
 
-func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
-	var lateral := Vector2i(-direction.y, direction.x)
-	var offsets: Array = _lane_divider_offsets(road_level)
-	for offset: float in offsets:
-		# Level 1 is a two-way road: one dashed center divider. Wider
-		# upgrades receive paired lane dividers. Two evenly spaced dash
-		# segments are emitted per 2 m tile so the line remains visible and
-		# continuous-looking at every camera zoom without a solid stripe.
-		var side_signs: Array[float] = []
-		if is_zero_approx(offset):
-			side_signs.append(1.0)
-		else:
-			side_signs.append(-1.0)
-			side_signs.append(1.0)
-		for side_sign: float in side_signs:
-			for along_distance in [-0.5, 0.5]:
-				var center: Vector3 = _direction_to_world(direction) * float(along_distance) + _direction_to_world(lateral) * (offset * side_sign)
-				center.y = ROAD_MARKING_Y
-				var dash_size: Vector3 = Vector3(0.56, 0.012, 0.10) if direction.x != 0 else Vector3(0.10, 0.012, 0.56)
-				_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
 	# High-visibility zebra bars: 300 mm wide with a consistent 180 mm clear
