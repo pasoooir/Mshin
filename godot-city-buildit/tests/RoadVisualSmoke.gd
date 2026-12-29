@@ -585,7 +585,7 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Procedural special-facilities district is missing.")
 		await _finish(1, scene, road_system)
 		return
-	for required_node in ["PassengerRunway", "TerminalMain", "NASAReusableShuttleStack", "LaunchTowerFrame", "NationalFlagPole", "CeremonialFlagCloth", "SalutingSoldier_0", "LandingPassengerJet", "DepartingPassengerJet"]:
+	for required_node in ["PassengerRunway", "TerminalMain", "AirportParkingSurface", "NASAReusableShuttleStack", "LaunchTowerFrame", "NASAParkingSurface", "NationalFlagPole", "CeremonialFlagCloth", "MilitaryVehicleParking", "SalutingSoldier_0", "MarchingSoldier_00", "PassengerAircraft"]:
 		if landmark_district.get_node_or_null(required_node) == null:
 			push_error("[RoadVisualSmoke] Required procedural facility component is missing: " + required_node)
 			await _finish(1, scene, road_system)
@@ -598,17 +598,30 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Military parade ground must contain three saluting soldiers.")
 		await _finish(1, scene, road_system)
 		return
-	var landing_jet := landmark_district.get_node("LandingPassengerJet") as Node3D
-	var departing_jet := landmark_district.get_node("DepartingPassengerJet") as Node3D
-	var landing_start := landing_jet.position
-	var departing_start := departing_jet.position
-	for _frame in range(90):
-		await get_tree().process_frame
-	if landing_jet.position.distance_to(landing_start) < 0.2 or departing_jet.position.distance_to(departing_start) < 0.2:
-		push_error("[RoadVisualSmoke] Passenger aircraft must visibly animate along opposite runway directions.")
+	var aircraft_nodes := landmark_district.find_children("*Aircraft*", "Node3D", true, false)
+	if aircraft_nodes.size() != 1 or landmark_district.get_node_or_null("LandingPassengerJet") != null or landmark_district.get_node_or_null("DepartingPassengerJet") != null:
+		push_error("[RoadVisualSmoke] Exactly one passenger aircraft node must exist in the airport.")
 		await _finish(1, scene, road_system)
 		return
-	print("[RoadVisualSmoke] Procedural airport, animated landing/takeoff aircraft, NASA shuttle pad, pedestrians and military salute PASS.")
+	var passenger_aircraft := landmark_district.get_node("PassengerAircraft") as Node3D
+	var aircraft_start := passenger_aircraft.position
+	var marching_soldiers := landmark_district.find_children("MarchingSoldier_*", "Node3D", true, false)
+	if marching_soldiers.size() != 6:
+		push_error("[RoadVisualSmoke] Military campus must contain a six-person marching formation.")
+		await _finish(1, scene, road_system)
+		return
+	var marching_start := marching_soldiers[0].position
+	for _frame in range(90):
+		await get_tree().process_frame
+	if passenger_aircraft.position.distance_to(aircraft_start) < 0.2:
+		push_error("[RoadVisualSmoke] The single passenger aircraft must visibly accelerate along the runway and enter its flight path.")
+		await _finish(1, scene, road_system)
+		return
+	if marching_soldiers[0].position.distance_to(marching_start) < 0.05:
+		push_error("[RoadVisualSmoke] The military marching formation must move during the live render test.")
+		await _finish(1, scene, road_system)
+		return
+	print("[RoadVisualSmoke] Three independent campuses, single animated passenger aircraft, NASA shuttle pad, moving crowds and military formation PASS.")
 	camera_rig.current_zoom = 105.0
 	camera_rig.orbit_pivot.rotation_degrees.y = -32.0
 	camera_rig._update_camera_transform()
