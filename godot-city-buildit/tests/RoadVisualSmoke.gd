@@ -655,24 +655,24 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Confirm did not upgrade every tile in the selected straight section.")
 			await _finish(1, scene, road_system)
 			return
-	var upgraded_white_vertices := 0
-	var upgraded_min_lateral := INF
+	var upgraded_yellow_vertices := 0
+	var upgraded_yellow_min_lateral := INF
 	for cell in upgrade_run:
 		var upgraded_tile: Node3D = road_system.call("_create_road_mesh", cell)
 		if upgraded_tile is MeshInstance3D and upgraded_tile.mesh is ArrayMesh:
 			var upgraded_mesh := upgraded_tile.mesh as ArrayMesh
 			for surface_index in range(upgraded_mesh.get_surface_count()):
-				if upgraded_mesh.surface_get_material(surface_index) == road_system.call("_get_white_marking_material"):
+				if upgraded_mesh.surface_get_material(surface_index) == road_system.call("_get_yellow_marking_material"):
 					var upgraded_vertices: Variant = upgraded_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX]
 					if upgraded_vertices is PackedVector3Array:
-						upgraded_white_vertices += upgraded_vertices.size()
+						upgraded_yellow_vertices += upgraded_vertices.size()
 						for vertex in upgraded_vertices:
-							upgraded_min_lateral = minf(upgraded_min_lateral, absf(vertex.z))
+							upgraded_yellow_min_lateral = minf(upgraded_yellow_min_lateral, absf(vertex.z))
 		upgraded_tile.free()
-	# The upgraded straight must gain paired white lane-guidance dashes at
-	# the configured 0.28 m offset; existing directional arrows are not enough.
-	if upgraded_white_vertices <= committed_white_vertices or upgraded_min_lateral < 0.20 or upgraded_min_lateral > 0.35:
-		push_error("[RoadVisualSmoke] Level 2 must add paired lane-guidance dashes at the expected lateral offset; vertices=%d min_offset=%.3f." % [upgraded_white_vertices, upgraded_min_lateral])
+	# Level 2 replaces the single median with two yellow median stripes. This
+	# improves opposing-flow visibility without creating extra physical lanes.
+	if upgraded_yellow_vertices <= committed_yellow_vertices or upgraded_yellow_min_lateral < 0.08 or upgraded_yellow_min_lateral > 0.11:
+		push_error("[RoadVisualSmoke] Level 2 must render a double yellow median inside the same local-road envelope; vertices=%d min_offset=%.3f." % [upgraded_yellow_vertices, upgraded_yellow_min_lateral])
 		await _finish(1, scene, road_system)
 		return
 	var service_alert_close := hud.find_child("ServiceWarningsClose", true, false) as Button
