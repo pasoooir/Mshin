@@ -127,9 +127,11 @@ func _mat(color: Color, roughness: float = 0.8, metallic: float = 0.0, emission:
 	m.albedo_color = color
 	m.roughness = roughness
 	m.metallic = metallic
+	var uv_repeat := 10.0 if roughness > 0.9 and metallic < 0.1 else (4.0 if metallic > 0.4 else 2.0)
+	m.uv1_scale = Vector3.ONE * uv_repeat
 	# Compact generated surface maps give each material its own fine-scale grain
 	# without network assets or expensive high-resolution image downloads.
-	const TEX_SIZE := 96
+	const TEX_SIZE := 128
 	_surface_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
 	_surface_noise.seed = abs(cache_key.hash())
 	_surface_noise.frequency = 0.045 if metallic > 0.4 else (0.12 if roughness > 0.85 else 0.08)
@@ -235,7 +237,7 @@ func _build_airport() -> void:
 	var terminal := _mat(Color("#D5D6D1"), 0.78)
 	var dark := _mat(Color("#46545E"), 0.7)
 	_ground("AirportApron", AIRPORT_CENTER + Vector3(0, 0, 0), Vector2(106, 68), Color("#89928B"))
-	_box(self, "PassengerRunway", Vector3(100, 0.12, 13), AIRPORT_CENTER + Vector3(0, 0.19, -20), asphalt)
+	_box(self, "PassengerRunway", Vector3(100, 0.12, 24), AIRPORT_CENTER + Vector3(0, 0.19, -20), asphalt)
 	for dash in range(18):
 		_box(self, "RunwayCenterlineDash", Vector3(2.5, 0.018, 0.22), AIRPORT_CENTER + Vector3(-44.0 + float(dash) * 5.2, 0.26, -20), white)
 	for end_x in [-47.0, 47.0]:
@@ -258,6 +260,14 @@ func _build_airport() -> void:
 	_add_facility_light("AirportTerminalNightLighting", AIRPORT_CENTER + Vector3(-23, 7.0, 21), Color("#B9DFFF"), 1.15, 34.0)
 	for i in range(8):
 		_box(self, "TerminalMullion", Vector3(0.12, 3.1, 0.18), AIRPORT_CENTER + Vector3(-39 + i * 4.55, 3.0, 24.75), white)
+	for i in range(3):
+		var bridge_x := -35.0 + float(i) * 12.0
+		_box(self, "AirportJetBridge", Vector3(2.4, 2.2, 11.0), AIRPORT_CENTER + Vector3(bridge_x, 3.0, 19.4), glass)
+		_box(self, "AirportJetBridgeCollar", Vector3(3.2, 2.6, 1.0), AIRPORT_CENTER + Vector3(bridge_x, 3.0, 24.5), dark)
+		_cylinder(self, "AirportJetBridgeSupport", 0.16, 2.0, AIRPORT_CENTER + Vector3(bridge_x, 1.7, 16.0), dark, 8)
+	for i in range(4):
+		_box(self, "AirportTerminalRoofVent", Vector3(2.0, 0.8, 1.5), AIRPORT_CENTER + Vector3(-37.0 + float(i) * 9.0, 6.15, 27.0), steel if false else dark)
+
 	_box(self, "AirportConcourse", Vector3(20, 3.5, 5), AIRPORT_CENTER + Vector3(-8, 2.1, 17), terminal)
 	# Compact control tower with glazed cab, mast and antenna.
 	_box(self, "ControlTowerShaft", Vector3(3.2, 12, 3.2), AIRPORT_CENTER + Vector3(27, 6.2, 24), concrete)
@@ -270,10 +280,10 @@ func _build_airport() -> void:
 		_box(self, "AircraftHangar", Vector3(11, 6.2, 12), AIRPORT_CENTER + Vector3(hx, 3.2, 4), terminal)
 		_box(self, "HangarDoor", Vector3(0.14, 4.8, 8.5), AIRPORT_CENTER + Vector3(hx - 5.58, 2.7, 4), dark)
 	# One passenger airliner follows a closed, continuous take-off/circuit/landing path.
-	_make_airliner("PassengerAircraft", AIRPORT_CENTER + Vector3(-47, 1.3, -20), 1.0, 0.0)
+	_make_airliner("PassengerAircraft", AIRPORT_CENTER + Vector3(-47, 2.18, -20), 1.0, 0.0)
 	# Runway edge lights, taxiway lamps and service vehicles.
 	for x in range(-48, 49, 8):
-		for z in [-27.8, -12.2]:
+		for z in [-32.0, -8.0]:
 			_sphere(self, "RunwayEdgeLight", 0.19, AIRPORT_CENTER + Vector3(x, 0.35, z), _mat(Color("#DDEEFF"), 0.2, 0.0, Color("#B8D9FF")))
 	for i in range(4):
 		_box(self, "AirportServiceVan", Vector3(2.2, 1.25, 1.15), AIRPORT_CENTER + Vector3(-35 + i * 7, 0.95, 10), white)
@@ -283,6 +293,7 @@ func _make_airliner(label: String, start: Vector3, direction: float, phase: floa
 	var aircraft := Node3D.new()
 	aircraft.name = label
 	aircraft.position = start
+	aircraft.scale = Vector3.ONE * 1.8
 	add_child(aircraft)
 	var fuselage := _mat(Color("#F2F1E9"), 0.36)
 	var wing := _mat(Color("#D5DCE0"), 0.42, 0.18)
@@ -315,18 +326,18 @@ func _make_flight_route() -> Curve3D:
 	var route := Curve3D.new()
 	route.bake_interval = 1.5
 	var points := [
-		Vector3(-245, 1.3, -25), Vector3(-215, 1.3, -25), Vector3(-180, 1.3, -25),
-		Vector3(-148, 1.3, -25), Vector3(-132, 13, -38), Vector3(-112, 42, -82),
+		Vector3(-245, 2.18, -25), Vector3(-215, 2.18, -25), Vector3(-180, 2.18, -25),
+		Vector3(-148, 2.18, -25), Vector3(-132, 13, -38), Vector3(-112, 42, -82),
 		Vector3(-82, 72, -145), Vector3(0, 86, -220), Vector3(145, 84, -175),
 		Vector3(245, 78, -25), Vector3(185, 82, 145), Vector3(35, 88, 225),
 		Vector3(-125, 82, 190), Vector3(-235, 62, 80), Vector3(-220, 38, 5),
-		Vector3(-185, 14, -25), Vector3(-132, 7, -25), Vector3(-148, 1.3, -25), Vector3(-180, 1.3, -25),
-		Vector3(-215, 1.3, -25), Vector3(-245, 1.3, -25),
+		Vector3(-185, 14, -25), Vector3(-132, 7, -25), Vector3(-148, 2.18, -25), Vector3(-180, 2.18, -25),
+		Vector3(-215, 2.18, -25), Vector3(-245, 2.18, -25),
 		# Taxi off the west runway end, loop around the marked holding pad, and
 		# return to the runway threshold facing the takeoff direction.
-		Vector3(-248, 1.3, -31), Vector3(-245, 1.3, -37), Vector3(-232, 1.3, -37),
-		Vector3(-225, 1.3, -31), Vector3(-225, 1.3, -25), Vector3(-235, 1.3, -25),
-		Vector3(-248, 1.3, -25), Vector3(-245, 1.3, -25)
+		Vector3(-248, 2.18, -31), Vector3(-245, 2.18, -37), Vector3(-232, 2.18, -37),
+		Vector3(-225, 2.18, -31), Vector3(-225, 2.18, -25), Vector3(-235, 2.18, -25),
+		Vector3(-248, 2.18, -25), Vector3(-245, 2.18, -25)
 	]
 	for index in range(points.size()):
 		var previous: Vector3 = points[maxi(index - 1, 0)]
@@ -375,7 +386,7 @@ func _animate_aircraft(delta: float) -> void:
 		for wheel in item.wheels:
 			wheel.rotation.z = float(item.elapsed) * (2.8 * ground_factor)
 		if progress >= 1.0:
-			plane.position = Vector3(-245.0, 1.3, -25.0)
+			plane.position = Vector3(-245.0, 2.18, -25.0)
 			plane.rotation = Vector3.ZERO
 			item.elapsed = 0.0
 			item.wait = 20.0
@@ -391,6 +402,15 @@ func _build_space_center() -> void:
 	_box(self, "AssemblyBuildingRoof", Vector3(20, 0.8, 17), SPACE_CENTER + Vector3(12, 17.4, -12), steel)
 	for i in range(5):
 		_box(self, "AssemblyFacadeBay", Vector3(0.12, 15, 2.6), SPACE_CENTER + Vector3(2.35 + i * 4.7, 8.5, -20.1), glass)
+	for i in range(9):
+		_box(self, "NASAVerticalFacadeRib", Vector3(0.22, 16.0, 0.28), SPACE_CENTER + Vector3(2.2 + float(i) * 2.25, 8.5, -20.35), steel)
+	for y in [4.0, 8.0, 12.0, 16.0]:
+		_box(self, "NASAAssemblyFacadeBelt", Vector3(19.2, 0.16, 0.24), SPACE_CENTER + Vector3(12.0, y, -20.35), steel)
+	_box(self, "NASAServiceControlWing", Vector3(13.0, 7.0, 10.0), SPACE_CENTER + Vector3(18.0, 3.6, -1.0), concrete)
+	_box(self, "NASAControlGlassFront", Vector3(11.0, 3.0, 0.12), SPACE_CENTER + Vector3(18.0, 4.2, -6.1), glass)
+	for i in range(5):
+		_box(self, "NASAControlWindowMullion", Vector3(0.12, 2.8, 0.16), SPACE_CENTER + Vector3(13.0 + float(i) * 2.5, 4.2, -6.2), steel)
+
 	_box(self, "NASAHighBayDoor", Vector3(0.18, 13, 7), SPACE_CENTER + Vector3(2.3, 7.3, -12), dark)
 	# Launch pad and flame trench.
 	_cylinder(self, "LaunchPadFoundation", 10.5, 0.55, SPACE_CENTER + Vector3(-12, 0.3, 12), concrete, 32)
@@ -409,6 +429,12 @@ func _build_space_center() -> void:
 	_box(stack, "OrbiterDeltaWing", Vector3(6.2, 0.28, 4.0), Vector3(0, -2.0, -1.5), white, Vector3(0.12, 0, 0))
 	_box(stack, "OrbiterTail", Vector3(0.3, 2.8, 1.6), Vector3(0, 6.5, -1.2), white)
 	_box(stack, "ShuttleCockpit", Vector3(1.5, 1.5, 1.1), Vector3(0, 6.0, -2.0), glass)
+	_sphere(stack, "ShuttleNoseCone", 0.55, Vector3(0, 7.1, -2.0), white, Vector3(1.0, 1.6, 1.0))
+	for side in [-1.0, 1.0]:
+		_cylinder(stack, "ShuttleMainEngineBell", 0.52, 1.4, Vector3(side * 0.48, -5.7, -1.2), dark, 16)
+		_cylinder(stack, "ShuttleOMSModule", 0.34, 1.1, Vector3(side * 0.72, -4.7, -1.4), steel, 12)
+	_box(stack, "ShuttleWingLeadingEdge", Vector3(5.8, 0.22, 0.42), Vector3(0, -1.82, -3.2), steel)
+
 	# Launch service gantry, arms, cross-bracing and lightning mast.
 	_box(self, "LaunchTowerFrame", Vector3(1.0, 24, 1.0), SPACE_CENTER + Vector3(-3.0, 12.5, 12), steel)
 	_box(self, "LaunchTowerRearLeg", Vector3(0.9, 24, 0.9), SPACE_CENTER + Vector3(-20.0, 12.5, 12), steel)
@@ -440,6 +466,21 @@ func _build_military_base() -> void:
 	_box(self, "MilitaryBarracks", Vector3(22, 4.8, 8), BASE_CENTER + Vector3(0, 2.5, -23), sand)
 	_box(self, "BarracksRoof", Vector3(23, 0.6, 9), BASE_CENTER + Vector3(0, 5.2, -23), olive)
 	_box(self, "BarracksEntrance", Vector3(3, 3.3, 0.18), BASE_CENTER + Vector3(0, 1.9, -18.85), khaki)
+	for i in range(6):
+		var window_x := -9.0 + float(i) * 3.6
+		_box(self, "MilitaryBarracksWindowFrame", Vector3(1.35, 1.25, 0.18), BASE_CENTER + Vector3(window_x, 3.0, -18.82), olive)
+		_box(self, "MilitaryBarracksWindowGlass", Vector3(1.08, 0.98, 0.08), BASE_CENTER + Vector3(window_x, 3.0, -18.70), _mat(Color("#7FA5A6"), 0.24, 0.18))
+	for i in range(4):
+		_box(self, "MilitaryBarracksRoofVent", Vector3(1.4, 0.8, 1.2), BASE_CENTER + Vector3(-8.0 + float(i) * 5.3, 5.9, -23.0), olive)
+	# Elevated watchtower with glazed observation cabin and radio mast.
+	for x_side in [-1.0, 1.0]:
+		for z_side in [-1.0, 1.0]:
+			_box(self, "MilitaryWatchtowerLeg", Vector3(0.38, 7.2, 0.38), BASE_CENTER + Vector3(20.0 + x_side * 2.0, 3.7, 15.0 + z_side * 2.0), olive)
+	_box(self, "MilitaryWatchtowerCabin", Vector3(5.0, 2.8, 5.0), BASE_CENTER + Vector3(20.0, 8.7, 15.0), khaki)
+	_box(self, "MilitaryWatchtowerGlazing", Vector3(4.5, 1.7, 0.12), BASE_CENTER + Vector3(20.0, 8.8, 12.42), _mat(Color("#6F9798"), 0.24, 0.18))
+	_box(self, "MilitaryWatchtowerRoof", Vector3(5.6, 0.45, 5.6), BASE_CENTER + Vector3(20.0, 10.35, 15.0), olive)
+	_cylinder(self, "MilitaryWatchtowerAntenna", 0.08, 2.4, BASE_CENTER + Vector3(20.0, 11.8, 15.0), brass, 8)
+
 	# Guarded vehicle entrance, service parking and painted parade-square markings.
 	_box(self, "MilitaryVehicleParking", Vector3(22, 0.08, 8), BASE_CENTER + Vector3(12, 0.22, -17), concrete)
 	for i in range(6):
