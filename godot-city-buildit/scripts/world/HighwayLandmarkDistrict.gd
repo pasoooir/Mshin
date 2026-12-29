@@ -130,7 +130,7 @@ func _build_airport() -> void:
 		_box(self, "HangarDoor", Vector3(0.14, 4.8, 8.5), AIRPORT_CENTER + Vector3(hx - 5.58, 2.7, 4), dark)
 	# Passenger jets: landing rolls east, departing aircraft accelerates west.
 	_make_airliner("LandingPassengerJet", AIRPORT_CENTER + Vector3(-47, 2.0, -20), 1.0, 0.0)
-	_make_airliner("DepartingPassengerJet", AIRPORT_CENTER + Vector3(47, 2.0, -20), -1.0, 0.53)
+	_make_airliner("DepartingPassengerJet", AIRPORT_CENTER + Vector3(47, 2.0, -20), -1.0, 0.0)
 	# Runway edge lights, taxiway lamps and service vehicles.
 	for x in range(-48, 49, 8):
 		for z in [-27.8, -12.2]:
@@ -167,7 +167,7 @@ func _animate_aircraft(delta: float) -> void:
 		var plane: Node3D = item.node
 		var phase := fposmod(float(item.phase) + delta * (0.055 if item.direction > 0 else 0.075), 1.0)
 		item.phase = phase
-		var x := lerpf(-47.0, 47.0, phase)
+		var x := lerpf(-47.0, 47.0, phase) if item.direction > 0 else lerpf(47.0, -47.0, phase)
 		var altitude := 2.0
 		if item.direction < 0:
 			# Take-off rotation and climb as the departing aircraft crosses the far threshold.
@@ -230,7 +230,7 @@ func _build_military_base() -> void:
 	var olive := _mat(Color("#59664C"), 0.82)
 	var khaki := _mat(Color("#C1B58F"), 0.88)
 	var brass := _mat(Color("#C7A34B"), 0.36, 0.72)
-	var red := _mat(Color("#B52B32"), 0.78)
+	var red := _mat(Color("#174B78"), 0.78)
 	var white := _mat(Color("#F1EDE0"), 0.78)
 	_ground("MilitaryParadeGround", BASE_CENTER, Vector2(54, 46), Color("#A6A08E"))
 	_box(self, "ParadeSquare", Vector3(30, 0.14, 28), BASE_CENTER + Vector3(0, 0.18, 0), concrete)

@@ -1,0 +1,260 @@
+name: Mshin Playable Web
+
+# Always rebuild Pages on main pushes. Path filters previously allowed the
+# documentation/README fallback to remain published after the playable site
+# workflow was skipped; deployment is the source of truth for the public game.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - "godot-city-buildit/**"
+      - "Intro.jpg"
+      - ".github/workflows/mshin-playable-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  # Keep main Pages deployments serialized. Give each PR validation run its
+  # own group so a runner-stalled browser job cannot hold later commits in the
+  # same PR behind a stale concurrency lock.
+  group: github-pages-${{ github.event.pull_request.number && format('pr-{0}-{1}', github.event.pull_request.number, github.run_id) || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.3 and Web export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Install custom boot splash image
+        run: |
+          test -s Intro.jpg
+          cp Intro.jpg godot-city-buildit/Intro.jpg
+
+      - name: Validate project structure
+        run: python godot-city-buildit/tools/validate_project.py
+      - name: Audit runtime dependencies excluded from export
+        run: python3 godot-city-buildit/tools/validate_export_exclusions.py
+
+      - name: Import and parse project
+        run: godot --headless --editor --path godot-city-buildit --import
+
+      - name: Headless startup smoke test
+        run: |
+          set -o pipefail
+          godot --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
+          if grep -q "SCRIPT ERROR" /tmp/godot-startup.log; then exit 1; fi
+
+      - name: Modular highway and Gateway geometry smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/ModularHighwaySmoke.gd 2>&1 | tee /tmp/godot-modular-highway.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-modular-highway.log; then exit 1; fi
+          grep -F "[ModularHighwaySmoke] PASS" /tmp/godot-modular-highway.log
+
+      - name: Gameplay integration test
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path godot-city-buildit res://tests/gameplay_smoke.tscn 2>&1 | tee /tmp/godot-gameplay.log
+          if grep -q "SCRIPT ERROR" /tmp/godot-gameplay.log; then exit 1; fi
+          if grep -Fq "ERROR: [GameplaySmoke]" /tmp/godot-gameplay.log; then exit 1; fi
+          grep -F "[GameplaySmoke] PASS" /tmp/godot-gameplay.log
+
+      - name: Capture rendered factory production panel
+        timeout-minutes: 5
+        env:
+          MSHIN_CAPTURE_FACTORY_PANEL: "1"
+        run: |
+          set -o pipefail
+          mkdir -p artifacts/visual-acceptance
+          timeout 240s xvfb-run -a godot --audio-driver Dummy --path godot-city-buildit res://tests/gameplay_smoke.tscn 2>&1 | tee /tmp/godot-factory-visual.log
+          if grep -E "SCRIPT ERROR|ERROR: \\[GameplaySmoke\\]" /tmp/godot-factory-visual.log; then exit 1; fi
+          grep -F "[FactoryVisualAcceptance] PASS: saved factory-production-panel.png at 844x390" /tmp/godot-factory-visual.log
+          test -s artifacts/visual-acceptance/factory-production-panel.png
+
+      - name: Capture rendered commercial store product panel
+        timeout-minutes: 3
+        env:
+          MSHIN_CAPTURE_STORE_PANEL: "1"
+        run: |
+          set -o pipefail
+          mkdir -p artifacts/visual-acceptance
+          timeout 120s xvfb-run -a godot --audio-driver Dummy --path godot-city-buildit res://tests/gameplay_smoke.tscn 2>&1 | tee /tmp/godot-store-visual.log
+          if grep -E "SCRIPT ERROR|ERROR: \\[GameplaySmoke\\]|ERROR: \\[StoreVisualAcceptance\\]" /tmp/godot-store-visual.log; then exit 1; fi
+          grep -F "[StoreVisualAcceptance] PASS: saved store-production-panel.png at 844x390" /tmp/godot-store-visual.log
+          test -s artifacts/visual-acceptance/store-production-panel.png
+
+      - name: Capture rendered residential upgrade tray
+        timeout-minutes: 3
+        env:
+          MSHIN_CAPTURE_RESIDENTIAL_PANEL: "1"
+        run: |
+          set -o pipefail
+          mkdir -p artifacts/visual-acceptance
+          timeout 120s xvfb-run -a godot --audio-driver Dummy --path godot-city-buildit res://tests/gameplay_smoke.tscn 2>&1 | tee /tmp/godot-residential-visual.log
+          if grep -E "SCRIPT ERROR|ERROR: \\[GameplaySmoke\\]|ERROR: \\[ResidentialVisualAcceptance\\]" /tmp/godot-residential-visual.log; then exit 1; fi
+          grep -F "[ResidentialVisualAcceptance] PASS: saved residential-upgrade-panel.png at 844x390" /tmp/godot-residential-visual.log
+          test -s artifacts/visual-acceptance/residential-upgrade-panel.png
+
+      - name: Export Godot game for browsers
+        run: |
+          VERSIONED_GAME_DIR="$GITHUB_WORKSPACE/site/game/$GITHUB_SHA"
+          mkdir -p "$VERSIONED_GAME_DIR"
+          godot --headless --path godot-city-buildit --export-release "Web" "$VERSIONED_GAME_DIR/index.html"
+          # GitHub Pages does not attach Content-Encoding: gzip to WebAssembly.
+          # Publish a sidecar; the version-scoped service worker streams it through
+          # DecompressionStream and caches the normal .wasm response for Godot.
+          gzip -9 -n -k "$VERSIONED_GAME_DIR/index.wasm"
+          test -s "$VERSIONED_GAME_DIR/index.wasm.gz"
+          WASM_BYTES=$(stat -c '%s' "$VERSIONED_GAME_DIR/index.wasm")
+          WASM_GZIP_BYTES=$(stat -c '%s' "$VERSIONED_GAME_DIR/index.wasm.gz")
+          if [ "$WASM_GZIP_BYTES" -ge "$((WASM_BYTES * 50 / 100))" ]; then
+            echo "Compressed WebAssembly sidecar must be less than 50% of the original payload."
+            exit 1
+          fi
+          echo "[WebGL gzip] WASM reduced from $WASM_BYTES to $WASM_GZIP_BYTES bytes."
+          sed "s/__BUILD_SHA__/$GITHUB_SHA/g" godot-city-buildit/web/mshin-cache-sw.js > "$VERSIONED_GAME_DIR/mshin-cache-sw.js"
+          test -s "$VERSIONED_GAME_DIR/index.html"
+          test -s "$VERSIONED_GAME_DIR/mshin-cache-sw.js"
+          echo "[startup payload sizes]"
+          stat -c '%n %s bytes' "$VERSIONED_GAME_DIR/index.pck" "$VERSIONED_GAME_DIR/index.wasm" "$VERSIONED_GAME_DIR/index.wasm.gz" "$VERSIONED_GAME_DIR/index.js"
+          test -s "$VERSIONED_GAME_DIR/index.png"
+          cp godot-city-buildit/Intro.jpg "$VERSIONED_GAME_DIR/Intro.jpg"
+          cmp Intro.jpg "$VERSIONED_GAME_DIR/Intro.jpg"
+          grep -Fq 'src="Intro.jpg"' "$VERSIONED_GAME_DIR/index.html"
+          grep -Fq 'Mshin loading screen' "$VERSIONED_GAME_DIR/index.html"
+          grep -Fq 'progress-fill' "$VERSIONED_GAME_DIR/index.html"
+          grep -Fq 'object-fit: cover' "$VERSIONED_GAME_DIR/index.html"
+          grep -Fq 'onProgress(current, total)' "$VERSIONED_GAME_DIR/index.html"
+          if grep -Fq 'Godot Game engine' "$VERSIONED_GAME_DIR/index.html"; then
+            echo "Default Godot loading shell unexpectedly exported."
+            exit 1
+          fi
+          # Launch the immutable build directory, not the mutable /latest/
+          # alias. Android browsers and GitHub Pages can retain cached PCK/JS
+          # assets under a stable URL; a SHA URL guarantees a new game payload
+          # after every deployment.
+          mkdir -p "$GITHUB_WORKSPACE/site/game/latest"
+          cat > "$GITHUB_WORKSPACE/site/game/latest/index.html" <<EOF
+          <!doctype html>
+          <html lang="en">
+          <head><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0; url=../$GITHUB_SHA/"><title>Opening latest Mshin build</title></head>
+          <body><p>Opening latest Mshin build… <a href="../$GITHUB_SHA/">Continue</a></p><script>location.replace("../$GITHUB_SHA/" + location.search + location.hash);</script></body>
+          </html>
+          EOF
+          cp godot-city-buildit/web/launcher.html "$GITHUB_WORKSPACE/site/index.html"
+          sed -i "s|__GAME_BUILD__|$GITHUB_SHA|g" "$GITHUB_WORKSPACE/site/index.html"
+          grep -Fq "./game/$GITHUB_SHA/" "$GITHUB_WORKSPACE/site/index.html"
+          grep -Fq "../$GITHUB_SHA/" "$GITHUB_WORKSPACE/site/game/latest/index.html"
+          if grep -Fq "__GAME_BUILD__" "$GITHUB_WORKSPACE/site/index.html"; then exit 1; fi
+          touch "$GITHUB_WORKSPACE/site/.nojekyll"
+
+      - name: Render and verify a player-built asphalt road
+        timeout-minutes: 5
+        env:
+          MSHIN_DISABLE_FOLIAGE: "1"
+          MSHIN_DISABLE_BACKGROUND_MUSIC: "1"
+        run: |
+          set -o pipefail
+          command -v xvfb-run
+          mkdir -p artifacts/visual-acceptance
+          timeout 90s xvfb-run -a godot --audio-driver Dummy --path godot-city-buildit res://tests/road_visual_smoke.tscn 2>&1 | tee /tmp/godot-road-visual.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-road-visual.log; then exit 1; fi
+          grep -F "[RoadVisualSmoke] PASS" /tmp/godot-road-visual.log
+          test -s artifacts/visual-acceptance/05-road-preview.png
+          test -s artifacts/visual-acceptance/06-road-committed.png
+          test -s artifacts/visual-acceptance/07-landmark-clear-campus.png
+          test -s artifacts/visual-acceptance/08-landmark-clear-campus-clean.png
+          test -s artifacts/visual-acceptance/09-landmark-owner-fbx.png
+
+      - name: Upload landmark skyline captures for early visual review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mshin-landmark-visual-acceptance-${{ github.sha }}
+          path: |
+            artifacts/visual-acceptance/07-landmark-clear-campus.png
+            artifacts/visual-acceptance/08-landmark-clear-campus-clean.png
+            artifacts/visual-acceptance/09-landmark-owner-fbx.png
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Verify mobile landscape WebGL launch and touch controls in Chromium
+        timeout-minutes: 30
+        run: |
+          # Bound package/browser setup as well as the test itself: network
+          # stalls must not leave the mobile visual gate running indefinitely.
+          timeout 120s npm install --no-save playwright
+          # GitHub-hosted runners already include Chromium's shared system libraries.
+          # Avoid apt-based --with-deps: transient Ubuntu mirror outages must not
+          # block the browser smoke test after the game has already exported.
+          timeout 120s npx playwright install chromium
+          python3 -m http.server 4173 --directory site >/tmp/mshin-web-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID || true' EXIT
+          mkdir -p artifacts/visual-acceptance
+          timeout --signal=TERM --kill-after=20s 1740s node godot-city-buildit/tools/webgl_browser_acceptance.mjs
+      - name: Profile three independent cold and warm WebGL startup runs
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          python3 godot-city-buildit/tools/startup_profile_server.py --directory site --port 4174 >/tmp/mshin-startup-profile-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" || true' EXIT
+          # This job runs before Pages deployment; measure only the artifact
+          # built from this commit. The deploy job verifies the live sidecar after publish.
+          timeout --signal=TERM --kill-after=15s 780s node godot-city-buildit/tools/startup_profile_web.mjs "http://127.0.0.1:4174/game/$GITHUB_SHA/index.html"
+
+      - name: Upload real WebGL visual acceptance captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mshin-webgl-browser-acceptance-${{ github.sha }}
+          path: artifacts/visual-acceptance/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy game to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Verify published WebGL compressed assets
+        run: |
+          set -euo pipefail
+          GAME_URL="${{ steps.deployment.outputs.page_url }}"
+          GAME_URL="${GAME_URL%/}/game/$GITHUB_SHA"
+          for asset in index.html index.wasm index.wasm.gz index.pck mshin-cache-sw.js; do
+            curl --fail --silent --show-error --retry 10 --retry-delay 3 --retry-connrefused "$GAME_URL/$asset" -o /dev/null
+          done
+          echo "[LiveWebGLAssets] PASS: current build, compressed WASM sidecar, PCK and service worker are published."
