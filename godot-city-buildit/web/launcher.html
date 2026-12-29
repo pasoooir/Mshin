@@ -638,9 +638,15 @@
             progress: startupGameProgress,
             receivedAt: Date.now()
           };
-          // The authenticated handoff owns the final 100% state. Ignore any
-          // final child progress event after the parent has accepted auth.
-          if (window.__mshinAuthenticated !== true) updateStartupSplash();
+          // Keep mirroring real engine progress after identity verification.
+          // Only the explicit city-ready event may release the final 100%.
+          if (window.__mshinAuthenticated === true
+            && startupGamePhase === 'Authenticated city ready'
+            && startupGameProgress >= 100) {
+            finishStartupSplash(true);
+          } else {
+            updateStartupSplash();
+          }
           return;
         }
         if (request.type === 'mshin-auth-preferences') {
@@ -721,7 +727,9 @@
         }
         if (request.type === 'mshin-authenticated') {
           window.__mshinAuthenticated = true;
-          finishStartupSplash(true);
+          // Identity is verified, but SaveManager and the restored city may
+          // still be loading. Do not hide the top-level startup splash here.
+          setStartupSplashMessage('Account verified. Restoring your city…');
           window.__mshinAuthenticatedAt = Date.now();
           document.getElementById('mshin-google-signin-overlay')?.remove();
           startupTrace('authenticated_game_revealed');

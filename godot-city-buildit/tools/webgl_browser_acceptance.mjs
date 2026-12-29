@@ -598,23 +598,39 @@ const playToRewardsCompleteMs = rewardsResponseAt - playClickedAt;
 const playToCityReadyMs = cityReadyWallTime - playClickedAt;
 stageLog('Google auth, private profile and rewards completed before city readiness; city ready at ' + playToCityReadyMs + 'ms after Play');
 await page.waitForFunction(() => window.__mshinAuthenticated === true, null, { timeout: 45000, polling: 50 });
+const authenticatedRestoreState = await page.evaluate(() => ({
+  authenticated: window.__mshinAuthenticated === true,
+  splashVisible: document.getElementById('startup-splash')?.hidden === false,
+  splashProgress: Number(document.getElementById('startup-progress-track')?.getAttribute('aria-valuenow') || 0),
+  childCityReady: document.getElementById('game-frame')?.contentWindow?.__mshinAuthenticatedLoadingComplete === true
+}));
+if (!authenticatedRestoreState.authenticated
+  || (!authenticatedRestoreState.childCityReady
+    && (!authenticatedRestoreState.splashVisible || authenticatedRestoreState.splashProgress >= 100))) {
+  throw new Error('Google identity verification must not dismiss the splash before the explicit authenticated city-ready event: '
+    + JSON.stringify(authenticatedRestoreState));
+}
+stageLog('Verified the launcher only accepts final progress after the explicit authenticated city-ready event');
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
-  return Number(frame?.contentWindow?.__mshinStartupProfile?.playableWallTime || 0) > 0;
+  return Number(frame?.contentWindow?.__mshinStartupProfile?.cityVisibleWallTime || 0) > 0;
 }, null, { timeout: 45000, polling: 50 });
 const completedLoading = await gameFrame.evaluate(frame => ({
   complete: frame.contentWindow?.__mshinAuthenticatedLoadingComplete === true,
   splashRemoved: !frame.contentDocument?.getElementById('status'),
   pointerEvents: frame.style.pointerEvents,
+  cityVisibleWallTime: Number(frame.contentWindow?.__mshinStartupProfile?.cityVisibleWallTime || 0),
   playableWallTime: Number(frame.contentWindow?.__mshinStartupProfile?.playableWallTime || 0),
   authenticatedAt: Number(window.parent?.__mshinAuthenticatedAt || 0)
 }));
-if (!completedLoading.complete || !completedLoading.splashRemoved || !completedLoading.playableWallTime
+if (!completedLoading.complete || !completedLoading.splashRemoved || !completedLoading.cityVisibleWallTime
   || !completedLoading.authenticatedAt || completedLoading.pointerEvents !== 'auto') {
-  throw new Error('Authenticated profile restoration must reach a real playable city: ' + JSON.stringify(completedLoading));
+  throw new Error('Authenticated city restoration must reach a visible city before releasing the splash: ' + JSON.stringify(completedLoading));
 }
 const playToAuthenticatedCityMs = completedLoading.authenticatedAt - playClickedAt;
-const playToInteractiveMs = completedLoading.playableWallTime - playClickedAt;
+const playToInteractiveMs = completedLoading.playableWallTime > 0
+  ? completedLoading.playableWallTime - playClickedAt
+  : null;
 console.log('[StartupBenchmark] PLAY_TO_NONCE ' + JSON.stringify({ milliseconds: playToNonceMs }));
 console.log('[StartupBenchmark] PLAY_TO_GOOGLE_CHOOSER ' + JSON.stringify({ milliseconds: playToGoogleChooserMs }));
 console.log('[StartupBenchmark] PLAY_TO_AUTH_COMPLETE ' + JSON.stringify({ milliseconds: playToAuthCompleteMs }));
