@@ -504,11 +504,11 @@ func get_road_level_benefits(level: int) -> String:
 		1:
 			return "Standard two-way local street, basic centre marking and base traffic capacity."
 		2:
-			return "2× traffic capacity and an additional lane-guidance marking."
+			return "2× traffic capacity and a double yellow centreline for clearer opposing-flow separation."
 		3:
-			return "3× traffic capacity and denser lane-guidance markings for clearer vehicle flow."
+			return "3× traffic capacity and reflective roadside edge markers for better visibility."
 		_:
-			return "4× traffic capacity and the most detailed lane-guidance markings available for local streets."
+			return "4× traffic capacity and continuous high-visibility white edge lines."
 
 
 func upgrade_road_run(run: Array[Vector2i], selected_currency: String) -> Dictionary:
@@ -1466,18 +1466,51 @@ func _add_road_markings(yellow_surface_tool: SurfaceTool, white_surface_tool: Su
 	if main_axis == Vector2i.ZERO:
 		return
 
-	# A continuous yellow centre line separates opposing traffic on every
-	# straight/terminal segment; intersection conflict areas remain clear.
+	# A yellow median separates opposing traffic on every straight/terminal
+	# segment. Upgrades improve median and edge visibility without implying
+	# additional physical lanes or changing the 7.4 m road envelope.
 	if tile_kind in [TILE_STRAIGHT, TILE_END]:
-		_add_solid_city_centerline(yellow_surface_tool, grid_pos, main_axis)
-		# Higher capacity levels add visible lane-guidance separators inside
-		# each direction. Keep the base local street's solid yellow median intact.
-		if road_level > 1:
-			_add_lane_divider_dashes(white_surface_tool, grid_pos, main_axis, road_level)
+		if road_level <= 1:
+			_add_solid_city_centerline(yellow_surface_tool, grid_pos, main_axis)
+		else:
+			_add_double_city_centerline(yellow_surface_tool, grid_pos, main_axis)
+		if road_level >= 3:
+			_add_road_edge_markings(white_surface_tool, grid_pos, main_axis, road_level)
 
 func _add_solid_city_centerline(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i) -> void:
 	var size := Vector3(GRID_SIZE + 0.04, 0.014, CITY_CENTERLINE_SOLID_WIDTH) if axis.x != 0 else Vector3(CITY_CENTERLINE_SOLID_WIDTH, 0.014, GRID_SIZE + 0.04)
 	_append_top_quad(surface_tool, grid_pos, Vector3(0.0, ROAD_MARKING_Y, 0.0), size)
+
+
+func _add_double_city_centerline(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i) -> void:
+	var lateral := Vector2i(-axis.y, axis.x)
+	var line_size := Vector3(GRID_SIZE + 0.04, 0.014, 0.075) if axis.x != 0 else Vector3(0.075, 0.014, GRID_SIZE + 0.04)
+	for side_sign in [-1.0, 1.0]:
+		var center := _direction_to_world(lateral) * (0.13 * side_sign)
+		center.y = ROAD_MARKING_Y
+		_append_top_quad(surface_tool, grid_pos, center, line_size)
+
+
+func _add_road_edge_markings(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i, road_level: int) -> void:
+	var lateral := Vector2i(-axis.y, axis.x)
+	var edge_offset := PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH * 0.5 - 0.14
+	if road_level == 3:
+		# Short reflective edge markers improve night/rain visibility while
+		# remaining clearly outside the traffic lanes.
+		for side_sign in [-1.0, 1.0]:
+			for along_distance in [-0.55, 0.55]:
+				var center := _direction_to_world(axis) * along_distance + _direction_to_world(lateral) * (edge_offset * side_sign)
+				center.y = ROAD_MARKING_Y
+				var marker_size := Vector3(0.30, 0.012, 0.07) if axis.x != 0 else Vector3(0.07, 0.012, 0.30)
+				_append_top_quad(surface_tool, grid_pos, center, marker_size)
+	else:
+		# The top tier upgrades the reflectors to continuous high-visibility
+		# white edge lines; the carriageway and sidewalk geometry stay unchanged.
+		for side_sign in [-1.0, 1.0]:
+			var center := _direction_to_world(lateral) * (edge_offset * side_sign)
+			center.y = ROAD_MARKING_Y
+			var line_size := Vector3(GRID_SIZE + 0.04, 0.012, 0.07) if axis.x != 0 else Vector3(0.07, 0.012, GRID_SIZE + 0.04)
+			_append_top_quad(surface_tool, grid_pos, center, line_size)
 
 func _add_solid_centerline_arm(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
 	var center := _direction_to_world(direction) * 0.5
@@ -1518,79 +1551,6 @@ func _add_arm_center_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direc
 		center.y = 0.088
 		var dash_size := Vector3(0.42, 0.012, ROAD_CENTERLINE_DASH_WIDTH) if direction.x != 0 else Vector3(ROAD_CENTERLINE_DASH_WIDTH, 0.012, 0.42)
 		_append_top_quad(surface_tool, grid_pos, center, dash_size)
-
-func _lane_divider_offsets(level: int) -> Array[float]:
-	var offsets: Array[float] = []
-	match clampi(level, 1, 4):
-		1:
-			offsets.append(0.0)
-		2:
-			offsets.append(0.28)
-		3:
-			offsets.append(0.28)
-			offsets.append(0.52)
-		4:
-			offsets.append(0.28)
-			offsets.append(0.52)
-			offsets.append(0.70)
-	return offsets
-
-func _add_direction_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
-	# Paint paired arrows only at intervals so the two-way road stays legible
-	# without becoming visually cluttered. Each arrow points along its own lane.
-	var axis_cell: int = grid_pos.x if direction.x != 0 else grid_pos.y
-	if posmod(axis_cell, 4) != 0:
-		return
-	var lateral: Vector2i = Vector2i(-direction.y, direction.x)
-	for side_sign: float in [-1.0, 1.0]:
-		var lane_center: Vector3 = _direction_to_world(lateral) * (RoadProfiles.LEGACY_TRAFFIC_LANE_OFFSET * side_sign)
-		var arrow_direction: Vector2i = direction if side_sign > 0.0 else -direction
-		var forward: Vector3 = _direction_to_world(arrow_direction)
-		var side: Vector3 = _direction_to_world(Vector2i(-arrow_direction.y, arrow_direction.x))
-		var arrow_y: float = ROAD_MARKING_Y
-		# Narrow shaft plus a broad triangular head form a clear road arrow.
-		var shaft_center: Vector3 = lane_center - forward * 0.10
-		shaft_center.y = arrow_y
-		var shaft_size: Vector3 = Vector3(0.48, 0.012, 0.11) if direction.x != 0 else Vector3(0.11, 0.012, 0.48)
-		_append_top_quad(surface_tool, grid_pos, shaft_center, shaft_size)
-		var base_center: Vector3 = lane_center + forward * 0.12
-		var tip: Vector3 = lane_center + forward * 0.52
-		base_center.y = arrow_y
-		tip.y = arrow_y
-		var half_head_width: float = 0.25
-		var points: Array[Vector3] = [
-			base_center - side * half_head_width,
-			base_center + side * half_head_width,
-			tip
-		]
-		for point: Vector3 in points:
-			surface_tool.set_normal(Vector3.UP)
-			surface_tool.set_uv(Vector2(
-				(float(grid_pos.x) * GRID_SIZE + GRID_HALF + point.x) / ROAD_TEXTURE_WORLD_SCALE,
-				(float(grid_pos.y) * GRID_SIZE + GRID_HALF + point.z) / ROAD_TEXTURE_WORLD_SCALE
-			))
-			surface_tool.add_vertex(point)
-
-func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
-	var lateral := Vector2i(-direction.y, direction.x)
-	var offsets: Array = _lane_divider_offsets(road_level)
-	for offset: float in offsets:
-		# Level 1 is a two-way road: one dashed center divider. Wider
-		# upgrades receive paired lane dividers. Two evenly spaced dash
-		# segments are emitted per 2 m tile so the line remains visible and
-		# continuous-looking at every camera zoom without a solid stripe.
-		var side_signs: Array[float] = []
-		if is_zero_approx(offset):
-			side_signs.append(1.0)
-		else:
-			side_signs.append(-1.0)
-			side_signs.append(1.0)
-		for side_sign: float in side_signs:
-			for along_distance in [-0.5, 0.5]:
-				var center: Vector3 = _direction_to_world(direction) * float(along_distance) + _direction_to_world(lateral) * (offset * side_sign)
-				center.y = ROAD_MARKING_Y
-				var dash_size: Vector3 = Vector3(0.56, 0.012, 0.10) if direction.x != 0 else Vector3(0.10, 0.012, 0.56)
-				_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
 	# High-visibility zebra bars: 300 mm wide with a consistent 180 mm clear
