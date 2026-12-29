@@ -18,6 +18,7 @@ var _flag_phase := 0.0
 var _surface_noise := FastNoiseLite.new()
 var _surface_detail_noise := FastNoiseLite.new()
 var _surface_material_cache: Dictionary = {}
+var _facility_lights: Array[Dictionary] = []
 
 static func build(parent: Node3D) -> Node3D:
 	var old := parent.get_node_or_null("HighwayLandmarkDistrict")
@@ -95,6 +96,31 @@ func _process(delta: float) -> void:
 	_animate_aircraft(delta)
 	_animate_people(delta)
 	_animate_flag()
+	_animate_facility_lights()
+
+func _add_facility_light(label: String, position: Vector3, color: Color, energy: float, light_range: float) -> void:
+	var light := OmniLight3D.new()
+	light.name = label
+	light.position = position
+	light.light_color = color
+	light.light_energy = 0.0
+	light.omni_range = light_range
+	light.shadow_enabled = false
+	light.light_specular = 0.35
+	add_child(light)
+	_facility_lights.append({"node": light, "energy": energy})
+
+func _animate_facility_lights() -> void:
+	var clock := get_node_or_null("/root/DayNightWeatherManager")
+	if clock == null:
+		return
+	var hour := float(clock.get("game_time_hours"))
+	var daylight := (sin((hour - 6.0) / 12.0 * PI) + 1.0) * 0.5
+	var night_factor := 1.0 - clampf(daylight, 0.0, 1.0)
+	for item in _facility_lights:
+		var light := item.node as OmniLight3D
+		light.light_energy = float(item.energy) * night_factor
+		light.visible = night_factor > 0.015
 
 func _mat(color: Color, roughness: float = 0.8, metallic: float = 0.0, emission: Color = Color.BLACK) -> StandardMaterial3D:
 	var cache_key := "%s|%.3f|%.3f|%s" % [color.to_html(), roughness, metallic, emission.to_html()]
@@ -231,6 +257,7 @@ func _build_airport() -> void:
 	_box(self, "TerminalMain", Vector3(39, 5.2, 8), AIRPORT_CENTER + Vector3(-23, 2.8, 29), terminal)
 	_box(self, "TerminalGlassFront", Vector3(35, 3.2, 0.12), AIRPORT_CENTER + Vector3(-23, 3.0, 24.9), glass)
 	_box(self, "TerminalRoofCanopy", Vector3(42, 0.45, 10), AIRPORT_CENTER + Vector3(-23, 5.55, 28), dark)
+	_add_facility_light("AirportTerminalNightLighting", AIRPORT_CENTER + Vector3(-23, 7.0, 21), Color("#B9DFFF"), 1.15, 34.0)
 	for i in range(8):
 		_box(self, "TerminalMullion", Vector3(0.12, 3.1, 0.18), AIRPORT_CENTER + Vector3(-39 + i * 4.55, 3.0, 24.75), white)
 	_box(self, "AirportConcourse", Vector3(20, 3.5, 5), AIRPORT_CENTER + Vector3(-8, 2.1, 17), terminal)
@@ -369,6 +396,7 @@ func _build_space_center() -> void:
 	# Launch pad and flame trench.
 	_cylinder(self, "LaunchPadFoundation", 10.5, 0.55, SPACE_CENTER + Vector3(-12, 0.3, 12), concrete, 32)
 	_cylinder(self, "LaunchDeck", 7.5, 0.3, SPACE_CENTER + Vector3(-12, 0.72, 12), white, 32)
+	_add_facility_light("NASALaunchPadNightLighting", SPACE_CENTER + Vector3(-12, 8.0, 12), Color("#FFD7A1"), 1.25, 30.0)
 	_box(self, "FlameTrench", Vector3(4.0, 0.25, 19), SPACE_CENTER + Vector3(-12, 0.42, 23), dark)
 	# Shuttle stack: external tank, orbiter fuselage, delta wings and boosters.
 	var stack := Node3D.new()
@@ -410,6 +438,7 @@ func _build_military_base() -> void:
 	var white := _mat(Color("#F1EDE0"), 0.78)
 	_ground("MilitaryParadeGround", BASE_CENTER, Vector2(54, 46), Color("#A6A08E"))
 	_box(self, "ParadeSquare", Vector3(30, 0.14, 28), BASE_CENTER + Vector3(0, 0.18, 0), concrete)
+	_add_facility_light("MilitaryParadeNightLighting", BASE_CENTER + Vector3(0, 9.0, 0), Color("#E6D6B2"), 1.0, 32.0)
 	_box(self, "MilitaryBarracks", Vector3(22, 4.8, 8), BASE_CENTER + Vector3(0, 2.5, -23), sand)
 	_box(self, "BarracksRoof", Vector3(23, 0.6, 9), BASE_CENTER + Vector3(0, 5.2, -23), olive)
 	_box(self, "BarracksEntrance", Vector3(3, 3.3, 0.18), BASE_CENTER + Vector3(0, 1.9, -18.85), khaki)
