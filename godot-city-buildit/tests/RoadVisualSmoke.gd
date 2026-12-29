@@ -594,7 +594,7 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Live per-mesh geometry audit missed a facility: %s" % [facility_geometry.counts])
 		await _finish(1, scene, road_system)
 		return
-	for required_node in ["PassengerRunway", "TerminalMain", "AirportParkingSurface", "NASAReusableShuttleStack", "LaunchTowerFrame", "NASAParkingSurface", "NationalFlagPole", "CeremonialFlagCloth", "MilitaryVehicleParking", "SalutingSoldier_0", "MarchingSoldier_00", "PassengerAircraft"]:
+	for required_node in ["PassengerRunway", "TerminalMain", "AirportParkingSurface", "AirportJetBridge", "NASAReusableShuttleStack", "LaunchTowerFrame", "NASAParkingSurface", "NASAVerticalFacadeRib", "NationalFlagPole", "CeremonialFlagCloth", "MilitaryVehicleParking", "MilitaryWatchtowerCabin", "SalutingSoldier_0", "MarchingSoldier_00", "PassengerAircraft"]:
 		if landmark_district.get_node_or_null(required_node) == null:
 			push_error("[RoadVisualSmoke] Required procedural facility component is missing: " + required_node)
 			await _finish(1, scene, road_system)
@@ -644,6 +644,15 @@ func _run() -> void:
 			return
 	day_night_manager.set("game_time_hours", previous_game_hour)
 	var passenger_aircraft := landmark_district.get_node("PassengerAircraft") as Node3D
+	if passenger_aircraft.scale.x < 1.7:
+		push_error("[RoadVisualSmoke] Passenger aircraft must be a readable regional-airliner scale, not a miniature prop.")
+		await _finish(1, scene, road_system)
+		return
+	var saluting_soldiers := landmark_district.find_children("SalutingSoldier_*", "Node3D", true, false)
+	if saluting_soldiers.size() != 5:
+		push_error("[RoadVisualSmoke] Military parade ground must contain five saluting soldiers; found %d." % saluting_soldiers.size())
+		await _finish(1, scene, road_system)
+		return
 	var aircraft_start := passenger_aircraft.position
 	var marching_soldiers := landmark_district.find_children("MarchingSoldier_*", "Node3D", true, false)
 	if marching_soldiers.size() != 3:
