@@ -671,10 +671,10 @@ func _run() -> void:
 	if not await _capture("09-special-facilities.png"):
 		await _finish(1, scene, road_system)
 		return
-	var saved_facility_camera_position := camera_rig.global_position
-	var saved_facility_camera_zoom := camera_rig.current_zoom
-	var saved_facility_camera_pitch := camera_rig.camera_pitch_degrees
-	var saved_facility_camera_yaw := camera_rig.orbit_pivot.rotation_degrees.y
+	var saved_facility_camera_position: Vector3 = camera_rig.global_position
+	var saved_facility_camera_zoom: float = camera_rig.current_zoom
+	var saved_facility_camera_pitch: float = camera_rig.camera_pitch_degrees
+	var saved_facility_camera_yaw: float = camera_rig.orbit_pivot.rotation_degrees.y
 	var facility_closeup_views := [
 		{"file": "15-airport-closeup.png", "center": Vector3(-198.0, 0.0, -5.0)},
 		{"file": "16-space-center-closeup.png", "center": Vector3(-150.0, 0.0, 100.0)},
