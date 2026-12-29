@@ -52,6 +52,19 @@ def main() -> int:
     if "coldCacheWriteVerified" not in profiler:
         errors.append("The startup benchmark must wait for background cache writes before measuring warm navigation.")
 
+    launcher = (PROJECT / "web" / "launcher.html").read_text(encoding="utf-8")
+    if "width: min(520px, calc(100% - 28px))" not in launcher:
+        errors.append("The authenticated splash panel must remain compact so the intro artwork stays visible.")
+    if "height: 8px" not in launcher or "background: rgba(3, 15, 28, .56)" not in launcher:
+        errors.append("The authenticated splash progress treatment must remain slim and translucent.")
+    if "mshin_remember_google" not in launcher or "Max-Age=31536000" not in launcher:
+        errors.append("A one-year browser-local remembered Google sign-in preference must be available.")
+    if "rememberGoogleSignIn();" not in launcher or "hasRememberedGoogleSignIn()" not in launcher:
+        errors.append("Remembered sign-in must be activated only after verified authentication and reused on next launch.")
+    if "authResponseJson" in launcher and "REMEMBER_GOOGLE_COOKIE" in launcher:
+        if "localStorage.setItem" in launcher and "credential" in launcher:
+            errors.append("Google credentials must not be persisted in browser storage.")
+
     if errors:
         for error in errors:
             print(f"[StartupShellAudit] ERROR: {error}")
