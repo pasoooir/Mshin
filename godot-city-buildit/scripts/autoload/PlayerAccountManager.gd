@@ -1099,8 +1099,16 @@ func _complete_google_sign_in(
 		# On Web, start music only after the authenticated player profile and city are restored.
 		AudioManager.start_background_music()
 		if OS.has_feature("web"):
-			# The account-specific city JSON is restored. Reveal it first, then
-			# start optional meshes and vegetation after the first visible frame.
+			# The game bootstrap may finish before or after Google verification.
+			# Reconfirm the account-scoped save is ready here, after the essential
+			# world geometry wait above, before releasing the parent-owned splash.
+			if not await _wait_for_save_manager_ready():
+				_last_auth_error = "The account city restore is not ready. Keep the startup screen visible and retry sign-in."
+				_notify_web_login_gate(false)
+				authentication_feedback.emit(_last_auth_error, false)
+				return
+			# The account-specific city JSON and essential geometry are ready.
+			# Start optional meshes and vegetation only after the city handoff.
 			var active_scene := get_tree().current_scene if get_tree() else null
 			var world_presentation := active_scene.get_node_or_null("World/WorldPresentation") if active_scene else null
 			if is_instance_valid(world_presentation):
