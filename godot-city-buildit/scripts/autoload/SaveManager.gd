@@ -51,6 +51,12 @@ func _connect_persistence_signals() -> void:
 		BuildManager.building_removed.connect(_on_building_removed_for_save)
 		BuildManager.construction_started.connect(_on_building_id_changed_for_save)
 		BuildManager.construction_finished.connect(_on_building_id_changed_for_save)
+	var active_scene := get_tree().current_scene if get_tree() != null else null
+	var road_system := active_scene.get_node_or_null("World/RoadSystem") if is_instance_valid(active_scene) else null
+	if is_instance_valid(road_system):
+		for road_signal in ["road_placed", "road_removed", "road_upgraded", "road_network_reset"]:
+			if road_system.has_signal(road_signal) and not road_system.is_connected(road_signal, _on_road_state_changed):
+				road_system.connect(road_signal, _on_road_state_changed)
 	if TradeManager.has_signal("trade_state_changed") and not TradeManager.trade_state_changed.is_connected(schedule_save):
 		TradeManager.trade_state_changed.connect(schedule_save)
 	if PaymentManager.has_signal("order_updated"):
@@ -59,6 +65,10 @@ func _connect_persistence_signals() -> void:
 		LandExpansionManager.land_changed.connect(schedule_save)
 	if PlayerMarketManager.has_signal("market_transaction_completed"):
 		PlayerMarketManager.market_transaction_completed.connect(_on_player_market_transaction_completed)
+
+
+func _on_road_state_changed(_first: Variant = null, _second: Variant = null) -> void:
+	schedule_save()
 
 
 func schedule_save() -> void:
