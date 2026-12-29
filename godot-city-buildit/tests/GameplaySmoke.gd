@@ -4436,9 +4436,12 @@ func _test_build_menu_visibility() -> void:
 			_check(button.mouse_filter == Control.MOUSE_FILTER_PASS, "Category image must pass touch drags to its vertical ScrollContainer.")
 			if category_icon:
 				_check(category_icon.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Category PNG must not intercept touch drags before the button/scroll container.")
-	_check(hud.get_node_or_null("BottomActions") != null, "Permanent city actions are missing.")
-	_check(hud.get_node("BottomActions").visible, "City Needs, Trade, Regions, Achievements and Save should be visible while no category is selected.")
-	_check(hud.get_node_or_null("BottomActions/StorageAction") == null, "The duplicate bottom Storage icon must be removed after the top storage counter becomes interactive.")
+	_check(hud.get_node_or_null("BottomActions") != null, "The bottom-left Settings dock is missing.")
+	_check(hud.get_node("BottomActions").visible, "The bottom-left Settings dock must remain visible.")
+	_check(hud.get_node("BottomActions").get_child_count() == 1 and hud.get_node("BottomActions/SettingsAction") is Button, "Settings must be the only permanent bottom-dock action.")
+	_check(hud.get_node("BottomActions").position.x <= 20.0, "Settings must be anchored to the bottom-left corner.")
+	for removed_action in ["CityNeedsAction", "TradeAction", "RegionsAction", "AchievementsAction", "SaveAction", "StorageAction"]:
+		_check(hud.find_child(removed_action, true, false) == null, "%s must not remain in the bottom dock." % removed_action)
 	var storage_stat_button := hud.find_child("StorageStatBar", true, false) as Button
 	_check(storage_stat_button != null, "The top storage capacity counter must be a clickable button.")
 	if storage_stat_button:
@@ -4448,7 +4451,6 @@ func _test_build_menu_visibility() -> void:
 		_check(hud.storage_panel.name == "CityStoragePanel", "The top storage counter must open the existing City Storage panel, not a placeholder.")
 		hud._close_storage_panel()
 		await get_tree().process_frame
-	_check(hud.find_child("CityNeedsAction", true, false) is Button, "City Needs must have a persistent HUD shortcut.")
 	var currency_stack := hud.find_child("TopRightCurrencies", true, false) as VBoxContainer
 	_check(currency_stack != null and currency_stack.get_child_count() == 3, "Top-right resources must be exactly three compact rows.")
 	for row_name in ["SimoleonsCurrencyRow", "MoneyCurrencyRow", "GoldenKeyCurrencyRow"]:
@@ -4459,7 +4461,7 @@ func _test_build_menu_visibility() -> void:
 	hud._on_category_pressed("services")
 	await get_tree().process_frame
 	_check(toolbar.visible, "Right-side transparent PNG shortcuts must remain visible while a category submenu is open.")
-	_check(hud.submenu_scroll.visible and not hud.get_node("BottomActions").visible, "Selecting a category must replace city actions with its bottom submenu.")
+	_check(hud.submenu_scroll.visible and hud.get_node("BottomActions").visible, "Selecting a category must open its submenu while keeping the bottom-left Settings shortcut available.")
 	_check(hud.submenu_scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_SHOW_NEVER, "Catalog horizontal scroll chrome must stay hidden.")
 	_check(hud.submenu_scroll.scroll_deadzone <= 4, "Horizontal submenu swipe must respond with a minimal touch deadzone.")
 	_check(hud.submenu_scroll.mouse_filter == Control.MOUSE_FILTER_PASS, "Submenu ScrollContainer must capture touch drags.")
@@ -6410,7 +6412,7 @@ func _test_settings_panel_contract() -> void:
 		return
 	_check(hud.has_method("_style_settings_dialog"), "Settings internal dialogs must share the premium visual style helper.")
 	var settings_action := hud.find_child("SettingsAction", true, false) as Button
-	_check(settings_action != null and settings_action.tooltip_text == "Settings", "The mobile action bar must expose an accessible Settings shortcut.")
+	_check(settings_action != null and settings_action.tooltip_text == "Settings" and settings_action.get_parent().name == "BottomActions", "The bottom-left dock must expose only an accessible Settings shortcut.")
 	var login_indicator := hud.find_child("LoginRequiredIndicator", true, false) as Control
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
 	_check(login_indicator != null and not (login_indicator is Label) and login_indicator.size.x >= 24.0 and login_indicator.size.y >= 24.0, "Guest login status badge must be a visible, font-independent visual control.")
@@ -6574,8 +6576,25 @@ func _test_settings_panel_contract() -> void:
 	PlayerAccountManager.google_avatar_url = original_google_avatar
 	hud._refresh_settings_account_section()
 
-	# Help: route to the interactive city coach rather than duplicating a static help panel.
+	# Help: route to the interactive city coach and expose a persisted next-session preference.
 	var help_guide := get_tree().current_scene.get_node_or_null("TutorialGuide")
+	var show_next_checkbox := help_guide.find_child("ShowGuideNextTimeCheckBox", true, false) as CheckBox if is_instance_valid(help_guide) else null
+	_check(show_next_checkbox != null and show_next_checkbox.button_pressed == help_guide.auto_show_next_time, "The City Coach must show a next-session checkbox with its persisted preference.")
+	var coach_toggle := help_guide.find_child("CityCoachToggle", true, false) as Control if is_instance_valid(help_guide) else null
+	var bottom_settings := hud.find_child("SettingsAction", true, false) as Control
+	var bottom_dock := hud.find_child("BottomActions", true, false) as Control
+	_check(coach_toggle != null and coach_toggle.anchor_bottom == 1.0 and coach_toggle.offset_bottom <= -104.0, "The Help shortcut must be positioned above the bottom-left Settings gear.")
+	_check(bottom_settings != null and bottom_dock != null and bottom_dock.offset_left <= 20.0, "The Settings gear must remain anchored in the bottom-left dock.")
+	if is_instance_valid(help_guide):
+		_check(help_guide.to_save_dict().has("auto_show_next_time"), "The next-session Help preference must be included in the player tutorial save data.")
+	if show_next_checkbox != null:
+		var prior_auto_show: bool = help_guide.auto_show_next_time
+		show_next_checkbox.set_pressed_no_signal(false)
+		help_guide._on_show_next_time_toggled(false)
+		_check(not help_guide.auto_show_next_time, "Unchecking the City Coach preference must disable automatic display on the next launch.")
+		show_next_checkbox.set_pressed_no_signal(prior_auto_show)
+		help_guide._on_show_next_time_toggled(prior_auto_show)
+		_check(help_guide.auto_show_next_time == prior_auto_show, "Rechecking the City Coach preference must restore automatic display.")
 	var guide_was_visible: bool = is_instance_valid(help_guide) and help_guide._panel.visible
 	var guide_was_dismissed: bool = is_instance_valid(help_guide) and help_guide._dismissed
 	(hud.find_child("SettingsHelpButton", true, false) as Button).pressed.emit()
@@ -6713,10 +6732,10 @@ func _test_tutorial_guide_contract() -> void:
 	_check(not bool(ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true)), "Mobile input must remain native-only; the centralized router must handle Controls without synthetic mouse duplication.")
 	_check(TutorialGuideScript.get_step_count() == 10, "First-session tutorial must include the six core city-building milestones followed by the Level 4 storage and Level 10 land-expansion lessons.")
 	var compact_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(844.0, 390.0), true)
-	_check(is_equal_approx(float(compact_coach_layout.get("width", 0.0)), 380.0) and is_equal_approx(float(compact_coach_layout.get("height", 0.0)), 230.0), "Compact landscape city coach must stay within a 380×230 logical-pixel footprint instead of covering nearly the full mobile height.")
+	_check(is_equal_approx(float(compact_coach_layout.get("width", 0.0)), 380.0) and is_equal_approx(float(compact_coach_layout.get("height", 0.0)), 270.0), "Compact landscape city coach must stay within a 380×270 logical-pixel footprint instead of covering nearly the full mobile height.")
 	_check(float(compact_coach_layout.get("top", 0.0)) + float(compact_coach_layout.get("height", 0.0)) <= 390.0, "Compact landscape city coach must remain fully inside an 844×390 viewport.")
 	var tablet_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(1024.0, 768.0), true)
-	_check(is_equal_approx(float(tablet_coach_layout.get("width", 0.0)), 430.0) and is_equal_approx(float(tablet_coach_layout.get("height", 0.0)), 270.0), "Tablet city coach must use the wider but shorter responsive profile.")
+	_check(is_equal_approx(float(tablet_coach_layout.get("width", 0.0)), 430.0) and is_equal_approx(float(tablet_coach_layout.get("height", 0.0)), 310.0), "Tablet city coach must use the wider responsive profile with room for the next-session checkbox.")
 	var expected_ids := ["city_name", "road", "home", "factory", "raw", "store", "crafted", "upgrade", "storage_upgrade", "land_expansion"]
 	var seen_ids: Dictionary = {}
 	for index in range(TutorialGuideScript.get_step_count()):
@@ -8119,7 +8138,7 @@ func _run_gameplay_test() -> void:
 		await _tap_native_control(unavailable_nails_button)
 		var nails_ingredients_missing := production_hud.production_overlay.find_child("Ingredients_nails", true, false) as Label
 		_check(nails_ingredients_missing != null and nails_ingredients_missing.text.contains("Metal 0/2"), "The Nails card must disclose the exact missing City Storage ingredient and quantity.")
-		_check(production_hud.status_label.text.contains("Metal") and production_hud.status_label.text.contains("2"), "Tapping an under-stocked product must explain the exact missing ingredient.")
+		_check(is_instance_valid(production_hud._unlock_advisor_message) and production_hud._unlock_advisor_message.text.contains("Metal") and production_hud._unlock_advisor_message.text.contains("2"), "Tapping an under-stocked product must show the exact missing ingredient in the visible City Advisor panel.")
 		_check(not production_hud._can_accept_production_drop(Vector2.ZERO, {"kind":"production_item", "item_id":"nails", "building_id":supplies.get_instance_id()}, supplies, 0), "A store order with missing City Storage ingredients must be rejected before acceptance.")
 	_check(shop_component.get_slot(0).is_empty() and StorageManager.get_count("metal") == 0, "Inspecting a blocked product must not queue an order or mutate inventory.")
 	_check(StorageManager.add_item("metal",4), "Test setup could not seed four Metal for two Nails orders.")

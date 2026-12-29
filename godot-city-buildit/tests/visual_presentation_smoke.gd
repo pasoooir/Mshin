@@ -177,7 +177,12 @@ func _ready() -> void:
 		"toolbar_content.mouse_filter = Control.MOUSE_FILTER_PASS",
 		"land_button.mouse_filter = Control.MOUSE_FILTER_PASS",
 		"category_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO",
-		"actions.offset_top = -112.0 * scale_factor",
+		"actions.anchor_left = 0.0",
+		"actions.offset_left = 14.0 * scale_factor",
+		"actions.offset_right = 94.0 * scale_factor",
+		"actions.offset_top = -94.0 * scale_factor",
+		"bottom_actions.alignment = BoxContainer.ALIGNMENT_BEGIN",
+		"settings_button.name = \"SettingsAction\"",
 		"RightToolbar/CategoryScroll/RightToolbarContent/Tool_LandExpansion"
 	]:
 		if not hud_source.contains(toolbar_contract):

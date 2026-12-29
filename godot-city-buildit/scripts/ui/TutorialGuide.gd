@@ -167,6 +167,8 @@ var _target_highlight: Control
 var _bubble_tail: Control
 var _panel_tween: Tween
 var _coach_toggle_button: Button
+var _show_next_time_checkbox: CheckBox
+var auto_show_next_time := true
 var _production_panel_was_open := false
 var _finger_elapsed := 0.0
 var _road_tutorial_phase := ""
@@ -198,8 +200,8 @@ func _initialize_after_city_restore() -> void:
 		_refresh_guide()
 	# First-time onboarding is visible automatically. Players can dismiss it,
 	# but the initial road pointer must not depend on discovering the help button.
-	_dismissed = completed or _first_run_auto_opened
-	if completed or _dismissed:
+	_dismissed = not auto_show_next_time
+	if _dismissed:
 		_panel.hide()
 		if is_instance_valid(_bubble_tail):
 			_bubble_tail.hide()
@@ -223,10 +225,11 @@ func _build_coach_toggle_button() -> void:
 	coach_button.anchor_top = 1.0
 	coach_button.anchor_right = 0.0
 	coach_button.anchor_bottom = 1.0
-	coach_button.offset_left = 16.0
-	coach_button.offset_top = -74.0
-	coach_button.offset_right = 70.0
-	coach_button.offset_bottom = -20.0
+	coach_button.offset_left = 14.0
+	# The Settings gear occupies the bottom-left dock; place Help directly above it.
+	coach_button.offset_top = -158.0
+	coach_button.offset_right = 68.0
+	coach_button.offset_bottom = -104.0
 	coach_button.add_theme_font_size_override("font_size", 28)
 	coach_button.add_theme_color_override("font_color", Color("#F4FAFF"))
 	var style := StyleBoxFlat.new()
@@ -704,6 +707,17 @@ func _build_guide_panel() -> void:
 	_skip_button.pressed.connect(_skip_tutorial)
 	actions.add_child(_skip_button)
 
+	_show_next_time_checkbox = CheckBox.new()
+	_show_next_time_checkbox.name = "ShowGuideNextTimeCheckBox"
+	_show_next_time_checkbox.text = "Show this guide automatically next time"
+	_show_next_time_checkbox.button_pressed = auto_show_next_time
+	_show_next_time_checkbox.focus_mode = Control.FOCUS_ALL
+	_show_next_time_checkbox.add_theme_font_size_override("font_size", 15)
+	_show_next_time_checkbox.add_theme_color_override("font_color", Color("#D7F0FA"))
+	_show_next_time_checkbox.mouse_filter = Control.MOUSE_FILTER_STOP
+	_show_next_time_checkbox.toggled.connect(_on_show_next_time_toggled)
+	layout.add_child(_show_next_time_checkbox)
+
 	_target_highlight = TutorialTargetHighlight.new()
 	_target_highlight.name = "TutorialTargetHighlight"
 	_target_highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -773,7 +787,7 @@ static func get_panel_layout(viewport_size: Vector2, first_step: bool) -> Dictio
 	var compact_profile := viewport_size.x < 900.0 or viewport_size.y < 520.0
 	var panel_top := 78.0
 	var panel_width := minf(380.0 if compact_profile else 430.0, maxf(260.0, viewport_size.x - 24.0))
-	var desired_height := (230.0 if compact_profile else 270.0) if first_step else (190.0 if compact_profile else 205.0)
+	var desired_height := (270.0 if compact_profile else 310.0) if first_step else (230.0 if compact_profile else 245.0)
 	var available_height := maxf(150.0, viewport_size.y - panel_top - 12.0)
 	return {
 		"left": 12.0,
@@ -1164,6 +1178,12 @@ func _close_guide() -> void:
 func open_help() -> void:
 	_reopen_guide()
 
+
+func _on_show_next_time_toggled(enabled: bool) -> void:
+	auto_show_next_time = enabled
+	_save_progress(false)
+
+
 func _reopen_guide() -> void:
 	_dismissed = false
 	if is_instance_valid(_panel):
@@ -1188,6 +1208,7 @@ func to_save_dict() -> Dictionary:
 		"current_step": current_step,
 		"completed": completed,
 		"tutorial_enabled": tutorial_enabled,
+		"auto_show_next_time": auto_show_next_time,
 		"milestones": milestones.duplicate(true)
 	}
 
@@ -1198,6 +1219,9 @@ func from_save_dict(data: Dictionary) -> void:
 	current_step = clampi(int(data.get("current_step", 0)), 0, STEP_DATA.size())
 	completed = bool(data.get("completed", false))
 	tutorial_enabled = bool(data.get("tutorial_enabled", true))
+	auto_show_next_time = bool(data.get("auto_show_next_time", auto_show_next_time))
+	if is_instance_valid(_show_next_time_checkbox):
+		_show_next_time_checkbox.set_pressed_no_signal(auto_show_next_time)
 	var saved_milestones: Variant = data.get("milestones", {})
 	if saved_milestones is Dictionary:
 		for key in milestones:
@@ -1222,6 +1246,7 @@ func _load_progress() -> void:
 	current_step = clampi(int(config.get_value("tutorial", "current_step", 0)), 0, STEP_DATA.size())
 	completed = bool(config.get_value("tutorial", "completed", false))
 	_first_run_auto_opened = bool(config.get_value("tutorial", "first_run_auto_opened", false))
+	auto_show_next_time = bool(config.get_value("tutorial", "auto_show_next_time", true))
 	var saved_milestones: Variant = config.get_value("tutorial", "milestones", {})
 	var has_city_name_history: bool = false
 	if saved_milestones is Dictionary:
@@ -1245,6 +1270,7 @@ func _save_progress(persist_city: bool = true) -> void:
 	config.set_value("tutorial", "current_step", current_step)
 	config.set_value("tutorial", "completed", completed)
 	config.set_value("tutorial", "first_run_auto_opened", _first_run_auto_opened)
+	config.set_value("tutorial", "auto_show_next_time", auto_show_next_time)
 	config.set_value("tutorial", "milestones", milestones)
 	var directory := ProjectSettings.globalize_path(save_path.get_base_dir())
 	DirAccess.make_dir_recursive_absolute(directory)
