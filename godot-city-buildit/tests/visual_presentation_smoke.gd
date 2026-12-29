@@ -254,19 +254,19 @@ func _ready() -> void:
 	var landmark_source := FileAccess.get_file_as_string("res://scripts/world/HighwayLandmarkDistrict.gd")
 	var world_source_for_landmarks := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	for landmark_contract in [
-		'const USER_TOWER_MODEL := "res://tower/3d-model.fbx"',
-		"func _fit_user_tower_to_campus(",
+		'const OWNER_TOWER_MODEL := "res://assets/3d/tower/Radio_Antenna_01.glb"',
+		"func _place_owner_tower_at_real_world_scale(",
 		'tower.name = "UserAuthoredTower"',
 		"func _transform_aabb(",
 		"BillboardEmissiveDisplay",
 		"BillboardSteelLeg_"
 	]:
 		if not landmark_source.contains(landmark_contract):
-			push_error("[VisualPresentationSmoke] Owner-authored FBX landmark contract is missing: " + landmark_contract)
+			push_error("[VisualPresentationSmoke] Owner-authored GLB landmark contract is missing: " + landmark_contract)
 			get_tree().quit(1)
 			return
-	if not ResourceLoader.exists("res://tower/3d-model.fbx"):
-		push_error("[VisualPresentationSmoke] Uploaded tower FBX is missing from the project resources.")
+	if not ResourceLoader.exists("res://assets/3d/tower/Radio_Antenna_01.glb"):
+		push_error("[VisualPresentationSmoke] Uploaded owner GLB is missing from the project resources.")
 		get_tree().quit(1)
 		return
 	for removed_builder in ["func _build_manhattan_modern_tower(", "func _build_art_deco_landmark(", "func _build_sculptural_contemporary_tower("]:

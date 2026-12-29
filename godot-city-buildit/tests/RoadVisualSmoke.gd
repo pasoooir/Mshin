@@ -579,7 +579,7 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	# Verify the single owner-authored FBX tower is loaded and rendered.
+	# Verify the exact owner-authored GLB antenna is loaded at its native scale.
 	var landmark_district := world_presentation.get_node_or_null("HighwayLandmarkDistrict") as Node3D
 	if landmark_district == null:
 		push_error("[RoadVisualSmoke] The live highway landmark district is missing.")
@@ -587,12 +587,12 @@ func _run() -> void:
 		return
 	var tower_root := landmark_district.get_node_or_null("UserAuthoredTower") as Node3D
 	if tower_root == null:
-		push_error("[RoadVisualSmoke] The owner-authored FBX tower was not instantiated.")
+		push_error("[RoadVisualSmoke] The owner-authored GLB antenna was not instantiated.")
 		await _finish(1, scene, road_system)
 		return
 	var tower_meshes := tower_root.find_children("*", "MeshInstance3D", true, false)
 	if tower_meshes.is_empty():
-		push_error("[RoadVisualSmoke] The imported FBX has no renderable MeshInstance3D nodes.")
+		push_error("[RoadVisualSmoke] The imported GLB has no renderable MeshInstance3D nodes.")
 		await _finish(1, scene, road_system)
 		return
 	var tower_bounds := AABB()
@@ -604,8 +604,8 @@ func _run() -> void:
 		var mesh_bounds: AABB = _transform_aabb(mesh_instance.get_aabb(), landmark_district.global_transform.affine_inverse() * mesh_instance.global_transform)
 		tower_bounds = mesh_bounds if not has_tower_bounds else tower_bounds.merge(mesh_bounds)
 		has_tower_bounds = true
-	if not has_tower_bounds or tower_bounds.size.y < 68.0 or tower_bounds.size.y > 76.0 or tower_bounds.size.x > 82.0 or tower_bounds.size.z > 112.0:
-		push_error("[RoadVisualSmoke] Imported FBX tower bounds are invalid for the paved campus after uniform normalization: %s." % str(tower_bounds))
+	if not has_tower_bounds or tower_bounds.size.y < 21.0 or tower_bounds.size.y > 23.0 or tower_bounds.size.x < 5.0 or tower_bounds.size.x > 6.0 or tower_bounds.size.z < 5.0 or tower_bounds.size.z > 6.0:
+		push_error("[RoadVisualSmoke] Imported GLB dimensions differ from its authored 5.67 x 5.49 x 22.00 m dimensions: %s." % str(tower_bounds))
 		await _finish(1, scene, road_system)
 		return
 	for removed_tower_name in ["ManhattanModernTower", "ArtDecoLandmarkTower", "SculpturalContemporaryTower"]:
@@ -613,14 +613,14 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Removed procedural tower still exists: " + removed_tower_name)
 			await _finish(1, scene, road_system)
 			return
-	print("[RoadVisualSmoke] Owner FBX tower PASS: meshes=%d bounds=%s." % [tower_meshes.size(), str(tower_bounds)])
+	print("[RoadVisualSmoke] Owner GLB antenna PASS at native scale: meshes=%d bounds=%s." % [tower_meshes.size(), str(tower_bounds)])
 	camera_rig.current_zoom = 105.0
 	camera_rig.orbit_pivot.rotation_degrees.y = -32.0
 	camera_rig._update_camera_transform()
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("09-landmark-owner-fbx.png"):
+	if not await _capture("09-landmark-owner-glb.png"):
 		await _finish(1, scene, road_system)
 		return
 

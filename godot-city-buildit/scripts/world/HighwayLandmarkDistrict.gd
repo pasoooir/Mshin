@@ -1,12 +1,11 @@
 extends Node3D
 class_name HighwayLandmarkDistrict
 
-## Uses the owner's imported FBX as the sole skyline tower beside the highway.
+## Uses the owner-supplied glTF radio antenna as the sole skyline landmark beside the highway.
 const DISTRICT_CENTER := Vector3(-164.0, 0.0, 4.0)
 const DISTRICT_HALF_EXTENTS := Vector2(48.0, 66.0)
 const BILLBOARD_POSITION := Vector3(-127.0, 0.0, 42.0)
-const USER_TOWER_MODEL := "res://tower/3d-model.fbx"
-const USER_TOWER_TARGET_HEIGHT := 72.0
+const OWNER_TOWER_MODEL := "res://assets/3d/tower/Radio_Antenna_01.glb"
 
 
 static func build(parent: Node3D) -> Node3D:
@@ -62,11 +61,11 @@ func _build_forecourt() -> void:
 
 
 func _build_towers() -> void:
-	# The three generated landmark meshes are intentionally gone. Load the
-	# owner's actual FBX asset and use one centered, height-normalized instance.
-	var tower_scene := load(USER_TOWER_MODEL) as PackedScene
+	# The previous FBX is no longer referenced or instantiated. Load the exact
+	# owner-supplied GLB, including its embedded PBR textures and materials.
+	var tower_scene := load(OWNER_TOWER_MODEL) as PackedScene
 	if tower_scene == null:
-		push_error("[HighwayLandmarkDistrict] Could not import the owner-authored FBX: " + USER_TOWER_MODEL)
+		push_error("[HighwayLandmarkDistrict] Could not import the owner-supplied GLB: " + OWNER_TOWER_MODEL)
 		return
 	var imported_model := tower_scene.instantiate() as Node3D
 	if imported_model == null:
@@ -76,12 +75,11 @@ func _build_towers() -> void:
 	var tower := Node3D.new()
 	tower.name = "UserAuthoredTower"
 	add_child(tower)
-	imported_model.name = "ImportedFBXModel"
-	# The FBX scene root contains a Z-up to Y-up conversion that rotates the
-	# mesh back onto its side in Godot 4.3. Counter-rotate it before measuring.
-	imported_model.rotation.x = PI * 0.5
+	imported_model.name = "ImportedGLBModel"
+	# glTF 2.0 is Y-up. Keep the imported orientation, geometry, materials,
+	# textures and real-world dimensions unchanged.
 	tower.add_child(imported_model)
-	_fit_user_tower_to_campus(tower)
+	_place_owner_tower_at_real_world_scale(tower)
 
 
 func _transform_aabb(source_bounds: AABB, transform: Transform3D) -> AABB:
@@ -99,7 +97,7 @@ func _transform_aabb(source_bounds: AABB, transform: Transform3D) -> AABB:
 	return result
 
 
-func _fit_user_tower_to_campus(tower: Node3D) -> void:
+func _place_owner_tower_at_real_world_scale(tower: Node3D) -> void:
 	var combined_bounds := AABB()
 	var has_bounds := false
 	var tower_inverse := tower.global_transform.affine_inverse()
@@ -117,7 +115,7 @@ func _fit_user_tower_to_campus(tower: Node3D) -> void:
 			surface_materials.append(surface_material.resource_name if surface_material != null else "<none>")
 		# Preserve the uploaded FBX materials and textures exactly. No generated
 		# tint palette or surface overrides are applied to owner-authored geometry.
-		print("[HighwayLandmarkDistrict][FBX_DIAGNOSTIC] mesh=%s class=%s local_bounds=%s campus_bounds=%s surfaces=%d materials=%s override=%s" % [
+		print("[HighwayLandmarkDistrict][GLB_DIAGNOSTIC] mesh=%s class=%s local_bounds=%s campus_bounds=%s surfaces=%d materials=%s override=%s" % [
 			mesh_instance.name,
 			mesh_instance.mesh.get_class(),
 			str(local_bounds.size),
@@ -130,29 +128,25 @@ func _fit_user_tower_to_campus(tower: Node3D) -> void:
 		has_bounds = true
 		mesh_count += 1
 	if not has_bounds or combined_bounds.size.y <= 0.01:
-		push_error("[HighwayLandmarkDistrict] The imported FBX contains no renderable 3D mesh geometry.")
+		push_error("[HighwayLandmarkDistrict] The imported GLB contains no renderable 3D mesh geometry.")
 		tower.queue_free()
 		return
-	var scale_factor := USER_TOWER_TARGET_HEIGHT / combined_bounds.size.y
 	var bounds_center := combined_bounds.position + combined_bounds.size * 0.5
-	var fitted_width := combined_bounds.size.x * scale_factor
-	var fitted_depth := combined_bounds.size.z * scale_factor
-	# Keep the new owner FBX at its original proportions and fit it against
-	# the actual paved forecourt, rather than the previous model's smaller limits.
-	if fitted_width > 82.0 or fitted_depth > 112.0:
-		push_error("[HighwayLandmarkDistrict] Owner FBX exceeds the paved campus footprint after uniform normalization: width=%.2fm depth=%.2fm scale=%.4f" % [fitted_width, fitted_depth, scale_factor])
+	# The supplied GLB is authored in real-world metres (22 m tall). Do not
+	# normalize, rotate, recolor, replace materials, or otherwise reshape it.
+	if combined_bounds.size.x > 82.0 or combined_bounds.size.z > 112.0:
+		push_error("[HighwayLandmarkDistrict] Owner GLB exceeds the paved campus footprint at its authored scale: width=%.2fm depth=%.2fm" % [combined_bounds.size.x, combined_bounds.size.z])
 		tower.queue_free()
 		return
-	tower.scale = Vector3.ONE * scale_factor
+	tower.scale = Vector3.ONE
 	tower.position = Vector3(
-		DISTRICT_CENTER.x - bounds_center.x * scale_factor,
-		-combined_bounds.position.y * scale_factor,
-		DISTRICT_CENTER.z - bounds_center.z * scale_factor
+		DISTRICT_CENTER.x - bounds_center.x,
+		-combined_bounds.position.y,
+		DISTRICT_CENTER.z - bounds_center.z
 	)
-	print("[HighwayLandmarkDistrict] Owner FBX loaded: meshes=%d height=%.2fm scale=%.4f" % [
+	print("[HighwayLandmarkDistrict] Owner GLB loaded at authored scale: meshes=%d bounds=%s" % [
 		mesh_count,
-		USER_TOWER_TARGET_HEIGHT,
-		scale_factor
+		str(combined_bounds.size)
 	])
 
 
