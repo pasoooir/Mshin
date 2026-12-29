@@ -604,8 +604,8 @@ func _run() -> void:
 		var mesh_bounds: AABB = _transform_aabb(mesh_instance.get_aabb(), landmark_district.global_transform.affine_inverse() * mesh_instance.global_transform)
 		tower_bounds = mesh_bounds if not has_tower_bounds else tower_bounds.merge(mesh_bounds)
 		has_tower_bounds = true
-	if not has_tower_bounds or tower_bounds.size.y < 68.0 or tower_bounds.size.y > 76.0 or tower_bounds.size.x > 60.0 or tower_bounds.size.z > 40.0:
-		push_error("[RoadVisualSmoke] Imported FBX tower bounds are invalid after normalization: %s." % str(tower_bounds))
+	if not has_tower_bounds or tower_bounds.size.y < 68.0 or tower_bounds.size.y > 76.0 or tower_bounds.size.x > 82.0 or tower_bounds.size.z > 112.0:
+		push_error("[RoadVisualSmoke] Imported FBX tower bounds are invalid for the paved campus after uniform normalization: %s." % str(tower_bounds))
 		await _finish(1, scene, road_system)
 		return
 	for removed_tower_name in ["ManhattanModernTower", "ArtDecoLandmarkTower", "SculpturalContemporaryTower"]:
