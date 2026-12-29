@@ -4436,9 +4436,12 @@ func _test_build_menu_visibility() -> void:
 			_check(button.mouse_filter == Control.MOUSE_FILTER_PASS, "Category image must pass touch drags to its vertical ScrollContainer.")
 			if category_icon:
 				_check(category_icon.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Category PNG must not intercept touch drags before the button/scroll container.")
-	_check(hud.get_node_or_null("BottomActions") != null, "Permanent city actions are missing.")
-	_check(hud.get_node("BottomActions").visible, "City Needs, Trade, Regions, Achievements and Save should be visible while no category is selected.")
-	_check(hud.get_node_or_null("BottomActions/StorageAction") == null, "The duplicate bottom Storage icon must be removed after the top storage counter becomes interactive.")
+	_check(hud.get_node_or_null("BottomActions") != null, "The bottom-left Settings dock is missing.")
+	_check(hud.get_node("BottomActions").visible, "The bottom-left Settings dock must remain visible.")
+	_check(hud.get_node("BottomActions").get_child_count() == 1 and hud.get_node("BottomActions/SettingsAction") is Button, "Settings must be the only permanent bottom-dock action.")
+	_check(hud.get_node("BottomActions").position.x <= 20.0, "Settings must be anchored to the bottom-left corner.")
+	for removed_action in ["CityNeedsAction", "TradeAction", "RegionsAction", "AchievementsAction", "SaveAction", "StorageAction"]:
+		_check(hud.find_child(removed_action, true, false) == null, "%s must not remain in the bottom dock." % removed_action)
 	var storage_stat_button := hud.find_child("StorageStatBar", true, false) as Button
 	_check(storage_stat_button != null, "The top storage capacity counter must be a clickable button.")
 	if storage_stat_button:
@@ -4448,7 +4451,6 @@ func _test_build_menu_visibility() -> void:
 		_check(hud.storage_panel.name == "CityStoragePanel", "The top storage counter must open the existing City Storage panel, not a placeholder.")
 		hud._close_storage_panel()
 		await get_tree().process_frame
-	_check(hud.find_child("CityNeedsAction", true, false) is Button, "City Needs must have a persistent HUD shortcut.")
 	var currency_stack := hud.find_child("TopRightCurrencies", true, false) as VBoxContainer
 	_check(currency_stack != null and currency_stack.get_child_count() == 3, "Top-right resources must be exactly three compact rows.")
 	for row_name in ["SimoleonsCurrencyRow", "MoneyCurrencyRow", "GoldenKeyCurrencyRow"]:
@@ -4459,7 +4461,7 @@ func _test_build_menu_visibility() -> void:
 	hud._on_category_pressed("services")
 	await get_tree().process_frame
 	_check(toolbar.visible, "Right-side transparent PNG shortcuts must remain visible while a category submenu is open.")
-	_check(hud.submenu_scroll.visible and not hud.get_node("BottomActions").visible, "Selecting a category must replace city actions with its bottom submenu.")
+	_check(hud.submenu_scroll.visible and hud.get_node("BottomActions").visible, "Selecting a category must open its submenu while keeping the bottom-left Settings shortcut available.")
 	_check(hud.submenu_scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_SHOW_NEVER, "Catalog horizontal scroll chrome must stay hidden.")
 	_check(hud.submenu_scroll.scroll_deadzone <= 4, "Horizontal submenu swipe must respond with a minimal touch deadzone.")
 	_check(hud.submenu_scroll.mouse_filter == Control.MOUSE_FILTER_PASS, "Submenu ScrollContainer must capture touch drags.")
@@ -6410,7 +6412,7 @@ func _test_settings_panel_contract() -> void:
 		return
 	_check(hud.has_method("_style_settings_dialog"), "Settings internal dialogs must share the premium visual style helper.")
 	var settings_action := hud.find_child("SettingsAction", true, false) as Button
-	_check(settings_action != null and settings_action.tooltip_text == "Settings", "The mobile action bar must expose an accessible Settings shortcut.")
+	_check(settings_action != null and settings_action.tooltip_text == "Settings" and settings_action.get_parent().name == "BottomActions", "The bottom-left dock must expose only an accessible Settings shortcut.")
 	var login_indicator := hud.find_child("LoginRequiredIndicator", true, false) as Control
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
 	_check(login_indicator != null and not (login_indicator is Label) and login_indicator.size.x >= 24.0 and login_indicator.size.y >= 24.0, "Guest login status badge must be a visible, font-independent visual control.")
@@ -6574,8 +6576,16 @@ func _test_settings_panel_contract() -> void:
 	PlayerAccountManager.google_avatar_url = original_google_avatar
 	hud._refresh_settings_account_section()
 
-	# Help: route to the interactive city coach rather than duplicating a static help panel.
+	# Help: route to the interactive city coach and expose a persisted next-session preference.
 	var help_guide := get_tree().current_scene.get_node_or_null("TutorialGuide")
+	var show_next_checkbox := help_guide.find_child("ShowGuideNextTimeCheckBox", true, false) as CheckBox if is_instance_valid(help_guide) else null
+	_check(show_next_checkbox != null and show_next_checkbox.button_pressed == help_guide.auto_show_next_time, "The City Coach must show a next-session checkbox with its persisted preference.")
+	if show_next_checkbox != null:
+		var prior_auto_show: bool = help_guide.auto_show_next_time
+		show_next_checkbox.button_pressed = false
+		_check(not help_guide.auto_show_next_time, "Unchecking the City Coach preference must disable automatic display on the next launch.")
+		show_next_checkbox.button_pressed = prior_auto_show
+		_check(help_guide.auto_show_next_time == prior_auto_show, "Rechecking the City Coach preference must restore automatic display.")
 	var guide_was_visible: bool = is_instance_valid(help_guide) and help_guide._panel.visible
 	var guide_was_dismissed: bool = is_instance_valid(help_guide) and help_guide._dismissed
 	(hud.find_child("SettingsHelpButton", true, false) as Button).pressed.emit()
