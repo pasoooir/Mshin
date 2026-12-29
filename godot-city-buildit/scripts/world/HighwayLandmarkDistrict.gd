@@ -305,6 +305,22 @@ func _build_sculptural_contemporary_tower() -> void:
 	_batch_box(batches, "glass", Vector3(0.10, 17.0, 6.8), Vector3(-4.66, 35.0, 0.8))
 	_batch_box(batches, "glass", Vector3(5.8, 9.0, 0.10), Vector3(-1.3, 49.0, 2.96))
 	_batch_box(batches, "glass", Vector3(5.8, 9.0, 0.10), Vector3(-1.3, 49.0, -2.96))
+	# Fine mullions and floor spandrels turn broad glass planes into articulated
+	# curtain wall rather than unbroken cyan slabs.
+	for z_face in [4.44, -4.44]:
+		for x in [-4.3, -2.1, 0.1, 2.3]:
+			_batch_box(batches, "dark", Vector3(0.075, 20.0, 0.13), Vector3(x - 0.7, 15.0, z_face))
+		for floor_y in [7.0, 11.0, 15.0, 19.0, 23.0]:
+			_batch_box(batches, "silver", Vector3(9.2, 0.075, 0.14), Vector3(-0.7, floor_y, z_face))
+	for x_face in [4.54, -4.74]:
+		for z in [-2.4, -0.2, 2.0]:
+			_batch_box(batches, "dark", Vector3(0.13, 17.0, 0.075), Vector3(x_face, 35.0, z + 0.8))
+		for floor_y in [28.0, 32.0, 36.0, 40.0, 44.0]:
+			_batch_box(batches, "silver", Vector3(0.14, 0.075, 6.8), Vector3(x_face, floor_y, 0.8))
+	for x in [-3.4, -1.3, 0.8]:
+		_batch_box(batches, "dark", Vector3(0.075, 9.0, 0.12), Vector3(x - 1.3, 49.0, 3.02))
+	for floor_y in [46.0, 49.0, 52.0]:
+		_batch_box(batches, "silver", Vector3(5.8, 0.07, 0.14), Vector3(-1.3, floor_y, 3.02))
 	# Terrace slabs and planted-looking but non-vegetated roof ledges.
 	for terrace_y in [9.0, 27.0, 45.0]:
 		_batch_box(batches, "silver", Vector3(13.8, 0.34, 11.8), Vector3(0.0, terrace_y, 0.0))
