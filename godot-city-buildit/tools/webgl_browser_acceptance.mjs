@@ -612,21 +612,24 @@ if (!authenticatedRestoreState.authenticated || !authenticatedRestoreState.splas
 stageLog('Verified Google identity keeps the startup splash visible until the account save and essential city geometry are ready');
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
-  return Number(frame?.contentWindow?.__mshinStartupProfile?.playableWallTime || 0) > 0;
+  return Number(frame?.contentWindow?.__mshinStartupProfile?.cityVisibleWallTime || 0) > 0;
 }, null, { timeout: 45000, polling: 50 });
 const completedLoading = await gameFrame.evaluate(frame => ({
   complete: frame.contentWindow?.__mshinAuthenticatedLoadingComplete === true,
   splashRemoved: !frame.contentDocument?.getElementById('status'),
   pointerEvents: frame.style.pointerEvents,
+  cityVisibleWallTime: Number(frame.contentWindow?.__mshinStartupProfile?.cityVisibleWallTime || 0),
   playableWallTime: Number(frame.contentWindow?.__mshinStartupProfile?.playableWallTime || 0),
   authenticatedAt: Number(window.parent?.__mshinAuthenticatedAt || 0)
 }));
-if (!completedLoading.complete || !completedLoading.splashRemoved || !completedLoading.playableWallTime
+if (!completedLoading.complete || !completedLoading.splashRemoved || !completedLoading.cityVisibleWallTime
   || !completedLoading.authenticatedAt || completedLoading.pointerEvents !== 'auto') {
-  throw new Error('Authenticated profile restoration must reach a real playable city: ' + JSON.stringify(completedLoading));
+  throw new Error('Authenticated city restoration must reach a visible city before releasing the splash: ' + JSON.stringify(completedLoading));
 }
 const playToAuthenticatedCityMs = completedLoading.authenticatedAt - playClickedAt;
-const playToInteractiveMs = completedLoading.playableWallTime - playClickedAt;
+const playToInteractiveMs = completedLoading.playableWallTime > 0
+  ? completedLoading.playableWallTime - playClickedAt
+  : null;
 console.log('[StartupBenchmark] PLAY_TO_NONCE ' + JSON.stringify({ milliseconds: playToNonceMs }));
 console.log('[StartupBenchmark] PLAY_TO_GOOGLE_CHOOSER ' + JSON.stringify({ milliseconds: playToGoogleChooserMs }));
 console.log('[StartupBenchmark] PLAY_TO_AUTH_COMPLETE ' + JSON.stringify({ milliseconds: playToAuthCompleteMs }));
