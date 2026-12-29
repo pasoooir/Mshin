@@ -1089,7 +1089,7 @@ func _show_road_upgrade_confirmation(selected_cell: Vector2i, road_system) -> vo
 	add_child(road_upgrade_confirmation_layer)
 	var backdrop := ColorRect.new()
 	backdrop.name = "RoadUpgradeBackdrop"
-	backdrop.color = Color(0.015, 0.035, 0.055, 0.72)
+	backdrop.color = Color(0.015, 0.035, 0.055, 0.56)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	road_upgrade_confirmation_layer.add_child(backdrop)
