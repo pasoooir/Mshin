@@ -281,6 +281,7 @@ func _ready() -> void:
 		# without constructing renderer-backed facility geometry in this test.
 		aircraft_curve = facility_instance._make_flight_route()
 		var timer_test_aircraft := Node3D.new()
+		facility_instance.add_child(timer_test_aircraft)
 		aircraft_state = {"node": timer_test_aircraft, "curve": aircraft_curve, "elapsed": 82.0, "wait": 0.0, "wheels": []}
 		facility_instance._aircraft.append(aircraft_state)
 	else:
