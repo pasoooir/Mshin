@@ -106,7 +106,21 @@ func _fit_user_tower_to_campus(tower: Node3D) -> void:
 		if mesh_instance == null or mesh_instance.mesh == null:
 			continue
 		var relative_transform := tower_inverse * mesh_instance.global_transform
-		var mesh_bounds: AABB = _transform_aabb(mesh_instance.get_aabb(), relative_transform)
+		var local_bounds := mesh_instance.get_aabb()
+		var mesh_bounds: AABB = _transform_aabb(local_bounds, relative_transform)
+		var surface_materials: Array[String] = []
+		for surface_index in range(mesh_instance.mesh.get_surface_count()):
+			var surface_material := mesh_instance.mesh.surface_get_material(surface_index)
+			surface_materials.append(surface_material.resource_name if surface_material != null else "<none>")
+		print("[HighwayLandmarkDistrict][FBX_DIAGNOSTIC] mesh=%s class=%s local_bounds=%s campus_bounds=%s surfaces=%d materials=%s override=%s" % [
+			mesh_instance.name,
+			mesh_instance.mesh.get_class(),
+			str(local_bounds.size),
+			str(mesh_bounds.size),
+			mesh_instance.mesh.get_surface_count(),
+			str(surface_materials),
+			str(mesh_instance.material_override)
+		])
 		combined_bounds = mesh_bounds if not has_bounds else combined_bounds.merge(mesh_bounds)
 		has_bounds = true
 		mesh_count += 1

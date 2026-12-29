@@ -16,8 +16,6 @@ const HIGHWAY_CENTER_X := -85.0
 const HIGHWAY_CLEARANCE := 20.0
 const FOREST_BOUNDS := Rect2(-408.0, -310.0, 496.0, 620.0)
 const EDGE_FADE_WIDTH := 34.0
-# Keep the entire landmark paving/apron clear, including a 4 m canopy safety margin.
-const LANDMARK_VEGETATION_CLEAR_RECT := Rect2(-210.0, -57.0, 99.0, 122.0)
 
 var _materials: Dictionary = {}
 var _instances: Dictionary = {}
@@ -284,8 +282,6 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
     return result
 
 func _is_valid_locked_position(position: Vector3) -> bool:
-    if LANDMARK_VEGETATION_CLEAR_RECT.has_point(Vector2(position.x, position.z)):
-        return false
     if absf(position.x - HIGHWAY_CENTER_X) <= HIGHWAY_CLEARANCE:
         return false
     if _world.has_method("_coastline") and position.x >= float(_world.call("_coastline", position.z)) - BEACH_CLEARANCE:
