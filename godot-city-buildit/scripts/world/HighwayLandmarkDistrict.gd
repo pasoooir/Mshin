@@ -16,6 +16,7 @@ var _walkers: Array[Dictionary] = []
 var _flag_mesh: MeshInstance3D
 var _flag_phase := 0.0
 var _surface_noise := FastNoiseLite.new()
+var _surface_detail_noise := FastNoiseLite.new()
 var _surface_material_cache: Dictionary = {}
 
 static func build(parent: Node3D) -> Node3D:
@@ -107,30 +108,46 @@ func _mat(color: Color, roughness: float = 0.8, metallic: float = 0.0, emission:
 	# without network assets or expensive high-resolution image downloads.
 	const TEX_SIZE := 96
 	_surface_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	_surface_noise.frequency = 0.085
+	_surface_noise.seed = abs(cache_key.hash())
+	_surface_noise.frequency = 0.045 if metallic > 0.4 else (0.12 if roughness > 0.85 else 0.08)
+	_surface_detail_noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+	_surface_detail_noise.seed = abs(cache_key.hash()) + 73
+	_surface_detail_noise.frequency = 0.42
 	_surface_noise.fractal_type = FastNoiseLite.FRACTAL_FBM
 	_surface_noise.fractal_octaves = 3
 	var albedo := Image.create(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGBA8)
 	var normal := Image.create(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGBA8)
+	var roughness_map := Image.create(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGBA8)
 	var height_field: Array[float] = []
+	var detail_field: Array[float] = []
 	for y in range(TEX_SIZE):
 		for x in range(TEX_SIZE):
 			height_field.append(_surface_noise.get_noise_2d(float(x), float(y)))
+			detail_field.append(_surface_detail_noise.get_noise_2d(float(x), float(y)))
 	for y in range(TEX_SIZE):
 		for x in range(TEX_SIZE):
 			var index := y * TEX_SIZE + x
 			var h := height_field[index]
-			var grain := 0.88 + (h + 1.0) * 0.12
+			var detail := detail_field[index]
+			var grain := clampf(0.91 + h * 0.055 + detail * 0.035, 0.78, 1.08)
 			albedo.set_pixel(x, y, Color(grain, grain, grain, 1.0))
+			roughness_map.set_pixel(x, y, Color(clampf(roughness + h * 0.045 + detail * 0.025, 0.0, 1.0), 0.0, 0.0, 1.0)
 			var left_h: float = height_field[y * TEX_SIZE + maxi(x - 1, 0)]
 			var right_h: float = height_field[y * TEX_SIZE + mini(x + 1, TEX_SIZE - 1)]
 			var up_h: float = height_field[maxi(y - 1, 0) * TEX_SIZE + x]
 			var down_h: float = height_field[mini(y + 1, TEX_SIZE - 1) * TEX_SIZE + x]
-			normal.set_pixel(x, y, Color(0.5 - (right_h - left_h) * 0.18, 0.5 - (down_h - up_h) * 0.18, 1.0, 1.0))
+			var detail_left: float = detail_field[y * TEX_SIZE + maxi(x - 1, 0)]
+			var detail_right: float = detail_field[y * TEX_SIZE + mini(x + 1, TEX_SIZE - 1)]
+			var detail_up: float = detail_field[maxi(y - 1, 0) * TEX_SIZE + x]
+			var detail_down: float = detail_field[mini(y + 1, TEX_SIZE - 1) * TEX_SIZE + x]
+			var normal_x := 0.5 - (right_h - left_h) * 0.15 - (detail_right - detail_left) * 0.035
+			var normal_y := 0.5 - (down_h - up_h) * 0.15 - (detail_down - detail_up) * 0.035
+			normal.set_pixel(x, y, Color(normal_x, normal_y, 1.0, 1.0))
 	m.albedo_texture = ImageTexture.create_from_image(albedo)
 	m.normal_enabled = true
 	m.normal_texture = ImageTexture.create_from_image(normal)
-	m.normal_scale = 0.22
+	m.normal_scale = 0.24
+	m.roughness_texture = ImageTexture.create_from_image(roughness_map)
 	if emission != Color.BLACK:
 		m.emission_enabled = true
 		m.emission = emission
@@ -196,7 +213,8 @@ func _build_airport() -> void:
 	var dark := _mat(Color("#46545E"), 0.7)
 	_ground("AirportApron", AIRPORT_CENTER + Vector3(0, 0, 0), Vector2(106, 68), Color("#89928B"))
 	_box(self, "PassengerRunway", Vector3(100, 0.12, 13), AIRPORT_CENTER + Vector3(0, 0.19, -20), asphalt)
-	_box(self, "RunwayCenterline", Vector3(92, 0.018, 0.22), AIRPORT_CENTER + Vector3(0, 0.26, -20), white)
+	for dash in range(18):
+		_box(self, "RunwayCenterlineDash", Vector3(2.5, 0.018, 0.22), AIRPORT_CENTER + Vector3(-44.0 + float(dash) * 5.2, 0.26, -20), white)
 	for end_x in [-47.0, 47.0]:
 		_box(self, "RunwayThreshold", Vector3(1.6, 0.025, 9.5), AIRPORT_CENTER + Vector3(end_x, 0.27, -20), white)
 		for stripe in range(6):
