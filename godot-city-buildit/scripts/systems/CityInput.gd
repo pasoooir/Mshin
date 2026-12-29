@@ -1064,7 +1064,7 @@ func _cancel_pending_road() -> void:
 	road_confirmation_panel = null
 	_set_status("Road preview cancelled. No asphalt was saved.")
 
-func _show_road_upgrade_confirmation(selected_cell: Vector2i, road_system: Node) -> void:
+func _show_road_upgrade_confirmation(selected_cell: Vector2i, road_system) -> void:
 	var run: Array[Vector2i] = road_system.get_straight_road_run(selected_cell)
 	if run.is_empty():
 		var message := "Select a straight road section. Intersections and bends are protected junctions."
