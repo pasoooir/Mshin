@@ -266,7 +266,7 @@ func _build_airport() -> void:
 		_box(self, "AirportJetBridgeCollar", Vector3(3.2, 2.6, 1.0), AIRPORT_CENTER + Vector3(bridge_x, 3.0, 24.5), dark)
 		_cylinder(self, "AirportJetBridgeSupport", 0.16, 2.0, AIRPORT_CENTER + Vector3(bridge_x, 1.7, 16.0), dark, 8)
 	for i in range(4):
-		_box(self, "AirportTerminalRoofVent", Vector3(2.0, 0.8, 1.5), AIRPORT_CENTER + Vector3(-37.0 + float(i) * 9.0, 6.15, 27.0), steel if false else dark)
+		_box(self, "AirportTerminalRoofVent", Vector3(2.0, 0.8, 1.5), AIRPORT_CENTER + Vector3(-37.0 + float(i) * 9.0, 6.15, 27.0), dark)
 
 	_box(self, "AirportConcourse", Vector3(20, 3.5, 5), AIRPORT_CENTER + Vector3(-8, 2.1, 17), terminal)
 	# Compact control tower with glazed cab, mast and antenna.
