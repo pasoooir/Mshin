@@ -215,12 +215,12 @@ func _build_art_deco_landmark() -> void:
 	_batch_box(batches, "stone", Vector3(4.8, 4.0, 4.4), Vector3(0.25, 43.0, -0.2))
 	# Recessed dark glazing and bronze floor bands on each setback tier.
 	for tier in range(3):
-		var tier_y := [11.5, 25.5, 36.5][tier]
-		var tier_h := [15.0, 13.0, 9.0][tier]
-		var half_x := [6.4, 5.1, 3.75][tier]
-		var half_z := [5.4, 4.4, 3.25][tier]
+		var tier_y: float = [11.5, 25.5, 36.5][tier]
+		var tier_h: float = [15.0, 13.0, 9.0][tier]
+		var half_x: float = [6.4, 5.1, 3.75][tier]
+		var half_z: float = [5.4, 4.4, 3.25][tier]
 		for floor_index in range(1, int(tier_h / 2.7)):
-			var y := tier_y - tier_h * 0.5 + float(floor_index) * 2.7
+			var y: float = tier_y - tier_h * 0.5 + float(floor_index) * 2.7
 			_batch_box(batches, "bronze", Vector3(half_x * 2.0 + 0.15, 0.12, 0.18), Vector3(0.0, y, half_z + 0.04))
 			_batch_box(batches, "bronze", Vector3(0.18, 0.12, half_z * 2.0 + 0.15), Vector3(half_x + 0.04, y, 0.0))
 		_batch_box(batches, "glass", Vector3(half_x * 1.65, tier_h - 1.0, 0.08), Vector3(0.0, tier_y, half_z + 0.06))
