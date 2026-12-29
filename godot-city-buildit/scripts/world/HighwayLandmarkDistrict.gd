@@ -239,18 +239,30 @@ func _build_art_deco_landmark() -> void:
 	_batch_box(batches, "stone", Vector3(10.2, 13.0, 8.8), Vector3(-0.15, 25.5, -0.1))
 	_batch_box(batches, "stone", Vector3(7.5, 9.0, 6.5), Vector3(0.25, 36.5, -0.2))
 	_batch_box(batches, "stone", Vector3(4.8, 4.0, 4.4), Vector3(0.25, 43.0, -0.2))
-	# Recessed dark glazing and bronze floor bands on each setback tier.
+	# Recessed dark glazing and bronze floor bands on all four stepped tiers.
 	for tier in range(3):
 		var tier_y: float = [11.5, 25.5, 36.5][tier]
 		var tier_h: float = [15.0, 13.0, 9.0][tier]
 		var half_x: float = [6.4, 5.1, 3.75][tier]
 		var half_z: float = [5.4, 4.4, 3.25][tier]
-		for floor_index in range(1, int(tier_h / 2.7)):
-			var y: float = tier_y - tier_h * 0.5 + float(floor_index) * 2.7
+		var floor_count: int = maxi(1, int(tier_h / 2.7))
+		var column_count: int = [5, 4, 3][tier]
+		var pane_width: float = (half_x * 2.0 - 0.9) / float(column_count)
+		var pane_height: float = tier_h / float(floor_count) - 0.30
+		for floor_index in range(1, floor_count):
+			var y: float = tier_y - tier_h * 0.5 + float(floor_index) * (tier_h / float(floor_count))
 			_batch_box(batches, "bronze", Vector3(half_x * 2.0 + 0.15, 0.12, 0.18), Vector3(0.0, y, half_z + 0.04))
 			_batch_box(batches, "bronze", Vector3(0.18, 0.12, half_z * 2.0 + 0.15), Vector3(half_x + 0.04, y, 0.0))
-		_batch_box(batches, "glass", Vector3(half_x * 1.65, tier_h - 1.0, 0.08), Vector3(0.0, tier_y, half_z + 0.06))
-		_batch_box(batches, "glass", Vector3(0.08, tier_h - 1.0, half_z * 1.65), Vector3(half_x + 0.06, tier_y, 0.0))
+		for side in range(4):
+			var sign: float = 1.0 if side < 2 else -1.0
+			var front: bool = side % 2 == 0
+			for floor_index in range(floor_count):
+				var window_y: float = tier_y - tier_h * 0.5 + (float(floor_index) + 0.5) * (tier_h / float(floor_count))
+				for bay_index in range(column_count):
+					var offset: float = -half_x + 0.45 + (float(bay_index) + 0.5) * pane_width
+					var pane_size := Vector3(pane_width - 0.12, pane_height, 0.07) if front else Vector3(0.07, pane_height, pane_width - 0.12)
+					var pane_pos := Vector3(offset, window_y, sign * (half_z + 0.06)) if front else Vector3(sign * (half_x + 0.06), window_y, offset)
+					_batch_box(batches, "glass", pane_size, pane_pos)
 	# Art Deco fluting and stepped metal crown.
 	for x in [-5.8, -3.8, -1.9, 0.0, 1.9, 3.8, 5.8]:
 		_batch_box(batches, "bronze", Vector3(0.20, 18.0, 0.24), Vector3(x, 12.0, 5.55))
