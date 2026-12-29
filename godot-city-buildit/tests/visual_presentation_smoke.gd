@@ -250,9 +250,9 @@ func _ready() -> void:
 	var world_source_for_landmarks := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	for landmark_contract in [
 		"const TOWER_POSITIONS := [",
-		"Vector3(-174.0, 0.0, -13.0)",
-		"Vector3(-157.0, 0.0, 0.0)",
-		"Vector3(-174.0, 0.0, 13.0)",
+		"Vector3(-184.0, 0.0, -16.0)",
+		"Vector3(-164.0, 0.0, 0.0)",
+		"Vector3(-144.0, 0.0, 16.0)",
 		"func _build_manhattan_modern_tower()",
 		"func _build_art_deco_landmark()",
 		"func _build_sculptural_contemporary_tower()",
