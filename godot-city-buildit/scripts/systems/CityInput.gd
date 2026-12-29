@@ -33,6 +33,7 @@ var bulldoze_mode: bool = false
 var bulldoze_road_mode: bool = false
 var pending_bulldoze_building_id: String = ""
 var pending_road_confirmation: Array[Vector2i] = []
+var pending_road_upgrade_confirmation: Array[Vector2i] = []
 var road_confirmation_layer: CanvasLayer
 var road_confirmation_panel: PanelContainer
 var _drag_preview_test_road_added := false
@@ -498,9 +499,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if should_consume_blocked_world_input(event):
 			get_viewport().set_input_as_handled()
 		return
-	if not pending_road_confirmation.is_empty() and (event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventMouseMotion):
-		# Only the confirmation controls may interact while a road is awaiting approval.
-		get_viewport().set_input_as_handled()
+	if (not pending_road_confirmation.is_empty() or not pending_road_upgrade_confirmation.is_empty()) and (event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventMouseMotion):
+		# Let presses inside the visible confirmation panel reach its buttons; block world taps elsewhere.
+		var over_confirmation := false
+		if is_instance_valid(road_confirmation_panel):
+			var pointer_position: Vector2 = event.position
+			over_confirmation = road_confirmation_panel.get_global_rect().has_point(pointer_position)
+		if not over_confirmation:
+			get_viewport().set_input_as_handled()
 		return
 	if _has_building_detail_modal_open():
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_BACKSPACE]:
@@ -1034,6 +1040,103 @@ func _show_road_confirmation(route: Array[Vector2i]) -> void:
 	)
 	_set_status("Road preview: %d tiles. Confirm to save this asphalt, or Cancel to discard it." % pending_road_confirmation.size())
 
+func _show_road_upgrade_confirmation(selected_cell: Vector2i) -> void:
+	var roads := _road_system()
+	if roads == null:
+		return
+	var run: Array[Vector2i] = roads.get_road_upgrade_run(selected_cell)
+	var error: String = roads.get_road_upgrade_run_error(run)
+	if not error.is_empty():
+		_show_action_advisor("Road upgrade", error, "Choose an eligible connected straight road segment and check your balance.")
+		return
+	pending_road_upgrade_confirmation = run.duplicate()
+	if is_instance_valid(road_confirmation_layer):
+		road_confirmation_layer.queue_free()
+	road_confirmation_layer = CanvasLayer.new()
+	road_confirmation_layer.name = "RoadUpgradeConfirmationLayer"
+	road_confirmation_layer.layer = 126
+	add_child(road_confirmation_layer)
+	road_confirmation_panel = PanelContainer.new()
+	road_confirmation_panel.name = "RoadUpgradeConfirmationPanel"
+	road_confirmation_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.045, 0.095, 0.13, 0.98)
+	style.border_color = Color(0.35, 0.72, 0.88, 1.0)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(14)
+	style.content_margin_left = 16.0
+	style.content_margin_right = 16.0
+	style.content_margin_top = 12.0
+	style.content_margin_bottom = 12.0
+	road_confirmation_panel.add_theme_stylebox_override("panel", style)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 7)
+	road_confirmation_panel.add_child(content)
+	var level := roads.get_road_level(selected_cell)
+	var title := Label.new()
+	title.text = "UPGRADE ROAD  ·  LEVEL %d → %d" % [level, level + 1]
+	title.add_theme_font_size_override("font_size", 17)
+	content.add_child(title)
+	var detail := Label.new()
+	detail.text = "%d connected road tiles  |  %s" % [run.size(), roads.get_road_upgrade_run_payment_label(run)]
+	detail.add_theme_font_size_override("font_size", 14)
+	content.add_child(detail)
+	var benefit := Label.new()
+	benefit.text = _road_upgrade_benefit_text(level + 1)
+	benefit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	benefit.custom_minimum_size = Vector2(260, 34)
+	content.add_child(benefit)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	content.add_child(buttons)
+	var confirm := Button.new()
+	confirm.name = "ConfirmRoadUpgradeButton"
+	confirm.text = "✓  Confirm"
+	confirm.custom_minimum_size = Vector2(132, 46)
+	confirm.pressed.connect(_confirm_pending_road_upgrade)
+	buttons.add_child(confirm)
+	var cancel := Button.new()
+	cancel.name = "CancelRoadUpgradeButton"
+	cancel.text = "✕  Cancel"
+	cancel.custom_minimum_size = Vector2(112, 46)
+	cancel.pressed.connect(_cancel_pending_road_upgrade)
+	buttons.add_child(cancel)
+	road_confirmation_layer.add_child(road_confirmation_panel)
+	road_confirmation_panel.position = Vector2(
+		maxf(8.0, (get_viewport().get_visible_rect().size.x - 300.0) * 0.5),
+		maxf(8.0, get_viewport().get_visible_rect().size.y - 150.0)
+	)
+	_set_status("Review the road upgrade and confirm to spend currency, or cancel.")
+
+func _road_upgrade_benefit_text(level: int) -> String:
+	match level:
+		2: return "Capacity I: improved traffic flow and refreshed lane markings."
+		3: return "Capacity II: higher traffic throughput and clearer lane guidance."
+		_: return "Capacity III: maximum road throughput and premium lane markings."
+
+func _confirm_pending_road_upgrade() -> void:
+	if pending_road_upgrade_confirmation.is_empty():
+		return
+	var run := pending_road_upgrade_confirmation.duplicate()
+	pending_road_upgrade_confirmation.clear()
+	if is_instance_valid(road_confirmation_layer):
+		road_confirmation_layer.queue_free()
+	road_confirmation_layer = null
+	road_confirmation_panel = null
+	var roads := _road_system()
+	if roads != null and roads.upgrade_road_run(run):
+		_set_status("Upgraded %d road tiles to level %d." % [run.size(), roads.get_road_level(run[0])])
+	else:
+		_set_status("Road upgrade could not be completed. No road level was changed.")
+
+func _cancel_pending_road_upgrade() -> void:
+	pending_road_upgrade_confirmation.clear()
+	if is_instance_valid(road_confirmation_layer):
+		road_confirmation_layer.queue_free()
+	road_confirmation_layer = null
+	road_confirmation_panel = null
+	_set_status("Road upgrade cancelled. No currency was spent.")
+
 func _confirm_pending_road() -> void:
 	if pending_road_confirmation.is_empty():
 		return
@@ -1108,7 +1211,7 @@ func _cancel_all_road_strokes() -> void:
 	road_stroke_pending_samples.clear()
 
 func _handle_tap(screen_position: Vector2, touch_input: bool = false) -> void:
-	if not pending_road_confirmation.is_empty():
+	if not pending_road_confirmation.is_empty() or not pending_road_upgrade_confirmation.is_empty():
 		return
 	var placement_screen_position := _placement_screen_position(screen_position, touch_input) if touch_input and BuildManager.is_placing else screen_position
 	var world_position: Variant = _raycast_ground(placement_screen_position)
@@ -1128,12 +1231,7 @@ func _handle_tap(screen_position: Vector2, touch_input: bool = false) -> void:
 		_handle_bulldoze_cell(cell, road_system)
 		return
 	if road_system and road_system.is_road_upgrade_mode:
-		if road_system.upgrade_road(cell):
-			_set_status("Road upgraded to %s." % road_system.get_road_level_name(road_system.get_road_level(cell)))
-		else:
-			var reason: String = road_system.get_road_upgrade_error(cell)
-			var next_step := "Earn XP to reach the required Mayor Level." if reason.begins_with("Unlocks at City Level") else ("Earn or collect more Simoleons, then retry the road upgrade." if reason.begins_with("Not enough Simoleons") else ("Connect this road tile to the Gateway road network, then retry." if reason.contains("connected") else "Select an existing editable road tile and review its current upgrade level."))
-			_show_action_advisor("Road upgrade", reason, next_step)
+		_show_road_upgrade_confirmation(cell)
 		return
 	if road_system and road_system.is_road_mode:
 		if road_system.place_road(cell):
