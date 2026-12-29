@@ -246,56 +246,41 @@ func _ready() -> void:
 			return
 		tower_model.queue_free()
 	await get_tree().process_frame
+	var foliage_source := FileAccess.get_file_as_string("res://scripts/world/LockedLandFoliage.gd")
+	if not foliage_source.contains("const LANDMARK_VEGETATION_CLEAR_RECT := Rect2(-210.0, -57.0, 99.0, 122.0)") or not foliage_source.contains("LANDMARK_VEGETATION_CLEAR_RECT.has_point(Vector2(position.x, position.z))"):
+		push_error("[VisualPresentationSmoke] Locked-land trees, shrubs and grass must be excluded from the complete tower campus and apron.")
+		get_tree().quit(1)
+		return
 	var landmark_source := FileAccess.get_file_as_string("res://scripts/world/HighwayLandmarkDistrict.gd")
 	var world_source_for_landmarks := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	for landmark_contract in [
-		"const TOWER_POSITIONS := [",
-		"Vector3(-184.0, 0.0, -16.0)",
-		"Vector3(-164.0, 0.0, 0.0)",
-		"Vector3(-144.0, 0.0, 16.0)",
-		"func _build_manhattan_modern_tower()",
-		"func _build_art_deco_landmark()",
-		"func _build_sculptural_contemporary_tower()",
-		"func _batch_box(",
-		"func _finish_tower_batches(",
-		"func _make_pbr(",
+		'const USER_TOWER_MODEL := "res://tower/3d-model.fbx"',
+		"func _fit_user_tower_to_campus(",
+		'tower.name = "UserAuthoredTower"',
+		"func _transform_aabb(",
 		"BillboardEmissiveDisplay",
 		"BillboardSteelLeg_"
 	]:
 		if not landmark_source.contains(landmark_contract):
-			push_error("[VisualPresentationSmoke] New York landmark architecture contract is missing: " + landmark_contract)
+			push_error("[VisualPresentationSmoke] Owner-authored FBX landmark contract is missing: " + landmark_contract)
 			get_tree().quit(1)
 			return
-	# The system-generated landmark cluster has three individually authored
-	# footprints and an explicit Manhattan > Sculptural > Art Deco height order.
-	var expected_landmark_positions := [
-		Vector3(-184.0, 0.0, -16.0),
-		Vector3(-164.0, 0.0, 0.0),
-		Vector3(-144.0, 0.0, 16.0)
-	]
-	if HighwayLandmarkDistrictScript.TOWER_POSITIONS != expected_landmark_positions:
-		push_error("[VisualPresentationSmoke] Landmark cluster positions or compact staggered arrangement changed unexpectedly")
+	if not ResourceLoader.exists("res://tower/3d-model.fbx"):
+		push_error("[VisualPresentationSmoke] Uploaded tower FBX is missing from the project resources.")
 		get_tree().quit(1)
 		return
-	var landmark_heights: Array = HighwayLandmarkDistrictScript.TOWER_HEIGHT_TARGETS
-	if landmark_heights.size() != 3 or not (landmark_heights[0] > landmark_heights[2] and landmark_heights[2] > landmark_heights[1]):
-		push_error("[VisualPresentationSmoke] Landmark tower height hierarchy must be Manhattan > Sculptural > Art Deco")
-		get_tree().quit(1)
-		return
-	if absf(float(landmark_heights[1]) / float(landmark_heights[0]) - 0.72) > 0.01 or absf(float(landmark_heights[2]) / float(landmark_heights[0]) - 0.86) > 0.01:
-		push_error("[VisualPresentationSmoke] Landmark height proportions must target 100%, 72% and 86%")
-		get_tree().quit(1)
-		return
-	if landmark_source.contains("TOWER_SCENES") or landmark_source.contains("TOWER_SCALES") or landmark_source.contains("TOWER_Z_OFFSETS"):
-		push_error("[VisualPresentationSmoke] Legacy identical tower template and uniform-scale implementation must be removed")
-		get_tree().quit(1)
-		return
-	if landmark_source.contains("StylizedFoliageSystem") or landmark_source.contains("LandmarkLowPolyFoliage") or landmark_source.contains("_build_landscaping"):
-		push_error("[VisualPresentationSmoke] Landmark district must not generate vegetation meshes")
-		get_tree().quit(1)
-		return
+	for removed_builder in ["func _build_manhattan_modern_tower(", "func _build_art_deco_landmark(", "func _build_sculptural_contemporary_tower("]:
+		if landmark_source.contains(removed_builder):
+			push_error("[VisualPresentationSmoke] Procedural landmark tower builder remains: " + removed_builder)
+			get_tree().quit(1)
+			return
+	for removed_node_name in ["ManhattanModernTower", "ArtDecoLandmarkTower", "SculpturalContemporaryTower"]:
+		if landmark_source.contains('"' + removed_node_name + '"'):
+			push_error("[VisualPresentationSmoke] Legacy generated tower identity remains in the district script: " + removed_node_name)
+			get_tree().quit(1)
+			return
 	if not world_source_for_landmarks.contains('load("res://scripts/world/HighwayLandmarkDistrict.gd")') or not world_source_for_landmarks.contains('landmark_script.call("build", self)'):
-		push_error("[VisualPresentationSmoke] The landmark district must be lazy-loaded and integrated into the live world presentation")
+		push_error("[VisualPresentationSmoke] The landmark district must remain lazy-loaded in the live world.")
 		get_tree().quit(1)
 		return
 	var highway_west_clear_edge := HighwaySystemScript.HIGHWAY_CENTER_X - HighwaySystemScript.CARRIAGEWAY_OFFSET - HighwaySystemScript.CARRIAGEWAY_WIDTH * 0.5 - HighwaySystemScript.SHOULDER_WIDTH
@@ -305,7 +290,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	if HighwayLandmarkDistrictScript.DISTRICT_CENTER.x + 41.0 >= highway_west_clear_edge:
-		push_error("[VisualPresentationSmoke] Landmark campus must remain on the western side of the motorway")
+		push_error("[VisualPresentationSmoke] FBX landmark campus must remain on the western side of the motorway")
 		get_tree().quit(1)
 		return
 	# Every visible inland field must belong to the same expandable city domain.
