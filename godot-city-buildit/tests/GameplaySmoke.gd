@@ -4437,7 +4437,17 @@ func _test_build_menu_visibility() -> void:
 			if category_icon:
 				_check(category_icon.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Category PNG must not intercept touch drags before the button/scroll container.")
 	_check(hud.get_node_or_null("BottomActions") != null, "Permanent city actions are missing.")
-	_check(hud.get_node("BottomActions").visible, "Storage, City Needs, Trade and Save should be visible while no category is selected.")
+	_check(hud.get_node("BottomActions").visible, "City Needs, Trade, Regions, Achievements and Save should be visible while no category is selected.")
+	_check(hud.get_node_or_null("BottomActions/StorageAction") == null, "The duplicate bottom Storage icon must be removed after the top storage counter becomes interactive.")
+	var storage_stat_button := hud.find_child("StorageStatBar", true, false) as Button
+	_check(storage_stat_button != null, "The top storage capacity counter must be a clickable button.")
+	if storage_stat_button:
+		storage_stat_button.emit_signal("pressed")
+		await get_tree().process_frame
+		_check(is_instance_valid(hud.storage_overlay) and is_instance_valid(hud.storage_panel), "Tapping the top storage counter must open the real City Storage inventory panel.")
+		_check(hud.storage_panel.name == "CityStoragePanel", "The top storage counter must open the existing City Storage panel, not a placeholder.")
+		hud._close_storage_panel()
+		await get_tree().process_frame
 	_check(hud.find_child("CityNeedsAction", true, false) is Button, "City Needs must have a persistent HUD shortcut.")
 	var currency_stack := hud.find_child("TopRightCurrencies", true, false) as VBoxContainer
 	_check(currency_stack != null and currency_stack.get_child_count() == 3, "Top-right resources must be exactly three compact rows.")
