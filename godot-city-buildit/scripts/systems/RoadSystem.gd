@@ -1016,10 +1016,11 @@ func remove_road(grid_pos: Vector2i) -> bool:
 	return true
 
 func get_straight_road_run(grid_pos: Vector2i) -> Array[Vector2i]:
-	# Resolve one complete straight street section from the selected tile.
+	# Resolve one complete player-editable straight street section. System-seeded
+	# Gateway access is a hard boundary: it must neither be upgraded nor removed.
 	# Stop before a bend or branch so the perpendicular street remains intact.
 	var result: Array[Vector2i] = []
-	if not roads.has(grid_pos) or grid_pos == GATEWAY_ROAD_CELL:
+	if not roads.has(grid_pos) or grid_pos == GATEWAY_ROAD_CELL or is_system_seeded_gateway_entrance_cell(grid_pos):
 		return result
 	var has_horizontal := roads.has(grid_pos + DIR_LEFT) or roads.has(grid_pos + DIR_RIGHT)
 	var has_vertical := roads.has(grid_pos + DIR_UP) or roads.has(grid_pos + DIR_DOWN)
@@ -1036,7 +1037,7 @@ func get_straight_road_run(grid_pos: Vector2i) -> Array[Vector2i]:
 		var cursor := grid_pos
 		while true:
 			var next_cell: Vector2i = cursor + direction
-			if not roads.has(next_cell) or next_cell == GATEWAY_ROAD_CELL or seen.has(next_cell):
+			if not roads.has(next_cell) or next_cell == GATEWAY_ROAD_CELL or is_system_seeded_gateway_entrance_cell(next_cell) or seen.has(next_cell):
 				break
 			var perpendicular := Vector2i(-direction.y, direction.x)
 			if roads.has(next_cell + perpendicular) or roads.has(next_cell - perpendicular):
