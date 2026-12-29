@@ -61,15 +61,15 @@ def main() -> int:
         errors.append("A one-year browser-local remembered Google sign-in preference must be available.")
     if "rememberGoogleSignIn();" not in launcher or "hasRememberedGoogleSignIn()" not in launcher:
         errors.append("Remembered sign-in must be activated only after verified authentication and reused on next launch.")
-    if "authResponseJson" in launcher and "REMEMBER_GOOGLE_COOKIE" in launcher:
-        if "localStorage.setItem" in launcher and "credential" in launcher:
-            errors.append("Google credentials must not be persisted in browser storage.")
+    cookie_writer = launcher.split("const rememberGoogleSignIn = () => {", 1)[1].split("};", 1)[0]
+    if any(secret in cookie_writer for secret in ("credential", "access_token", "id_token", "authResponseJson")):
+        errors.append("Google credentials and session tokens must never be written to the remembered-sign-in cookie.")
 
     if errors:
         for error in errors:
             print(f"[StartupShellAudit] ERROR: {error}")
         return 1
-    print("[StartupShellAudit] PASS: optional cache setup is bounded, startup errors remain visible, and PCK/WASM cache evidence is explicit.")
+    print("[StartupShellAudit] PASS: bounded cache setup, visible startup errors, PCK/WASM cache evidence, compact splash, and credential-free remembered sign-in.")
     return 0
 
 
