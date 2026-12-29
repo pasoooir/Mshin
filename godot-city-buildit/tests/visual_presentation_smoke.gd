@@ -279,6 +279,15 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] The facility district must contain exactly one passenger aircraft node.")
 		get_tree().quit(1)
 		return
+	var geometry_report: Dictionary = facility_instance.get_facility_geometry_report()
+	if not geometry_report.violations.is_empty():
+		push_error("[VisualPresentationSmoke] Per-mesh facility AABB overlap: %s" % [geometry_report.violations])
+		get_tree().quit(1)
+		return
+	if geometry_report.counts.airport < 20 or geometry_report.counts.space < 15 or geometry_report.counts.military < 15:
+		push_error("[VisualPresentationSmoke] Per-facility mesh audit did not inspect enough geometry: %s" % [geometry_report.counts])
+		get_tree().quit(1)
+		return
 	var aircraft_curve: Curve3D = facility_instance._aircraft[0].curve
 	if aircraft_curve.get_baked_length() < 900.0:
 		push_error("[VisualPresentationSmoke] Passenger aircraft route does not cover a full city circuit.")
