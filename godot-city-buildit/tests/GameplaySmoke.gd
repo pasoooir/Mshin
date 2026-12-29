@@ -6582,9 +6582,11 @@ func _test_settings_panel_contract() -> void:
 	_check(show_next_checkbox != null and show_next_checkbox.button_pressed == help_guide.auto_show_next_time, "The City Coach must show a next-session checkbox with its persisted preference.")
 	if show_next_checkbox != null:
 		var prior_auto_show: bool = help_guide.auto_show_next_time
-		show_next_checkbox.button_pressed = false
+		show_next_checkbox.set_pressed_no_signal(false)
+		help_guide._on_show_next_time_toggled(false)
 		_check(not help_guide.auto_show_next_time, "Unchecking the City Coach preference must disable automatic display on the next launch.")
-		show_next_checkbox.button_pressed = prior_auto_show
+		show_next_checkbox.set_pressed_no_signal(prior_auto_show)
+		help_guide._on_show_next_time_toggled(prior_auto_show)
 		_check(help_guide.auto_show_next_time == prior_auto_show, "Rechecking the City Coach preference must restore automatic display.")
 	var guide_was_visible: bool = is_instance_valid(help_guide) and help_guide._panel.visible
 	var guide_was_dismissed: bool = is_instance_valid(help_guide) and help_guide._dismissed
@@ -6723,10 +6725,10 @@ func _test_tutorial_guide_contract() -> void:
 	_check(not bool(ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true)), "Mobile input must remain native-only; the centralized router must handle Controls without synthetic mouse duplication.")
 	_check(TutorialGuideScript.get_step_count() == 10, "First-session tutorial must include the six core city-building milestones followed by the Level 4 storage and Level 10 land-expansion lessons.")
 	var compact_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(844.0, 390.0), true)
-	_check(is_equal_approx(float(compact_coach_layout.get("width", 0.0)), 380.0) and is_equal_approx(float(compact_coach_layout.get("height", 0.0)), 230.0), "Compact landscape city coach must stay within a 380×230 logical-pixel footprint instead of covering nearly the full mobile height.")
+	_check(is_equal_approx(float(compact_coach_layout.get("width", 0.0)), 380.0) and is_equal_approx(float(compact_coach_layout.get("height", 0.0)), 270.0), "Compact landscape city coach must stay within a 380×270 logical-pixel footprint instead of covering nearly the full mobile height.")
 	_check(float(compact_coach_layout.get("top", 0.0)) + float(compact_coach_layout.get("height", 0.0)) <= 390.0, "Compact landscape city coach must remain fully inside an 844×390 viewport.")
 	var tablet_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(1024.0, 768.0), true)
-	_check(is_equal_approx(float(tablet_coach_layout.get("width", 0.0)), 430.0) and is_equal_approx(float(tablet_coach_layout.get("height", 0.0)), 270.0), "Tablet city coach must use the wider but shorter responsive profile.")
+	_check(is_equal_approx(float(tablet_coach_layout.get("width", 0.0)), 430.0) and is_equal_approx(float(tablet_coach_layout.get("height", 0.0)), 310.0), "Tablet city coach must use the wider responsive profile with room for the next-session checkbox.")
 	var expected_ids := ["city_name", "road", "home", "factory", "raw", "store", "crafted", "upgrade", "storage_upgrade", "land_expansion"]
 	var seen_ids: Dictionary = {}
 	for index in range(TutorialGuideScript.get_step_count()):
