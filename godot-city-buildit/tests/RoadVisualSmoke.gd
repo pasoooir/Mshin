@@ -562,6 +562,20 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] The real Upgrade Road catalog action did not activate upgrade mode.")
 		await _finish(1, scene, road_system)
 		return
+	# The preceding landmark captures move the test camera far from the city
+	# roads. Reframe the selected four-tile section so the actual world-space
+	# selection fill and perimeter are visible outside the confirmation panel.
+	camera_rig.pan_velocity = Vector2.ZERO
+	camera_rig.is_focus_animating = false
+	camera_rig.global_position = Vector3(8.0, 25.0, 0.0)
+	camera_rig.focus_target = camera_rig.global_position
+	camera_rig.current_zoom = 55.0
+	camera_rig.camera_pitch_degrees = 42.0
+	camera_rig.orbit_pivot.rotation_degrees.y = -45.0
+	camera_rig._update_camera_transform()
+	hud.visible = false
+	for _frame in range(6):
+		await get_tree().process_frame
 	city_input.call("_show_road_upgrade_confirmation", Vector2i(3, 0), road_system)
 	for _frame in range(3):
 		await get_tree().process_frame
