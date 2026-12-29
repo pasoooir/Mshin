@@ -375,7 +375,7 @@ func _animate_aircraft(delta: float) -> void:
 		for wheel in item.wheels:
 			wheel.rotation.z = float(item.elapsed) * (2.8 * ground_factor)
 		if progress >= 1.0:
-			plane.position = Vector3(-245.0, 1.9, -25.0)
+			plane.position = Vector3(-245.0, 1.3, -25.0)
 			plane.rotation = Vector3.ZERO
 			item.elapsed = 0.0
 			item.wait = 20.0
