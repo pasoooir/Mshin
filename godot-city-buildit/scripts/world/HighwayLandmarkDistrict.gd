@@ -112,26 +112,11 @@ func _fit_user_tower_to_campus(tower: Node3D) -> void:
 		var local_bounds := mesh_instance.get_aabb()
 		var mesh_bounds: AABB = _transform_aabb(local_bounds, relative_transform)
 		var surface_materials: Array[String] = []
-		var facade_palette: Array[Color] = [
-			Color("#7896A8"), Color("#34556D"), Color("#B8C7D0"),
-			Color("#506F84"), Color("#91AAB8"), Color("#263F52")
-		]
 		for surface_index in range(mesh_instance.mesh.get_surface_count()):
 			var surface_material := mesh_instance.mesh.surface_get_material(surface_index)
 			surface_materials.append(surface_material.resource_name if surface_material != null else "<none>")
-			# Preserve each imported surface/texture, but apply a deliberate
-			# glass-and-steel tint palette so the model does not render as a
-			# featureless white mass when its source materials lack texture maps.
-			var facade_material: StandardMaterial3D
-			var standard_material := surface_material as StandardMaterial3D
-			if standard_material != null:
-				facade_material = standard_material.duplicate() as StandardMaterial3D
-			else:
-				facade_material = StandardMaterial3D.new()
-			facade_material.albedo_color = facade_palette[surface_index % facade_palette.size()]
-			facade_material.metallic = 0.38
-			facade_material.roughness = 0.32
-			mesh_instance.set_surface_override_material(surface_index, facade_material)
+		# Preserve the uploaded FBX materials and textures exactly. No generated
+		# tint palette or surface overrides are applied to owner-authored geometry.
 		print("[HighwayLandmarkDistrict][FBX_DIAGNOSTIC] mesh=%s class=%s local_bounds=%s campus_bounds=%s surfaces=%d materials=%s override=%s" % [
 			mesh_instance.name,
 			mesh_instance.mesh.get_class(),
