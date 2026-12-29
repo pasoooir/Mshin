@@ -236,7 +236,7 @@ func _build_airport() -> void:
 	var glass := _mat(Color("#65A9C6"), 0.28, 0.22)
 	var terminal := _mat(Color("#D5D6D1"), 0.78)
 	var dark := _mat(Color("#46545E"), 0.7)
-	_ground("AirportApron", AIRPORT_CENTER + Vector3(0, 0, 0), Vector2(106, 68), Color("#89928B"))
+	_ground("AirportApron", AIRPORT_CENTER + Vector3(0, 0, 0), Vector2(106, 68), Color("#66736B"))
 	_box(self, "PassengerRunway", Vector3(100, 0.12, 24), AIRPORT_CENTER + Vector3(0, 0.19, -20), asphalt)
 	for dash in range(18):
 		_box(self, "RunwayCenterlineDash", Vector3(2.5, 0.018, 0.22), AIRPORT_CENTER + Vector3(-44.0 + float(dash) * 5.2, 0.26, -20), white)
@@ -392,12 +392,12 @@ func _animate_aircraft(delta: float) -> void:
 			item.wait = 20.0
 func _build_space_center() -> void:
 	var concrete := _mat(Color("#AEB5B5"), 0.88)
-	var white := _mat(Color("#E5E8E5"), 0.62)
+	var white := _mat(Color("#CFD5D3"), 0.62)
 	var steel := _mat(Color("#59666D"), 0.42, 0.72)
 	var glass := _mat(Color("#75AFC8"), 0.25, 0.2)
 	var dark := _mat(Color("#28333C"), 0.78)
 	var orange := _mat(Color("#D97835"), 0.62)
-	_ground("NASAResearchCampus", SPACE_CENTER, Vector2(55, 58), Color("#A2A9A0"))
+	_ground("NASAResearchCampus", SPACE_CENTER, Vector2(55, 58), Color("#707C77"))
 	_box(self, "NASAAssemblyBuilding", Vector3(19, 17, 16), SPACE_CENTER + Vector3(12, 8.5, -12), white)
 	_box(self, "AssemblyBuildingRoof", Vector3(20, 0.8, 17), SPACE_CENTER + Vector3(12, 17.4, -12), steel)
 	for i in range(5):
@@ -421,6 +421,7 @@ func _build_space_center() -> void:
 	var stack := Node3D.new()
 	stack.name = "NASAReusableShuttleStack"
 	stack.position = SPACE_CENTER + Vector3(-12, 11.0, 12)
+	stack.scale = Vector3.ONE * 1.22
 	add_child(stack)
 	_cylinder(stack, "ExternalFuelTank", 1.05, 16.0, Vector3(0, 0, 0), orange, 20)
 	_cylinder(stack, "SolidRocketBoosterLeft", 0.56, 15.0, Vector3(-1.55, -0.3, 0), white, 16)
@@ -454,13 +455,13 @@ func _build_space_center() -> void:
 	_box(self, "NASAInsigniaOrbit", Vector3(0.1, 0.12, 2.6), SPACE_CENTER + Vector3(22.0, 10.5, -20.3), white, Vector3(0, 0, 0.6))
 
 func _build_military_base() -> void:
-	var sand := _mat(Color("#B7B09B"), 0.95)
+	var sand := _mat(Color("#958D76"), 0.95)
 	var concrete := _mat(Color("#777F7A"), 0.9)
 	var olive := _mat(Color("#59664C"), 0.82)
 	var khaki := _mat(Color("#C1B58F"), 0.88)
 	var brass := _mat(Color("#C7A34B"), 0.36, 0.72)
 	var white := _mat(Color("#F1EDE0"), 0.78)
-	_ground("MilitaryParadeGround", BASE_CENTER, Vector2(54, 46), Color("#A6A08E"))
+	_ground("MilitaryParadeGround", BASE_CENTER, Vector2(54, 46), Color("#756F5F"))
 	_box(self, "ParadeSquare", Vector3(30, 0.14, 28), BASE_CENTER + Vector3(0, 0.18, 0), concrete)
 	_add_facility_light("MilitaryParadeNightLighting", BASE_CENTER + Vector3(0, 9.0, 0), Color("#E6D6B2"), 1.0, 32.0)
 	_box(self, "MilitaryBarracks", Vector3(22, 4.8, 8), BASE_CENTER + Vector3(0, 2.5, -23), sand)
@@ -500,8 +501,8 @@ func _build_military_base() -> void:
 	_flag_mesh.material_override = _make_flag_material()
 	add_child(_flag_mesh)
 	# Three saluting soldiers face the flag at attention.
-	for i in range(3):
-		_make_soldier("SalutingSoldier_%d" % i, BASE_CENTER + Vector3(-4.2 + i * 4.2, 0.18, 8), olive, khaki, brass, true)
+	for i in range(5):
+		_make_soldier("SalutingSoldier_%d" % i, BASE_CENTER + Vector3(-8.0 + i * 4.0, 0.18, 8), olive, khaki, brass, true)
 	# Guard posts, low perimeter wall and orderly lights.
 	for side in [-1.0, 1.0]:
 		_box(self, "MilitaryPerimeterWall", Vector3(0.7, 1.2, 40), BASE_CENTER + Vector3(side * 26, 0.65, 0), sand)
