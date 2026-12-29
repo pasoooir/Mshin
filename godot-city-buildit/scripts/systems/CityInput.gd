@@ -1047,7 +1047,9 @@ func _show_road_upgrade_confirmation(selected_cell: Vector2i) -> void:
 	var run: Array[Vector2i] = roads.get_road_upgrade_run(selected_cell)
 	var error: String = roads.get_road_upgrade_run_error(run)
 	if not error.is_empty():
-		_show_action_advisor("Road upgrade", error, "Choose an eligible connected straight road segment and check your balance.")
+		var reason: String = error
+		var next_step := "Earn XP to reach the required Mayor Level." if reason.begins_with("Unlocks at City Level") else ("Earn Simoleons or SimCash, then retry the road upgrade." if reason.begins_with("Not enough") or reason.begins_with("Insufficient") else "Choose an eligible connected straight road segment.")
+		_show_action_advisor("Road upgrade", reason, next_step)
 		return
 	pending_road_upgrade_confirmation = run.duplicate()
 	if is_instance_valid(road_confirmation_layer):
