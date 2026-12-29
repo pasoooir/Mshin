@@ -531,6 +531,136 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
+	# Exercise the real whole-section upgrade dialog against the four tiles
+	# committed above. The screenshot is taken from the production scene at
+	# the same 844x390 visual-acceptance viewport used for the published game.
+	var previous_city_level := GameManager.level
+	var previous_simoleons := EconomyManager.simoleons
+	var previous_sim_cash := EconomyManager.sim_cash
+	GameManager.level = 20
+	var upgrade_run: Array[Vector2i] = road_system.call("get_straight_road_run", Vector2i(3, 0))
+	if upgrade_run.size() != 4:
+		push_error("[RoadVisualSmoke] Selecting the middle of the new straight road must resolve all four player-built tiles; found %d." % upgrade_run.size())
+		await _finish(1, scene, road_system)
+		return
+	for cell in upgrade_run:
+		if int(road_system.call("get_road_level", cell)) != 1:
+			push_error("[RoadVisualSmoke] New road tile must begin at upgrade level 1.")
+			await _finish(1, scene, road_system)
+			return
+
+	# The real Road catalog handler must enter upgrade mode before the asphalt
+	# selection opens the modal. Keep the HUD hidden so the modal remains the
+	# only UI competing with the road highlight in this capture.
+	EconomyManager.simoleons = 100000
+	EconomyManager.sim_cash = 25
+	hud.call("_on_submenu_option", "road", "road_upgrade")
+	if not bool(road_system.get("is_road_upgrade_mode")):
+		push_error("[RoadVisualSmoke] The real Upgrade Road catalog action did not activate upgrade mode.")
+		await _finish(1, scene, road_system)
+		return
+	city_input.call("_show_road_upgrade_confirmation", Vector2i(3, 0), road_system)
+	for _frame in range(3):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var upgrade_panel := city_input.find_child("RoadUpgradeConfirmationPanel", true, false) as PanelContainer
+	var upgrade_confirm := city_input.find_child("ConfirmRoadUpgradeButton", true, false) as Button
+	var upgrade_cancel := city_input.find_child("CancelRoadUpgradeButton", true, false) as Button
+	var simoleons_quote: Dictionary = road_system.call("get_road_run_upgrade_quote", upgrade_run)
+	if upgrade_panel == null or upgrade_confirm == null or upgrade_cancel == null or not upgrade_confirm.visible or not upgrade_cancel.visible:
+		push_error("[RoadVisualSmoke] Whole-section road upgrade did not render its real confirmation panel and both actions.")
+		await _finish(1, scene, road_system)
+		return
+	if not bool(simoleons_quote.get("success", false)) or int(simoleons_quote.get("tile_count", 0)) != 4 or int(simoleons_quote.get("amount", 0)) != 1200 or str(simoleons_quote.get("currency", "")) != "simoleons":
+		push_error("[RoadVisualSmoke] Four-tile Simoleons quote is incorrect: %s" % str(simoleons_quote))
+		await _finish(1, scene, road_system)
+		return
+	if not await _capture("14-road-upgrade-confirmation.png"):
+		await _finish(1, scene, road_system)
+		return
+
+	# Cancel is a strict no-op: neither currency nor any road level may change.
+	upgrade_cancel.pressed.emit()
+	await get_tree().process_frame
+	if EconomyManager.simoleons != 100000 or EconomyManager.sim_cash != 25 or not city_input.pending_road_upgrade.is_empty():
+		push_error("[RoadVisualSmoke] Cancel charged currency or retained a pending road upgrade.")
+		await _finish(1, scene, road_system)
+		return
+	for cell in upgrade_run:
+		if int(road_system.call("get_road_level", cell)) != 1:
+			push_error("[RoadVisualSmoke] Cancel changed a selected road tile.")
+			await _finish(1, scene, road_system)
+			return
+
+	# If Simoleons cannot cover the full amount, the quote may use SimCash at
+	# the canonical 1:1000 exchange rate, but only after explicit confirmation.
+	EconomyManager.simoleons = 0
+	EconomyManager.sim_cash = 25
+	city_input.call("_show_road_upgrade_confirmation", Vector2i(3, 0), road_system)
+	for _frame in range(3):
+		await get_tree().process_frame
+	var simcash_quote: Dictionary = road_system.call("get_road_run_upgrade_quote", upgrade_run)
+	var simcash_price := city_input.find_child("RoadUpgradePrice", true, false) as Label
+	if not bool(simcash_quote.get("success", false)) or str(simcash_quote.get("currency", "")) != "sim_cash" or int(simcash_quote.get("amount", 0)) != 2 or simcash_price == null or not simcash_price.text.contains("SimCash"):
+		push_error("[RoadVisualSmoke] SimCash fallback quote or visible currency label is incorrect: %s" % str(simcash_quote))
+		await _finish(1, scene, road_system)
+		return
+	if not await _capture("15-road-upgrade-simcash-confirmation.png"):
+		await _finish(1, scene, road_system)
+		return
+	var simcash_cancel := city_input.find_child("CancelRoadUpgradeButton", true, false) as Button
+	if simcash_cancel == null:
+		push_error("[RoadVisualSmoke] SimCash confirmation is missing its Cancel button.")
+		await _finish(1, scene, road_system)
+		return
+	simcash_cancel.pressed.emit()
+	await get_tree().process_frame
+	if EconomyManager.simoleons != 0 or EconomyManager.sim_cash != 25:
+		push_error("[RoadVisualSmoke] Canceling a SimCash quote must not spend premium currency.")
+		await _finish(1, scene, road_system)
+		return
+
+	# Confirm the same four-tile section using Simoleons. Payment is charged
+	# once, all four levels advance together, and no partial section is allowed.
+	EconomyManager.simoleons = 100000
+	EconomyManager.sim_cash = 25
+	city_input.call("_show_road_upgrade_confirmation", Vector2i(3, 0), road_system)
+	for _frame in range(3):
+		await get_tree().process_frame
+	var final_confirm := city_input.find_child("ConfirmRoadUpgradeButton", true, false) as Button
+	if final_confirm == null:
+		push_error("[RoadVisualSmoke] Reopened road upgrade confirmation is missing its Confirm button.")
+		await _finish(1, scene, road_system)
+		return
+	final_confirm.pressed.emit()
+	for _frame in range(6):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if EconomyManager.simoleons != 98800 or EconomyManager.sim_cash != 25:
+		push_error("[RoadVisualSmoke] Confirm must charge exactly 1,200 Simoleons and leave SimCash unchanged.")
+		await _finish(1, scene, road_system)
+		return
+	for cell in upgrade_run:
+		if int(road_system.call("get_road_level", cell)) != 2:
+			push_error("[RoadVisualSmoke] Confirm did not upgrade every tile in the selected straight section.")
+			await _finish(1, scene, road_system)
+			return
+	if not await _capture("16-road-upgraded.png"):
+		await _finish(1, scene, road_system)
+		return
+
+	# Restore test-only state before the remaining unrelated world captures.
+	for cell in upgrade_run:
+		road_system.call("restore_road_level", cell, 1)
+	road_system.call("set_road_upgrade_mode", false)
+	GameManager.level = previous_city_level
+	GameManager.level_changed.emit(GameManager.level)
+	EconomyManager.simoleons = previous_simoleons
+	EconomyManager.sim_cash = previous_sim_cash
+	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
+	EconomyManager.sim_cash_changed.emit(EconomyManager.sim_cash)
+	await get_tree().process_frame
+
 	# The live scene must contain no rendered vegetation of any kind.
 	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
 	if world_presentation == null:
