@@ -320,7 +320,7 @@ func _add_road_preview_grid(cells: Array[Vector2i], valid: bool) -> void:
 	_road_preview_root.add_child(grid_instance)
 
 
-func _add_road_upgrade_highlight(cells: Array[Vector2i]) -> void:
+func _add_road_upgrade_highlight(cells: Array[Vector2i], valid: bool) -> void:
 	var fill_tool := SurfaceTool.new()
 	fill_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var border_tool := SurfaceTool.new()
@@ -386,7 +386,7 @@ func show_road_upgrade_selection(cells: Array[Vector2i], valid: bool = true) -> 
 		return
 	if not is_instance_valid(_road_preview_root):
 		return
-	_add_road_upgrade_highlight(_road_preview_cells)
+	_add_road_upgrade_highlight(_road_preview_cells, valid)
 	_road_preview_root.visible = not _road_preview_root.get_children().is_empty()
 
 
