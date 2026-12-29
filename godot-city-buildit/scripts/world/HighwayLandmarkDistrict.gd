@@ -243,6 +243,7 @@ func _build_airport() -> void:
 		for stripe in range(6):
 			_box(self, "ThresholdStripe", Vector3(0.65, 0.028, 0.8), AIRPORT_CENTER + Vector3(end_x * 0.92, 0.28, -24.2 + stripe * 1.65), white)
 	_box(self, "Taxiway", Vector3(70, 0.10, 7), AIRPORT_CENTER + Vector3(4, 0.18, 1), asphalt)
+	_box(self, "AirportTaxiwayHoldingPad", Vector3(28, 0.10, 12), Vector3(-237, 0.18, -31), asphalt)
 	_box(self, "Apron", Vector3(46, 0.10, 22), AIRPORT_CENTER + Vector3(-20, 0.18, 15), concrete)
 	# Dedicated passenger parking bays and pedestrian access behind the terminal.
 	_box(self, "AirportParkingSurface", Vector3(32, 0.07, 9), AIRPORT_CENTER + Vector3(-23, 0.22, 7.0), asphalt)
@@ -269,7 +270,7 @@ func _build_airport() -> void:
 		_box(self, "AircraftHangar", Vector3(11, 6.2, 12), AIRPORT_CENTER + Vector3(hx, 3.2, 4), terminal)
 		_box(self, "HangarDoor", Vector3(0.14, 4.8, 8.5), AIRPORT_CENTER + Vector3(hx - 5.58, 2.7, 4), dark)
 	# One passenger airliner follows a closed, continuous take-off/circuit/landing path.
-	_make_airliner("PassengerAircraft", AIRPORT_CENTER + Vector3(-47, 1.9, -20), 1.0, 0.0)
+	_make_airliner("PassengerAircraft", AIRPORT_CENTER + Vector3(-47, 1.3, -20), 1.0, 0.0)
 	# Runway edge lights, taxiway lamps and service vehicles.
 	for x in range(-48, 49, 8):
 		for z in [-27.8, -12.2]:
@@ -314,17 +315,18 @@ func _make_flight_route() -> Curve3D:
 	var route := Curve3D.new()
 	route.bake_interval = 1.5
 	var points := [
-		Vector3(-245, 1.9, -25), Vector3(-215, 1.9, -25), Vector3(-180, 1.9, -25),
-		Vector3(-148, 2.0, -25), Vector3(-132, 13, -38), Vector3(-112, 42, -82),
+		Vector3(-245, 1.3, -25), Vector3(-215, 1.3, -25), Vector3(-180, 1.3, -25),
+		Vector3(-148, 1.3, -25), Vector3(-132, 13, -38), Vector3(-112, 42, -82),
 		Vector3(-82, 72, -145), Vector3(0, 86, -220), Vector3(145, 84, -175),
 		Vector3(245, 78, -25), Vector3(185, 82, 145), Vector3(35, 88, 225),
 		Vector3(-125, 82, 190), Vector3(-235, 62, 80), Vector3(-220, 38, 5),
-		Vector3(-185, 14, -25), Vector3(-148, 2.0, -25), Vector3(-180, 1.9, -25),
-		Vector3(-215, 1.9, -25), Vector3(-245, 1.9, -25),
-		# Taxi turnaround after landing; the aircraft returns to the exact start pose.
-		Vector3(-250, 1.9, -32), Vector3(-245, 1.9, -39), Vector3(-232, 1.9, -39),
-		Vector3(-225, 1.9, -32), Vector3(-225, 1.9, -25), Vector3(-235, 1.9, -25),
-		Vector3(-250, 1.9, -25), Vector3(-245, 1.9, -25)
+		Vector3(-185, 14, -25), Vector3(-132, 7, -25), Vector3(-148, 1.3, -25), Vector3(-180, 1.3, -25),
+		Vector3(-215, 1.3, -25), Vector3(-245, 1.3, -25),
+		# Taxi off the west runway end, loop around the marked holding pad, and
+		# return to the runway threshold facing the takeoff direction.
+		Vector3(-248, 1.3, -31), Vector3(-245, 1.3, -37), Vector3(-232, 1.3, -37),
+		Vector3(-225, 1.3, -31), Vector3(-225, 1.3, -25), Vector3(-235, 1.3, -25),
+		Vector3(-248, 1.3, -25), Vector3(-245, 1.3, -25)
 	]
 	for index in range(points.size()):
 		var previous: Vector3 = points[maxi(index - 1, 0)]
