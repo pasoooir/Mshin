@@ -1818,10 +1818,13 @@ if bootstrap_source.find("mshin-login-ready") < bootstrap_source.find("StartupPr
 for contract in [
     'func _notify_web_login_gate(authenticated: bool) -> void:',
     '"mshin-authenticated" if authenticated else "mshin-auth-failed"',
-    "mshinCompleteAuthenticatedLoading",
 ]:
     if contract not in player_account_manager_source:
         errors.append(f"Google login gate callback is missing: {contract}")
+if "mshinCompleteAuthenticatedLoading" not in bootstrap_source:
+    errors.append("Authenticated loading must complete from GameBootstrap after the local city restore.")
+elif bootstrap_source.find("mshinCompleteAuthenticatedLoading") < bootstrap_source.find("SaveManager.load_game()") or bootstrap_source.find("mshinCompleteAuthenticatedLoading") < bootstrap_source.find("world_presentation.world_geometry_ready"):
+    errors.append("Authenticated loading must complete only after account save restoration and essential world geometry readiness.")
 for contract in [
     "window.parent.postMessage({",
     'type: "mshin-google-auth-request"',
