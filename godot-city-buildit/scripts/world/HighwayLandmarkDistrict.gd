@@ -68,42 +68,62 @@ func _build_towers() -> void:
 	if tower_scene == null:
 		push_error("[HighwayLandmarkDistrict] Could not import the owner-authored FBX: " + USER_TOWER_MODEL)
 		return
-	var tower := tower_scene.instantiate() as Node3D
-	if tower == null:
-		push_error("[HighwayLandmarkDistrict] FBX root must be a Node3D.")
+	var imported_model := tower_scene.instantiate() as Node3D
+	if imported_model == null:
+		push_error("[HighwayLandmarkDistrict] FBX scene root must be a Node3D.")
 		return
+	# Keep imported transforms intact beneath a dedicated normalization pivot.
+	var tower := Node3D.new()
 	tower.name = "UserAuthoredTower"
-	tower.position = Vector3.ZERO
 	add_child(tower)
+	imported_model.name = "ImportedFBXModel"
+	tower.add_child(imported_model)
 	_fit_user_tower_to_campus(tower)
+
+
+func _transform_aabb(source_bounds: AABB, transform: Transform3D) -> AABB:
+	var first_corner := transform * source_bounds.position
+	var result := AABB(first_corner, Vector3.ZERO)
+	for x_index in range(2):
+		for y_index in range(2):
+			for z_index in range(2):
+				var corner := source_bounds.position + Vector3(
+					source_bounds.size.x * float(x_index),
+					source_bounds.size.y * float(y_index),
+					source_bounds.size.z * float(z_index)
+				)
+				result = result.expand(transform * corner)
+	return result
 
 
 func _fit_user_tower_to_campus(tower: Node3D) -> void:
 	var combined_bounds := AABB()
 	var has_bounds := false
-	var district_inverse := global_transform.affine_inverse()
+	var tower_inverse := tower.global_transform.affine_inverse()
+	var mesh_count := 0
 	for candidate in tower.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := candidate as MeshInstance3D
 		if mesh_instance == null or mesh_instance.mesh == null:
 			continue
-		var relative_transform := district_inverse * mesh_instance.global_transform
-		var mesh_bounds := mesh_instance.get_aabb().transformed(relative_transform)
+		var relative_transform := tower_inverse * mesh_instance.global_transform
+		var mesh_bounds: AABB = _transform_aabb(mesh_instance.get_aabb(), relative_transform)
 		combined_bounds = mesh_bounds if not has_bounds else combined_bounds.merge(mesh_bounds)
 		has_bounds = true
+		mesh_count += 1
 	if not has_bounds or combined_bounds.size.y <= 0.01:
 		push_error("[HighwayLandmarkDistrict] The imported FBX contains no renderable 3D mesh geometry.")
 		tower.queue_free()
 		return
 	var scale_factor := USER_TOWER_TARGET_HEIGHT / combined_bounds.size.y
-	tower.scale *= scale_factor
 	var bounds_center := combined_bounds.position + combined_bounds.size * 0.5
+	tower.scale = Vector3.ONE * scale_factor
 	tower.position = Vector3(
 		DISTRICT_CENTER.x - bounds_center.x * scale_factor,
 		-combined_bounds.position.y * scale_factor,
 		DISTRICT_CENTER.z - bounds_center.z * scale_factor
 	)
 	print("[HighwayLandmarkDistrict] Owner FBX loaded: meshes=%d height=%.2fm scale=%.4f" % [
-		tower.find_children("*", "MeshInstance3D", true, false).size(),
+		mesh_count,
 		USER_TOWER_TARGET_HEIGHT,
 		scale_factor
 	])

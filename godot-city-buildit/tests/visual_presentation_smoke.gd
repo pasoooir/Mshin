@@ -248,6 +248,11 @@ func _ready() -> void:
 	await get_tree().process_frame
 	var landmark_source := FileAccess.get_file_as_string("res://scripts/world/HighwayLandmarkDistrict.gd")
 	var world_source_for_landmarks := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	var foliage_source := FileAccess.get_file_as_string("res://scripts/world/LockedLandFoliage.gd")
+	if not foliage_source.contains("const LANDMARK_VEGETATION_CLEAR_RECT := Rect2(-210.0, -57.0, 99.0, 122.0)") or not foliage_source.contains("LANDMARK_VEGETATION_CLEAR_RECT.has_point(Vector2(position.x, position.z))"):
+		push_error("[VisualPresentationSmoke] Locked-land trees, shrubs and grass must be excluded from the complete tower campus and apron.")
+		get_tree().quit(1)
+		return
 	if not landmark_source.contains('const USER_TOWER_MODEL := "res://tower/3d-model.fbx"') or not landmark_source.contains('func _fit_user_tower_to_campus(') or not landmark_source.contains('tower.name = "UserAuthoredTower"'):
 		push_error("[VisualPresentationSmoke] The uploaded owner-authored FBX must be the sole live landmark tower.")
 		get_tree().quit(1)

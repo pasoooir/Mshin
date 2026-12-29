@@ -601,7 +601,7 @@ func _run() -> void:
 		var mesh_instance := candidate as MeshInstance3D
 		if mesh_instance == null or mesh_instance.mesh == null:
 			continue
-		var mesh_bounds := mesh_instance.get_aabb().transformed(landmark_district.global_transform.affine_inverse() * mesh_instance.global_transform)
+		var mesh_bounds: AABB = _transform_aabb(mesh_instance.get_aabb(), landmark_district.global_transform.affine_inverse() * mesh_instance.global_transform)
 		tower_bounds = mesh_bounds if not has_tower_bounds else tower_bounds.merge(mesh_bounds)
 		has_tower_bounds = true
 	if not has_tower_bounds or tower_bounds.size.y < 68.0 or tower_bounds.size.y > 76.0:
@@ -781,3 +781,18 @@ func _count_white_marking_pixels(image: Image, polygon: PackedVector2Array) -> i
 				count += 1
 	return count
 
+
+
+func _transform_aabb(source_bounds: AABB, transform: Transform3D) -> AABB:
+	var first_corner := transform * source_bounds.position
+	var result := AABB(first_corner, Vector3.ZERO)
+	for x_index in range(2):
+		for y_index in range(2):
+			for z_index in range(2):
+				var corner := source_bounds.position + Vector3(
+					source_bounds.size.x * float(x_index),
+					source_bounds.size.y * float(y_index),
+					source_bounds.size.z * float(z_index)
+				)
+				result = result.expand(transform * corner)
+	return result
