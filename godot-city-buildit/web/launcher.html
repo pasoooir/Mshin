@@ -30,14 +30,17 @@
     #startup-splash[hidden] { display: none; }
     #startup-splash-image { position: absolute; inset: 0; width: 100%; height: 100%;
       object-fit: cover; object-position: center; }
-    .startup-progress-panel { position: relative; z-index: 1; width: min(760px, calc(100% - 32px));
-      margin: 0 16px max(26px, env(safe-area-inset-bottom)); padding: 18px 22px 16px;
-      border: 1px solid #ffffff45; border-radius: 18px; background: rgba(3, 15, 28, .82);
-      box-shadow: 0 12px 48px #0009; backdrop-filter: blur(8px); text-align: center; }
-    #startup-splash-title { margin: 0 0 6px; font-size: clamp(15px, 2.8vw, 21px); font-weight: 750; }
-    #startup-splash-detail { min-height: 20px; margin: 0 0 13px; color: #c5dce9; font-size: 12px; line-height: 1.5; }
-    .startup-progress-track { width: 100%; height: 13px; overflow: hidden; border: 1px solid #ffffffbd;
-      border-radius: 999px; background: rgba(20, 28, 38, .82); }
+    .startup-progress-panel { position: relative; z-index: 1; width: min(520px, calc(100% - 28px));
+      margin: 0 14px max(16px, env(safe-area-inset-bottom)); padding: 12px 16px 10px;
+      border: 1px solid rgba(255,255,255,.32); border-radius: 14px;
+      background: rgba(3, 15, 28, .56); box-shadow: 0 8px 26px rgba(0,0,0,.32);
+      backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); text-align: center; }
+    #startup-splash-title { margin: 0 0 4px; font-size: clamp(13px, 2vw, 17px); font-weight: 750; }
+    #startup-splash-detail { min-height: 16px; margin: 0 0 8px; color: #d3e4ed;
+      font-size: 11px; line-height: 1.35; }
+    .startup-progress-track { width: 100%; height: 8px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,.72); border-radius: 999px;
+      background: rgba(20, 28, 38, .62); }
     .startup-progress-fill { width: 0%; height: 100%; border-radius: inherit;
       background: linear-gradient(90deg, #1677ef, #28a5ff); transition: width .16s linear; }
     .startup-progress-track.indeterminate .startup-progress-fill { width: 32%; animation: loading-sweep 1.15s ease-in-out infinite; }
@@ -112,6 +115,18 @@
       let playStarted = false;
       let pendingGoogleChooser = false;
       let pendingAuthUnavailable = false;
+      // Remember only the user's preference on this browser. Never persist Google
+      // credentials, ID tokens, access tokens, or the Cloudflare session token here.
+      const REMEMBER_GOOGLE_COOKIE = 'mshin_remember_google';
+      const hasRememberedGoogleSignIn = () => document.cookie.split(';').some(part =>
+        part.trim() === REMEMBER_GOOGLE_COOKIE + '=1'
+      );
+      const rememberGoogleSignIn = () => {
+        document.cookie = REMEMBER_GOOGLE_COOKIE
+          + '=1; Max-Age=31536000; Path=/; SameSite=Lax; Secure';
+        window.__mshinAutoSelect = true;
+      };
+      window.__mshinAutoSelect = hasRememberedGoogleSignIn();
       let frame = null;
       let playPending = false;
       const immersiveGate = document.getElementById('immersive-gate');
@@ -573,7 +588,7 @@
             startupTrace('nonce_fetch_complete', { elapsedMs: Math.round(performance.now() - startedAt), status: response.status });
             activeGoogleNonce = nonce;
             if (!playStarted || activeGoogleNonce !== nonce) return;
-            const autoSelect = window.__mshinAutoSelect === true;
+            const autoSelect = window.__mshinAutoSelect === true || hasRememberedGoogleSignIn();
             window.google.accounts.id.initialize({
               client_id: GOOGLE_CLIENT_ID,
               nonce,
@@ -727,6 +742,9 @@
         }
         if (request.type === 'mshin-authenticated') {
           window.__mshinAuthenticated = true;
+          // Persist a browser-local auto-sign-in preference only after the Worker
+          // has verified the Google credential and the game confirms authentication.
+          rememberGoogleSignIn();
           // Identity is verified, but SaveManager and the restored city may
           // still be loading. Do not hide the top-level startup splash here.
           setStartupSplashMessage('Account verified. Restoring your city…');
@@ -762,6 +780,7 @@
         if (request.clientId !== GOOGLE_CLIENT_ID || typeof request.nonce !== 'string' || !/^[A-Za-z0-9_-]{40,60}$/.test(request.nonce)) return;
         if (activeGoogleNonce) finishGoogleSignIn(frame, activeGoogleNonce, null);
         const nonce = request.nonce;
+        const autoSelect = request.autoSelect === true || hasRememberedGoogleSignIn();
         activeGoogleNonce = nonce;
         try {
           await loadGoogleIdentity();
@@ -769,7 +788,7 @@
           window.google.accounts.id.initialize({
             client_id: GOOGLE_CLIENT_ID,
             nonce,
-            auto_select: request.autoSelect === true,
+            auto_select: autoSelect,
             use_fedcm_for_button: true,
             cancel_on_tap_outside: true,
             callback: response => {
@@ -777,7 +796,7 @@
               finishGoogleSignIn(frame, nonce, response && response.credential ? response.credential : null);
             }
           });
-          if (request.autoSelect === true) {
+          if (autoSelect) {
             // Some mobile browsers never deliver the One Tap moment callback.
             // Do not let that silent attempt hold the game at its 70% auth gate.
             silentPromptFallbackTimer = window.setTimeout(() => {
