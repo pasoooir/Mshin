@@ -112,26 +112,11 @@ func _fit_user_tower_to_campus(tower: Node3D) -> void:
 		var local_bounds := mesh_instance.get_aabb()
 		var mesh_bounds: AABB = _transform_aabb(local_bounds, relative_transform)
 		var surface_materials: Array[String] = []
-		var facade_palette: Array[Color] = [
-			Color("#7896A8"), Color("#34556D"), Color("#B8C7D0"),
-			Color("#506F84"), Color("#91AAB8"), Color("#263F52")
-		]
 		for surface_index in range(mesh_instance.mesh.get_surface_count()):
 			var surface_material := mesh_instance.mesh.surface_get_material(surface_index)
 			surface_materials.append(surface_material.resource_name if surface_material != null else "<none>")
-			# Preserve each imported surface/texture, but apply a deliberate
-			# glass-and-steel tint palette so the model does not render as a
-			# featureless white mass when its source materials lack texture maps.
-			var facade_material: StandardMaterial3D
-			var standard_material := surface_material as StandardMaterial3D
-			if standard_material != null:
-				facade_material = standard_material.duplicate() as StandardMaterial3D
-			else:
-				facade_material = StandardMaterial3D.new()
-			facade_material.albedo_color = facade_palette[surface_index % facade_palette.size()]
-			facade_material.metallic = 0.38
-			facade_material.roughness = 0.32
-			mesh_instance.set_surface_override_material(surface_index, facade_material)
+		# Preserve the uploaded FBX materials and textures exactly. No generated
+		# tint palette or surface overrides are applied to owner-authored geometry.
 		print("[HighwayLandmarkDistrict][FBX_DIAGNOSTIC] mesh=%s class=%s local_bounds=%s campus_bounds=%s surfaces=%d materials=%s override=%s" % [
 			mesh_instance.name,
 			mesh_instance.mesh.get_class(),
@@ -150,8 +135,12 @@ func _fit_user_tower_to_campus(tower: Node3D) -> void:
 		return
 	var scale_factor := USER_TOWER_TARGET_HEIGHT / combined_bounds.size.y
 	var bounds_center := combined_bounds.position + combined_bounds.size * 0.5
-	if combined_bounds.size.x * scale_factor > 60.0 or combined_bounds.size.z * scale_factor > 40.0:
-		push_error("[HighwayLandmarkDistrict] Corrected FBX orientation exceeds the reserved campus footprint after normalization: %s scale=%.4f" % [str(combined_bounds), scale_factor])
+	var fitted_width := combined_bounds.size.x * scale_factor
+	var fitted_depth := combined_bounds.size.z * scale_factor
+	# Keep the new owner FBX at its original proportions and fit it against
+	# the actual paved forecourt, rather than the previous model's smaller limits.
+	if fitted_width > 82.0 or fitted_depth > 112.0:
+		push_error("[HighwayLandmarkDistrict] Owner FBX exceeds the paved campus footprint after uniform normalization: width=%.2fm depth=%.2fm scale=%.4f" % [fitted_width, fitted_depth, scale_factor])
 		tower.queue_free()
 		return
 	tower.scale = Vector3.ONE * scale_factor
