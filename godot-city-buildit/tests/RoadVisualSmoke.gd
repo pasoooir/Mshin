@@ -465,6 +465,7 @@ func _run() -> void:
 	# already contains white markings.
 	var committed_white_vertices := 0
 	var committed_yellow_vertices := 0
+	var level_one_min_lateral := INF
 	for x in range(2, 6):
 		var tile_instance: Node3D = road_system.call("_create_road_mesh", Vector2i(x, 0))
 		if tile_instance is MeshInstance3D and tile_instance.mesh is ArrayMesh:
@@ -476,6 +477,8 @@ func _run() -> void:
 					continue
 				if tile_material == road_system.call("_get_white_marking_material"):
 					committed_white_vertices += tile_vertices.size()
+					for vertex in tile_vertices:
+						level_one_min_lateral = minf(level_one_min_lateral, absf(vertex.z))
 				elif tile_material == road_system.call("_get_yellow_marking_material"):
 					committed_yellow_vertices += tile_vertices.size()
 		tile_instance.free()
@@ -654,6 +657,7 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 	var upgraded_white_vertices := 0
+	var upgraded_min_lateral := INF
 	for cell in upgrade_run:
 		var upgraded_tile: Node3D = road_system.call("_create_road_mesh", cell)
 		if upgraded_tile is MeshInstance3D and upgraded_tile.mesh is ArrayMesh:
@@ -663,9 +667,11 @@ func _run() -> void:
 					var upgraded_vertices: Variant = upgraded_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX]
 					if upgraded_vertices is PackedVector3Array:
 						upgraded_white_vertices += upgraded_vertices.size()
+						for vertex in upgraded_vertices:
+							upgraded_min_lateral = minf(upgraded_min_lateral, absf(vertex.z))
 		upgraded_tile.free()
-	if upgraded_white_vertices <= level_one_white_vertices:
-		push_error("[RoadVisualSmoke] Level 2 upgrade did not add its expected lane-guidance marking geometry.")
+	if upgraded_white_vertices <= 0 or upgraded_min_lateral <= level_one_min_lateral + 0.10:
+		push_error("[RoadVisualSmoke] Level 2 upgrade did not shift lane-guidance marking geometry from the Level 1 centerline.")
 		await _finish(1, scene, road_system)
 		return
 	var service_alert_close := hud.find_child("ServiceWarningsClose", true, false) as Button
