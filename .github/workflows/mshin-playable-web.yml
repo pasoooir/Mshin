@@ -164,21 +164,6 @@ jobs:
           if grep -Fq "__GAME_BUILD__" "$GITHUB_WORKSPACE/site/index.html"; then exit 1; fi
           touch "$GITHUB_WORKSPACE/site/.nojekyll"
 
-      - name: Verify mobile landscape WebGL launch and touch controls in Chromium
-        timeout-minutes: 30
-        run: |
-          # Bound package/browser setup as well as the test itself: network
-          # stalls must not leave the mobile visual gate running indefinitely.
-          timeout 120s npm install --no-save playwright
-          # GitHub-hosted runners already include Chromium's shared system libraries.
-          # Avoid apt-based --with-deps: transient Ubuntu mirror outages must not
-          # block the browser smoke test after the game has already exported.
-          timeout 120s npx playwright install chromium
-          python3 -m http.server 4173 --directory site >/tmp/mshin-web-server.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID || true' EXIT
-          mkdir -p artifacts/visual-acceptance
-          timeout --signal=TERM --kill-after=20s 1740s node godot-city-buildit/tools/webgl_browser_acceptance.mjs
       - name: Render and verify a player-built asphalt road
         timeout-minutes: 5
         env:
@@ -195,7 +180,35 @@ jobs:
           test -s artifacts/visual-acceptance/06-road-committed.png
           test -s artifacts/visual-acceptance/07-landmark-clear-campus.png
           test -s artifacts/visual-acceptance/08-landmark-clear-campus-clean.png
+          test -s artifacts/visual-acceptance/09-landmark-new-york-cluster.png
 
+      - name: Upload landmark skyline captures for early visual review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mshin-landmark-visual-acceptance-${{ github.sha }}
+          path: |
+            artifacts/visual-acceptance/07-landmark-clear-campus.png
+            artifacts/visual-acceptance/08-landmark-clear-campus-clean.png
+            artifacts/visual-acceptance/09-landmark-new-york-cluster.png
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Verify mobile landscape WebGL launch and touch controls in Chromium
+        timeout-minutes: 30
+        run: |
+          # Bound package/browser setup as well as the test itself: network
+          # stalls must not leave the mobile visual gate running indefinitely.
+          timeout 120s npm install --no-save playwright
+          # GitHub-hosted runners already include Chromium's shared system libraries.
+          # Avoid apt-based --with-deps: transient Ubuntu mirror outages must not
+          # block the browser smoke test after the game has already exported.
+          timeout 120s npx playwright install chromium
+          python3 -m http.server 4173 --directory site >/tmp/mshin-web-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID || true' EXIT
+          mkdir -p artifacts/visual-acceptance
+          timeout --signal=TERM --kill-after=20s 1740s node godot-city-buildit/tools/webgl_browser_acceptance.mjs
       - name: Profile three independent cold and warm WebGL startup runs
         timeout-minutes: 15
         run: |
