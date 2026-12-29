@@ -231,8 +231,8 @@ func _build_art_deco_landmark() -> void:
 	_batch_box(batches, "bronze", Vector3(6.4, 0.38, 5.6), Vector3(0.25, 42.4, -0.2))
 	_batch_box(batches, "stone", Vector3(4.6, 0.42, 4.2), Vector3(0.25, 44.0, -0.2))
 	_batch_box(batches, "bronze", Vector3(2.5, 0.30, 2.3), Vector3(0.25, 45.0, -0.2))
-	_batch_box(batches, "bronze", Vector3(0.28, 5.0, 0.28), Vector3(0.25, 47.6, -0.2))
-	_batch_box(batches, "dark", Vector3(0.12, 3.0, 0.12), Vector3(0.25, 50.8, -0.2))
+	_batch_box(batches, "bronze", Vector3(0.28, 8.5, 0.28), Vector3(0.25, 49.35, -0.2))
+	_batch_box(batches, "dark", Vector3(0.12, 3.0, 0.12), Vector3(0.25, 55.3, -0.2))
 	_batch_box(batches, "stone", Vector3(14.5, 0.55, 12.5), Vector3(0.0, 0.30, 0.0))
 	_finish_tower_batches(root, batches)
 
@@ -274,7 +274,7 @@ func _build_sculptural_contemporary_tower() -> void:
 	_batch_box(batches, "silver", Vector3(0.36, 20.0, 0.36), Vector3(-4.6, 40.0, 5.0), Vector3(deg_to_rad(-11.0), 0.0, deg_to_rad(8.0)))
 	_batch_box(batches, "silver", Vector3(8.2, 0.38, 7.6), Vector3(-1.3, 54.2, -1.0))
 	_batch_box(batches, "glass", Vector3(5.8, 3.2, 5.5), Vector3(-1.3, 56.0, -1.0))
-	_batch_box(batches, "silver", Vector3(0.18, 2.8, 0.18), Vector3(-1.3, 59.0, -1.0))
+	_batch_box(batches, "silver", Vector3(0.18, 3.4, 0.18), Vector3(-1.3, 66.0, -1.0))
 	_batch_box(batches, "stone", Vector3(15.5, 0.55, 13.5), Vector3(0.0, 0.30, 0.0))
 	_finish_tower_batches(root, batches)
 
