@@ -364,9 +364,9 @@ func get_road_upgrade_run(grid_pos: Vector2i) -> Array[Vector2i]:
 		var cursor: Vector2i = grid_pos + direction
 		var guard := 0
 		while roads.has(cursor) and get_road_level(cursor) == level and guard < 512:
+			result.append(cursor)
 			if _road_neighbor_count(cursor) != 2:
 				break
-			result.append(cursor)
 			cursor += direction
 			guard += 1
 	return result
@@ -390,7 +390,7 @@ func get_road_upgrade_run_error(cells: Array[Vector2i]) -> String:
 		return "Economy service is unavailable."
 	if bool(economy.call("can_afford", total_cost)):
 		return ""
-	var rate := maxi(1, int(economy.get("SIMCASH_TO_SIMOLEONS_RATE")))
+	var rate := maxi(1, int(CityRules.MSHIN_SIMCASH_TO_SIMOLEONS_RATE))
 	var cash_cost := int(ceil(float(total_cost) / float(rate)))
 	if int(economy.get("sim_cash")) >= cash_cost:
 		return ""
