@@ -242,7 +242,11 @@ func _make_flight_route() -> Curve3D:
 		Vector3(245, 78, -25), Vector3(185, 82, 145), Vector3(35, 88, 225),
 		Vector3(-125, 82, 190), Vector3(-235, 62, 80), Vector3(-220, 38, 5),
 		Vector3(-185, 14, -25), Vector3(-148, 2.0, -25), Vector3(-180, 1.9, -25),
-		Vector3(-215, 1.9, -25), Vector3(-245, 1.9, -25)
+		Vector3(-215, 1.9, -25), Vector3(-245, 1.9, -25),
+		# Taxi turnaround after landing; the aircraft returns to the exact start pose.
+		Vector3(-250, 1.9, -32), Vector3(-245, 1.9, -39), Vector3(-232, 1.9, -39),
+		Vector3(-225, 1.9, -32), Vector3(-225, 1.9, -25), Vector3(-235, 1.9, -25),
+		Vector3(-250, 1.9, -25), Vector3(-245, 1.9, -25)
 	]
 	for index in range(points.size()):
 		var previous: Vector3 = points[maxi(index - 1, 0)]
@@ -287,7 +291,7 @@ func _animate_aircraft(delta: float) -> void:
 		for wheel in item.wheels:
 			wheel.rotation.z = float(item.elapsed) * (2.8 * ground_factor)
 		if progress >= 1.0:
-			plane.position = Vector3(-225.0, 1.9, -25.0)
+			plane.position = Vector3(-245.0, 1.9, -25.0)
 			plane.rotation = Vector3.ZERO
 			item.elapsed = 0.0
 			item.wait = 20.0
