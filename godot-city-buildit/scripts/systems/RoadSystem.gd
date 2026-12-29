@@ -320,6 +320,64 @@ func _add_road_preview_grid(cells: Array[Vector2i], valid: bool) -> void:
 	_road_preview_root.add_child(grid_instance)
 
 
+func _add_road_upgrade_highlight(cells: Array[Vector2i]) -> void:
+	var fill_tool := SurfaceTool.new()
+	fill_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var border_tool := SurfaceTool.new()
+	border_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var carriageway_width := PlacementGeometry.ASPHALT_WIDTH - 2.0 * SIDEWALK_CLEAR_WIDTH - 2.0 * CURB_WIDTH
+	const FILL_Y: float = 0.20
+	const BORDER_Y: float = 0.25
+	const BORDER_WIDTH: float = 0.10
+	for cell in cells:
+		var cell_center := Vector3(float(cell.x) * GRID_SIZE + GRID_HALF, 0.0, float(cell.y) * GRID_SIZE + GRID_HALF)
+		var connections := get_road_connections(cell)
+		var horizontal := connections.has(DIR_LEFT) or connections.has(DIR_RIGHT)
+		var vertical := connections.has(DIR_UP) or connections.has(DIR_DOWN)
+		if horizontal:
+			_append_top_quad(fill_tool, Vector2i.ZERO, cell_center + Vector3(0.0, FILL_Y, 0.0), Vector3(GRID_SIZE - 0.12, 0.008, carriageway_width - 0.14))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(0.0, BORDER_Y, -carriageway_width * 0.5), Vector3(GRID_SIZE, 0.008, BORDER_WIDTH))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(0.0, BORDER_Y, carriageway_width * 0.5), Vector3(GRID_SIZE, 0.008, BORDER_WIDTH))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(-GRID_HALF + BORDER_WIDTH * 0.5, BORDER_Y, 0.0), Vector3(BORDER_WIDTH, 0.008, carriageway_width))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(GRID_HALF - BORDER_WIDTH * 0.5, BORDER_Y, 0.0), Vector3(BORDER_WIDTH, 0.008, carriageway_width))
+		else:
+			# A road with no horizontal neighbor is vertical; this also provides
+			# a deterministic orientation for a one-tile connected section.
+			_append_top_quad(fill_tool, Vector2i.ZERO, cell_center + Vector3(0.0, FILL_Y, 0.0), Vector3(carriageway_width - 0.14, 0.008, GRID_SIZE - 0.12))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(-carriageway_width * 0.5, BORDER_Y, 0.0), Vector3(BORDER_WIDTH, 0.008, GRID_SIZE))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(carriageway_width * 0.5, BORDER_Y, 0.0), Vector3(BORDER_WIDTH, 0.008, GRID_SIZE))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(0.0, BORDER_Y, -GRID_HALF + BORDER_WIDTH * 0.5), Vector3(carriageway_width, 0.008, BORDER_WIDTH))
+			_append_top_quad(border_tool, Vector2i.ZERO, cell_center + Vector3(0.0, BORDER_Y, GRID_HALF - BORDER_WIDTH * 0.5), Vector3(carriageway_width, 0.008, BORDER_WIDTH))
+	var fill_mesh := fill_tool.commit()
+	if fill_mesh.get_surface_count() > 0:
+		var fill_material := StandardMaterial3D.new()
+		fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fill_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		fill_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		fill_material.albedo_color = Color(0.08, 0.62, 1.0, 0.24)
+		var fill_instance := MeshInstance3D.new()
+		fill_instance.name = "RoadUpgradeSelectionFill"
+		fill_instance.mesh = fill_mesh
+		fill_instance.material_override = fill_material
+		fill_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_road_preview_root.add_child(fill_instance)
+	var border_mesh := border_tool.commit()
+	if border_mesh.get_surface_count() > 0:
+		var border_material := StandardMaterial3D.new()
+		border_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		border_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		border_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		border_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		border_material.albedo_color = Color(1.0, 0.76, 0.16, 0.98)
+		var border_instance := MeshInstance3D.new()
+		border_instance.name = "RoadUpgradeSelectionBorder"
+		border_instance.mesh = border_mesh
+		border_instance.material_override = border_material
+		border_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_road_preview_root.add_child(border_instance)
+
+
 func show_road_upgrade_selection(cells: Array[Vector2i], valid: bool = true) -> void:
 	clear_road_preview()
 	for cell in cells:
@@ -329,8 +387,8 @@ func show_road_upgrade_selection(cells: Array[Vector2i], valid: bool = true) -> 
 		return
 	if not is_instance_valid(_road_preview_root):
 		return
-	_road_preview_root.visible = true
-	_add_road_preview_grid(_road_preview_cells, valid)
+	_add_road_upgrade_highlight(_road_preview_cells)
+	_road_preview_root.visible = not _road_preview_root.get_children().is_empty()
 
 
 func get_road_level(grid_pos: Vector2i) -> int:
