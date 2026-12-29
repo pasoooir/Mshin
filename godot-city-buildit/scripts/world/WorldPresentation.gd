@@ -28,7 +28,7 @@ var _permanent_highway_centerline := PackedVector3Array()
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
-const LANDMARK_CLEAR_RECT := Rect2(-210.0, -57.0, 99.0, 122.0)
+const LANDMARK_CLEAR_RECT := Rect2(-254.0, -101.0, 132.0, 185.0)
 
 # Cover the complete mobile pan/zoom envelope with continuous terrain.
 # The old 238 x 288 m patch was narrower than the 844x390 overview frustum,
@@ -905,7 +905,7 @@ func _is_build_overlay_active() -> bool:
 
 
 func _build_highway_landmark_district() -> void:
-	# Load the owner's FBX landmark only after the city is visible.
+	# Build the compact airport, NASA shuttle campus and military parade ground after the city is visible.
 	var landmark_script := load("res://scripts/world/HighwayLandmarkDistrict.gd") as Script
 	if landmark_script == null:
 		push_warning("[WorldPresentation] Highway landmark district script could not be loaded.")

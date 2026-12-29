@@ -544,8 +544,8 @@ func _run() -> void:
 				await _finish(1, scene, road_system)
 				return
 
-	# Aim the real game camera at the tower campus and export a full viewport
-	# capture so the vegetation-free landmark scene can be inspected.
+	# Aim the real game camera at the three new campuses and export a full viewport
+	# capture so the airport, shuttle launch pad and parade ground can be inspected.
 	camera_rig.pan_velocity = Vector2.ZERO
 	camera_rig.is_focus_animating = false
 	camera_rig.global_position = Vector3(-164.0, 25.0, 4.0)
@@ -558,7 +558,7 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("07-landmark-clear-campus.png"):
+	if not await _capture("07-special-facilities.png"):
 		await _finish(1, scene, road_system)
 		return
 
@@ -575,52 +575,47 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("08-landmark-clear-campus-clean.png"):
+	if not await _capture("08-special-facilities-clean.png"):
 		await _finish(1, scene, road_system)
 		return
 
-	# Verify the single owner-authored FBX tower is loaded and rendered.
+	# Verify all three procedural campuses are actually instantiated in the live game.
 	var landmark_district := world_presentation.get_node_or_null("HighwayLandmarkDistrict") as Node3D
 	if landmark_district == null:
-		push_error("[RoadVisualSmoke] The live highway landmark district is missing.")
+		push_error("[RoadVisualSmoke] Procedural special-facilities district is missing.")
 		await _finish(1, scene, road_system)
 		return
-	var tower_root := landmark_district.get_node_or_null("UserAuthoredTower") as Node3D
-	if tower_root == null:
-		push_error("[RoadVisualSmoke] The owner-authored FBX tower was not instantiated.")
-		await _finish(1, scene, road_system)
-		return
-	var tower_meshes := tower_root.find_children("*", "MeshInstance3D", true, false)
-	if tower_meshes.is_empty():
-		push_error("[RoadVisualSmoke] The imported FBX has no renderable MeshInstance3D nodes.")
-		await _finish(1, scene, road_system)
-		return
-	var tower_bounds := AABB()
-	var has_tower_bounds := false
-	for candidate in tower_meshes:
-		var mesh_instance := candidate as MeshInstance3D
-		if mesh_instance == null or mesh_instance.mesh == null:
-			continue
-		var mesh_bounds: AABB = _transform_aabb(mesh_instance.get_aabb(), landmark_district.global_transform.affine_inverse() * mesh_instance.global_transform)
-		tower_bounds = mesh_bounds if not has_tower_bounds else tower_bounds.merge(mesh_bounds)
-		has_tower_bounds = true
-	if not has_tower_bounds or tower_bounds.size.y < 68.0 or tower_bounds.size.y > 76.0 or tower_bounds.size.x > 82.0 or tower_bounds.size.z > 112.0:
-		push_error("[RoadVisualSmoke] Imported FBX tower bounds are invalid for the paved campus after uniform normalization: %s." % str(tower_bounds))
-		await _finish(1, scene, road_system)
-		return
-	for removed_tower_name in ["ManhattanModernTower", "ArtDecoLandmarkTower", "SculpturalContemporaryTower"]:
-		if landmark_district.get_node_or_null(removed_tower_name) != null:
-			push_error("[RoadVisualSmoke] Removed procedural tower still exists: " + removed_tower_name)
+	for required_node in ["PassengerRunway", "TerminalMain", "NASAReusableShuttleStack", "LaunchTowerFrame", "NationalFlagPole", "CeremonialFlagCloth", "SalutingSoldier_0", "LandingPassengerJet", "DepartingPassengerJet"]:
+		if landmark_district.get_node_or_null(required_node) == null:
+			push_error("[RoadVisualSmoke] Required procedural facility component is missing: " + required_node)
 			await _finish(1, scene, road_system)
 			return
-	print("[RoadVisualSmoke] Owner FBX tower PASS: meshes=%d bounds=%s." % [tower_meshes.size(), str(tower_bounds)])
+	if landmark_district.find_children("AirportPedestrian_*", "Node3D", true, false).size() < 6 or landmark_district.find_children("SpaceCenterVisitor_*", "Node3D", true, false).size() < 6:
+		push_error("[RoadVisualSmoke] Airport and NASA campus must both contain moving pedestrian crowds.")
+		await _finish(1, scene, road_system)
+		return
+	if landmark_district.find_children("SalutingSoldier_*", "Node3D", true, false).size() != 3:
+		push_error("[RoadVisualSmoke] Military parade ground must contain three saluting soldiers.")
+		await _finish(1, scene, road_system)
+		return
+	var landing_jet := landmark_district.get_node("LandingPassengerJet") as Node3D
+	var departing_jet := landmark_district.get_node("DepartingPassengerJet") as Node3D
+	var landing_start := landing_jet.position
+	var departing_start := departing_jet.position
+	for _frame in range(90):
+		await get_tree().process_frame
+	if landing_jet.position.distance_to(landing_start) < 0.2 or departing_jet.position.distance_to(departing_start) < 0.2:
+		push_error("[RoadVisualSmoke] Passenger aircraft must visibly animate along opposite runway directions.")
+		await _finish(1, scene, road_system)
+		return
+	print("[RoadVisualSmoke] Procedural airport, animated landing/takeoff aircraft, NASA shuttle pad, pedestrians and military salute PASS.")
 	camera_rig.current_zoom = 105.0
 	camera_rig.orbit_pivot.rotation_degrees.y = -32.0
 	camera_rig._update_camera_transform()
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("09-landmark-owner-fbx.png"):
+	if not await _capture("09-special-facilities.png"):
 		await _finish(1, scene, road_system)
 		return
 

@@ -247,26 +247,32 @@ func _ready() -> void:
 		tower_model.queue_free()
 	await get_tree().process_frame
 	var foliage_source := FileAccess.get_file_as_string("res://scripts/world/LockedLandFoliage.gd")
-	if not foliage_source.contains("const LANDMARK_VEGETATION_CLEAR_RECT := Rect2(-210.0, -57.0, 99.0, 122.0)") or not foliage_source.contains("LANDMARK_VEGETATION_CLEAR_RECT.has_point(Vector2(position.x, position.z))"):
-		push_error("[VisualPresentationSmoke] Locked-land trees, shrubs and grass must be excluded from the complete tower campus and apron.")
+	if not foliage_source.contains("const FACILITY_CLEAR_RECTS: Array[Rect2]") or not foliage_source.contains("facility_rect.has_point(Vector2(position.x, position.z))"):
+		push_error("[VisualPresentationSmoke] Locked-land vegetation must be excluded only from the actual facility aprons; meadow grass must remain between them.")
 		get_tree().quit(1)
 		return
 	var landmark_source := FileAccess.get_file_as_string("res://scripts/world/HighwayLandmarkDistrict.gd")
 	var world_source_for_landmarks := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	for landmark_contract in [
-		'const USER_TOWER_MODEL := "res://tower/3d-model.fbx"',
-		"func _fit_user_tower_to_campus(",
-		'tower.name = "UserAuthoredTower"',
-		"func _transform_aabb(",
-		"BillboardEmissiveDisplay",
-		"BillboardSteelLeg_"
+	for facility_contract in [
+		"func _build_airport()",
+		"func _build_space_center()",
+		"func _build_military_base()",
+		"func _make_airliner(",
+		"func _animate_aircraft(",
+		"func _make_soldier(",
+		"func _animate_people(",
+		"NASAReusableShuttleStack",
+		"NationalFlagPole",
+		"SalutingSoldier_",
+		"LandingPassengerJet",
+		"DepartingPassengerJet"
 	]:
-		if not landmark_source.contains(landmark_contract):
-			push_error("[VisualPresentationSmoke] Owner-authored FBX landmark contract is missing: " + landmark_contract)
+		if not landmark_source.contains(facility_contract):
+			push_error("[VisualPresentationSmoke] Procedural facility feature is missing: " + facility_contract)
 			get_tree().quit(1)
 			return
-	if not ResourceLoader.exists("res://tower/3d-model.fbx"):
-		push_error("[VisualPresentationSmoke] Uploaded tower FBX is missing from the project resources.")
+	if landmark_source.contains("res://tower/3d-model.fbx") or landmark_source.contains("res://assets/3d/tower/Radio_Antenna_01.glb"):
+		push_error("[VisualPresentationSmoke] Previous owner-uploaded tower asset must be completely removed from the live facility builder.")
 		get_tree().quit(1)
 		return
 	for removed_builder in ["func _build_manhattan_modern_tower(", "func _build_art_deco_landmark(", "func _build_sculptural_contemporary_tower("]:
@@ -280,17 +286,17 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 	if not world_source_for_landmarks.contains('load("res://scripts/world/HighwayLandmarkDistrict.gd")') or not world_source_for_landmarks.contains('landmark_script.call("build", self)'):
-		push_error("[VisualPresentationSmoke] The landmark district must remain lazy-loaded in the live world.")
+		push_error("[VisualPresentationSmoke] The procedural facility district must remain lazy-loaded in the live world.")
 		get_tree().quit(1)
 		return
 	var highway_west_clear_edge := HighwaySystemScript.HIGHWAY_CENTER_X - HighwaySystemScript.CARRIAGEWAY_OFFSET - HighwaySystemScript.CARRIAGEWAY_WIDTH * 0.5 - HighwaySystemScript.SHOULDER_WIDTH
-	var billboard_east_edge := HighwayLandmarkDistrictScript.BILLBOARD_POSITION.x + 1.6
-	if billboard_east_edge >= highway_west_clear_edge:
-		push_error("[VisualPresentationSmoke] Billboard foundation must remain outside the motorway shoulder and safety edge")
+	var facility_east_edge := HighwayLandmarkDistrictScript.SPACE_CENTER.x + 28.0
+	if facility_east_edge >= highway_west_clear_edge:
+		push_error("[VisualPresentationSmoke] Procedural facilities must remain outside the motorway shoulder and safety edge")
 		get_tree().quit(1)
 		return
-	if HighwayLandmarkDistrictScript.DISTRICT_CENTER.x + 41.0 >= highway_west_clear_edge:
-		push_error("[VisualPresentationSmoke] FBX landmark campus must remain on the western side of the motorway")
+	if HighwayLandmarkDistrictScript.AIRPORT_CENTER.x + 53.0 >= highway_west_clear_edge:
+		push_error("[VisualPresentationSmoke] Airport campus must remain on the western side of the motorway")
 		get_tree().quit(1)
 		return
 	# Every visible inland field must belong to the same expandable city domain.
