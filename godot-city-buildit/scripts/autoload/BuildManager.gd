@@ -1,5 +1,9 @@
 extends Node
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and bool(account_manager.get("is_admin"))
+
 signal building_placed(building_data: Dictionary)
 signal building_removed(building_id: String)
 signal construction_started(building_id: String)
@@ -226,10 +230,10 @@ func get_population_build_lock_reason(type_id: String) -> String:
 	return ""
 
 func can_build_another_factory() -> bool:
-	return PlayerAccountManager.is_admin or factory_count < LevelProgression.get_factory_limit_for_level(GameManager.level)
+	return _is_admin_session() or factory_count < LevelProgression.get_factory_limit_for_level(GameManager.level)
 
 func can_build_factory_type(type_id: String) -> bool:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return building_types.has(type_id)
 	if not building_types.has(type_id):
 		return false
@@ -242,7 +246,7 @@ func get_factory_type_population_requirement(type_id: String) -> int:
 	return int(building_types.get(type_id, {}).get("population_required", 0))
 
 func get_factory_build_lock_reason(type_id: String) -> String:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return "" if building_types.has(type_id) else "Unknown factory type."
 	if not building_types.has(type_id):
 		return "Unknown factory type."
@@ -269,7 +273,7 @@ func get_available_buildings(category: String = "") -> Array:
 		var definition: Dictionary = building_types[key]
 		if bool(definition.get("legacy_only", false)):
 			continue
-		if (PlayerAccountManager.is_admin or int(definition.get("level", 1)) <= GameManager.level) and (category == "" or definition.get("category", "") == category):
+		if (_is_admin_session() or int(definition.get("level", 1)) <= GameManager.level) and (category == "" or definition.get("category", "") == category):
 			# Keep factory tiers visible while locked; eligibility is shown separately.
 			result.append(key)
 	return result
@@ -282,7 +286,7 @@ func is_initial_road_required() -> bool:
 func get_building_selection_blocker(type_id: String) -> Dictionary:
 	if not building_types.has(type_id):
 		return {"reason": "This building is not present in the current catalog.", "next_step": "Refresh the city catalog or report this missing building definition."}
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return {}
 	if is_initial_road_required():
 		return {"reason": "Build and confirm your first road from the highway entrance before placing buildings.", "next_step": "Open Roads, choose Build Road, draw a connected route, then Confirm."}
