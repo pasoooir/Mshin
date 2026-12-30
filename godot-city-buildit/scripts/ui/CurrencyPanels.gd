@@ -490,7 +490,7 @@ func _purchase_store_slot(component: ProductionComponent, cost: int) -> void:
 	if not _is_admin_session() and component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS:
 		_show_currency_advisor("Commercial queue", "This store already has the maximum %d queue slots." % ProductionComponent.MAX_STORE_QUEUE_SLOTS, "Collect finished products or use the existing queue slots.")
 		return
-	if cost <= 0:
+	if cost <= 0 and not _is_admin_session():
 		_show_currency_advisor("Commercial queue", "A verified SimCash price is not configured for another queue slot.", "Do not spend currency until the store queue price is verified.")
 		return
 	if not _is_admin_session() and EconomyManager.sim_cash < cost:
