@@ -358,6 +358,43 @@ const clearCameraAcceptanceFlags = (url, keep = []) => {
   return url;
 };
 
+const reloadGameFrameWithRealPlayerAuth = async url => {
+  stageLog('real-player reload: navigating actual game iframe');
+  await page.evaluate(() => {
+    window.__mshinAuthenticated = false;
+    window.__mshinLoginReadyMessageReceived = false;
+    if (window.__mshinGoogleBridgeDiagnostics) {
+      window.__mshinGoogleBridgeDiagnostics.mockButtonClicked = false;
+      window.__mshinGoogleBridgeDiagnostics.mockCallbackReturned = false;
+    }
+  });
+  await gameFrame.evaluate((frame, src) => { frame.src = src; }, url);
+  await page.waitForFunction(() => {
+    const frame = document.getElementById('game-frame');
+    const childWindow = frame?.contentWindow;
+    const track = frame?.contentDocument?.getElementById('progress-track');
+    return typeof childWindow?.mshinCompleteAuthenticatedLoading === 'function'
+      && track?.getAttribute('aria-valuenow') === '70';
+  }, null, { timeout: 90000, polling: 100 });
+  await page.waitForFunction(() => {
+    const overlay = document.getElementById('mshin-google-signin-overlay');
+    const button = document.querySelector('#mshin-google-render-button button');
+    return window.__mshinLoginReadyMessageReceived === true && overlay && button;
+  }, null, { timeout: 90000, polling: 100 });
+  await page.locator('#mshin-google-render-button button').click({ timeout: 15000 });
+  await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.mockCallbackReturned === true, null, {
+    timeout: 15000,
+    polling: 50
+  });
+  await page.waitForFunction(() => {
+    const frame = document.getElementById('game-frame');
+    return window.__mshinAuthenticated === true
+      && frame?.contentWindow?.__mshinAuthenticatedLoadingComplete === true
+      && !frame?.contentDocument?.getElementById('status');
+  }, null, { timeout: 90000, polling: 100 });
+  stageLog('real-player reload: actual mock Google auth, private profile restore and city render completed');
+};
+
 const reloadGameFrameWithSyntheticAuth = async url => {
   const nextUrl = new URL(url);
   const activeCameraFlags = CAMERA_ACCEPTANCE_FLAGS.filter(flag => nextUrl.searchParams.get(flag) === '1');
@@ -1955,7 +1992,7 @@ if (realPlayerProfiles.length > 0) {
     const cityUrl = clearCameraAcceptanceFlags(currentGameUrl);
     cityUrl.searchParams.set('real_player_city', '1');
     cityUrl.searchParams.set('player_index', String(index + 1));
-    await reloadGameFrameWithSyntheticAuth(cityUrl.toString());
+    await reloadGameFrameWithRealPlayerAuth(cityUrl.toString());
     await page.waitForTimeout(1200);
     const captureName = 'real-player-city-' + String(index + 1).padStart(2, '0') + '.png';
     await page.frameLocator('#game-frame').locator('canvas').screenshot({
