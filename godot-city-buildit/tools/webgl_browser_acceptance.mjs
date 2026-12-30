@@ -1,8 +1,24 @@
 import { chromium } from 'playwright';
-import { writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 const acceptanceStartedAt = Date.now();
 const stageLog = label => console.log('[acceptance timing +' + ((Date.now() - acceptanceStartedAt) / 1000).toFixed(1) + 's] ' + label);
 let stage5StressProfileEnabled = false;
+let activeRealPlayerProfile = null;
+const realPlayerProfiles = [];
+const privatePlayerDataDir = process.env.MSHIN_PLAYER_DATA_DIR || '';
+if (privatePlayerDataDir) {
+  const playerFiles = (await readdir(path.join(privatePlayerDataDir, 'players'))).filter(name => name.endsWith('.json')).sort();
+  for (const name of playerFiles) {
+    const profile = JSON.parse(await readFile(path.join(privatePlayerDataDir, 'players', name), 'utf8'));
+    if (!profile || !Number.isInteger(Number(profile.user_id)) || !profile.game_state || typeof profile.game_state !== 'object') {
+      throw new Error('Invalid private player profile fixture: ' + name);
+    }
+    realPlayerProfiles.push(profile);
+  }
+  if (realPlayerProfiles.length === 0) throw new Error('No private real-player city snapshots were found.');
+  stageLog('loaded ' + realPlayerProfiles.length + ' private player snapshots for read-only WebGL audit');
+}
 const buildStage5StressGameState = () => {
   const roads = new Map();
   const addRoad = (x, y) => roads.set(x + ':' + y, [x, y, 1]);
@@ -242,7 +258,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
       status: 200,
       contentType: 'application/json',
       headers: corsHeaders,
-      body: JSON.stringify({ user_id: stage5StressProfileEnabled ? 100002 : 100001, access_token: 'synthetic-mshin-test-token', token_type: 'Bearer', expires_in: 86400 })
+      body: JSON.stringify({ user_id: activeRealPlayerProfile ? Number(activeRealPlayerProfile.user_id) : (stage5StressProfileEnabled ? 100002 : 100001), access_token: 'synthetic-mshin-test-token', token_type: 'Bearer', expires_in: 86400 })
     });
     googleAuthResponseAt = Date.now();
     markGoogleAuthResponseSeen();
@@ -256,7 +272,16 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
       status: 200,
       contentType: 'application/json',
       headers: corsHeaders,
-      body: JSON.stringify({
+      body: JSON.stringify(activeRealPlayerProfile ? {
+        schema_version: 1,
+        user_id: Number(activeRealPlayerProfile.user_id),
+        revision: Number(activeRealPlayerProfile.revision || 0),
+        created_at: activeRealPlayerProfile.created_at || '2026-12-28T00:00:00.000Z',
+        updated_at: activeRealPlayerProfile.updated_at || '2026-12-28T00:00:00.000Z',
+        market_account: activeRealPlayerProfile.market_account || null,
+        city_name: activeRealPlayerProfile.game_state?.game?.city_name || '',
+        game_state: activeRealPlayerProfile.game_state
+      } : {
         schema_version: 1,
         user_id: stage5StressProfileEnabled ? 100002 : 100001,
         revision: 0,
@@ -1920,6 +1945,69 @@ if (foliageChangedPixels < 8) {
   }));
 }
 stageLog('locked-land foliage cluster and three wind-sway frames verified');
+
+const realPlayerCityAcceptance = [];
+if (realPlayerProfiles.length > 0) {
+  stageLog('beginning one-by-one private real-player WebGL city restores');
+  for (let index = 0; index < realPlayerProfiles.length; index++) {
+    activeRealPlayerProfile = realPlayerProfiles[index];
+    const cityUrl = new URL('http://127.0.0.1:4173/');
+    cityUrl.searchParams.set('real_player_city', '1');
+    cityUrl.searchParams.set('player_index', String(index + 1));
+    await reloadGameFrameWithSyntheticAuth(cityUrl.toString());
+    await page.waitForTimeout(1200);
+    const captureName = 'real-player-city-' + String(index + 1).padStart(2, '0') + '.png';
+    await page.frameLocator('#game-frame').locator('canvas').screenshot({
+      path: 'artifacts/visual-acceptance/' + captureName,
+      timeout: 90000
+    });
+    const pixels = await gameFrame.evaluate(frame => {
+      const canvas = frame.contentDocument?.querySelector('canvas');
+      if (!canvas) throw new Error('Real-player city WebGL canvas is missing.');
+      const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+      if (!gl) throw new Error('Real-player city WebGL context is unavailable.');
+      const rgba = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+      let luminance = 0;
+      let nearBlack = 0;
+      let samples = 0;
+      for (let y = Math.floor(canvas.height * 0.06); y < canvas.height * 0.94; y += 3) {
+        for (let x = Math.floor(canvas.width * 0.06); x < canvas.width * 0.94; x += 3) {
+          const offset = (y * canvas.width + x) * 4;
+          const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
+          luminance += value;
+          if (value < 9) nearBlack++;
+          samples++;
+        }
+      }
+      return {
+        canvas_width: canvas.width,
+        canvas_height: canvas.height,
+        mean_luminance: luminance / Math.max(1, samples),
+        near_black_ratio: nearBlack / Math.max(1, samples),
+        sampled_pixels: samples
+      };
+    });
+    const expected = activeRealPlayerProfile.game_state;
+    const roads = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital']?.roads || expected.roads || [];
+    const buildings = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital']?.buildings || expected.buildings || [];
+    const passed = pixels.mean_luminance >= 7 && pixels.near_black_ratio <= 0.72;
+    const result = {
+      player_index: index + 1,
+      game_level: Number(expected.game?.level || 1),
+      expected_roads: roads.length,
+      expected_buildings: buildings.length,
+      pixels,
+      screenshot: captureName,
+      status: passed ? 'passed' : 'failed'
+    };
+    realPlayerCityAcceptance.push(result);
+    console.log('[RealPlayerCityWebGLAudit] ' + JSON.stringify(result));
+    if (!passed) throw new Error('Real-player WebGL city rendered effectively black for player index ' + (index + 1) + ': ' + JSON.stringify(pixels));
+  }
+  activeRealPlayerProfile = null;
+  stageLog('all ' + realPlayerCityAcceptance.length + ' private real-player cities rendered without a black viewport');
+}
 
 await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   build: process.env.GITHUB_SHA,
