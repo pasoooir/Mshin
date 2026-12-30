@@ -251,13 +251,9 @@ page.on('console', message => {
           realPlayerStageDiagnostics.push(record);
           const screenshotStages = new Set([
             'game.bootstrap', 'blackworld.after_startup_intro',
-            'save.restore_land_expansion', 'save.restore_roads',
-            'save.restore_buildings', 'save.restore_region_world',
-            'blackworld.save_weather_apply', 'blackworld.save_services_recalculate',
-            'blackworld.save_tutorial_state', 'blackworld.save_graphics_settings',
-            'blackworld.save_final_city_signals', 'blackworld.after_authenticated_profile_restore'
+            'auth.private_profile_apply', 'save.json_parse', 'save.restore_land_expansion'
           ]);
-          if (screenshotStages.has(stageInfo.stage) || String(stageInfo.stage).startsWith('save.restore_building.')) {
+          if (screenshotStages.has(stageInfo.stage)) {
             const stageFile = 'real-player-stage-' + stageInfo.stage.replace(/[^a-z0-9_-]/gi, '-') + '.png';
             await page.frameLocator('#game-frame').locator('canvas').screenshot({
               path: 'artifacts/visual-acceptance/' + stageFile,
