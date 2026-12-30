@@ -433,11 +433,11 @@ func _add_expansion_item_shop() -> void:
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_child(_label(str(definition.get("name", item_id)), 14, Color.WHITE))
-		info.add_child(_label("Owned: %d · 24 SimCash each" % StorageManager.get_count(item_id), 11, Color("#B8D5E5")))
+		info.add_child(_label("Owned: %d · %s" % [StorageManager.get_count(item_id), "FREE · ADMIN" if _is_admin_session() else "24 SimCash each"], 11, Color("#B8D5E5"))))
 		row.add_child(info)
 		var buy := Button.new()
 		buy.name = "BuyExpansionItem_%s" % item_id
-		buy.text = "BUY · 24"
+		buy.text = "ADMIN · FREE" if _is_admin_session() else "BUY · 24"
 		buy.custom_minimum_size = Vector2(100, 48) * _scale
 		buy.disabled = false
 		buy.add_theme_stylebox_override("normal", _button_style(Color("#277C9B")))
@@ -475,7 +475,7 @@ func _add_store_slot_expansions() -> void:
 			continue
 		found = true
 		var button := Button.new()
-		button.text = "%s · Add slot %d · %d SimCash" % [str(building.definition.get("name", building.building_type)), component.get_slot_count() + 1, cost]
+		button.text = "%s · Add slot %d · %s" % [str(building.definition.get("name", building.building_type)), component.get_slot_count() + 1, "FREE · ADMIN" if _is_admin_session() else "%d SimCash" % cost]
 		button.custom_minimum_size.y = 42 * _scale
 		button.add_theme_stylebox_override("normal", _button_style(Color("#277C9B")))
 		button.pressed.connect(_purchase_store_slot.bind(component, cost))
