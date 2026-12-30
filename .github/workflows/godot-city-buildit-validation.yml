@@ -70,6 +70,9 @@ jobs:
           grep -F "[Stage5CityStress] REPORT user://stage5_city_stress_report.json" /tmp/godot-stage5-city-stress.log
           grep -F "[Stage5CityStress] ARTIFACT " /tmp/godot-stage5-city-stress.log
 
+      - name: Validate Stage 5+ stress report JSON
+        run: python3 -m json.tool stage5_city_stress_report.json > /dev/null
+
       - name: Upload Stage 5+ stress report
         uses: actions/upload-artifact@v4
         with:
