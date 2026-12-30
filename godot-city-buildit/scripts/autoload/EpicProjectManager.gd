@@ -52,15 +52,15 @@ func get_start_block_reason(building: Node3D) -> String:
 		return "Epic Projects require a completed residential building."
 	if bool(building.get("is_epic_building")):
 		return "This home is already an Epic Building."
-	if int(building.get("upgrade_stage")) < 6:
+	if not _is_admin_session() and int(building.get("upgrade_stage")) < 6:
 		return "Upgrade this home to Level 6 first."
-	if GameManager.level < PROJECT_UNLOCK_LEVEL:
+	if not _is_admin_session() and GameManager.level < PROJECT_UNLOCK_LEVEL:
 		return "Epic Projects unlock at Mayor Level 24."
-	if not has_department():
+	if not _is_admin_session() and not has_department():
 		return "Build the Department of Epic Projects (unlocks at Level 16)."
-	if not active_project.is_empty():
+	if not _is_admin_session() and not active_project.is_empty():
 		return "Only one Epic Project can run at a time."
-	if _get_specialization_buildings().is_empty():
+	if not _is_admin_session() and _get_specialization_buildings().is_empty():
 		return "Build and complete a specialization building, such as a Small Park."
 	return ""
 
