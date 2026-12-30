@@ -53,8 +53,8 @@ func _run() -> void:
 
 	await process_frame
 	await process_frame
-	_check(get_root().get_node_or_null("BuildManager") != null, "BuildManager autoload is available.")
-	_check(get_root().get_node_or_null("LandExpansionManager") != null, "LandExpansionManager autoload is available.")
+	_check(root.get_node_or_null("BuildManager") != null, "BuildManager autoload is available.")
+	_check(root.get_node_or_null("LandExpansionManager") != null, "LandExpansionManager autoload is available.")
 
 	roads.seed_starter_access(true)
 	var road_tiles := 0
