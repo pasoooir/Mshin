@@ -52,7 +52,7 @@ func open_panel(tile: Vector2i = NO_TILE) -> void:
 	else:
 		_set_world_expansion_preview(true)
 	show()
-	if GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
+	if not PlayerAccountManager.is_admin and GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
 		advisor_requested.emit("City Land Expansion", "Land expansion unlocks at Mayor Level %d. Your current Level is %d." % [LandExpansionManager.MIN_EXPANSION_LEVEL, GameManager.level], "Earn XP to reach Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL)
 
 func _set_world_expansion_preview(active: bool) -> void:
