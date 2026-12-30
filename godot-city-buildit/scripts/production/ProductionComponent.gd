@@ -1,4 +1,8 @@
 extends Node
+
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and bool(account_manager.get("is_admin"))
 class_name ProductionComponent
 
 signal slots_changed
@@ -111,7 +115,7 @@ func upgrade_store_star() -> bool:
 	if is_factory:
 		return false
 	var offer := ProductionManager.get_store_star_offer(shop_id, store_star_level)
-	if offer.is_empty() or (not PlayerAccountManager.is_admin and GameManager.level < int(offer.get("level", 999))):
+	if offer.is_empty() or (not _is_admin_session() and GameManager.level < int(offer.get("level", 999))):
 		return false
 	var cost := int(offer.get("cost", 0))
 	if not EconomyManager.spend_simoleons(cost):
@@ -161,7 +165,7 @@ func refresh_slots() -> void:
 			_emit_slots_changed()
 		return
 	# Verified administrators bypass production timers; products become ready immediately.
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		for index in range(slots.size()):
 			var admin_slot: Dictionary = slots[index]
 			if admin_slot.is_empty() or bool(admin_slot.get("ready", false)):
@@ -254,13 +258,13 @@ func start_factory(item_id: String, slot_index: int, auto_chain_id: String = "")
 	if not ProductionManager.get_factory_material_ids(factory_type).has(item_id) or not ProductionManager.raw_materials.has(item_id):
 		return false
 	var definition: Dictionary = ProductionManager.raw_materials[item_id]
-	if not PlayerAccountManager.is_admin and int(definition.get("level", 1)) > GameManager.level:
+	if not _is_admin_session() and int(definition.get("level", 1)) > GameManager.level:
 		return false
 	# Mshin factory order fee is a separate balancing rule, not the catalog's
 	# maximum Trade Depot sale value. Validate and debit only after every other
 	# rejection condition has passed, then occupy the slot in the same call.
 	var order_cost := ProductionManager.get_factory_order_cost(item_id)
-	if order_cost < 0 or (not PlayerAccountManager.is_admin and EconomyManager.simoleons < order_cost):
+	if order_cost < 0 or (not _is_admin_session() and EconomyManager.simoleons < order_cost):
 		return false
 	if not EconomyManager.spend_simoleons(order_cost, {
 			"source": "factory_order",
