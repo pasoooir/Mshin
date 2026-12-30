@@ -530,7 +530,7 @@ func _activate_session(data: Dictionary, label: String) -> void:
 		_pending_game_state.clear()
 	player_id = new_id
 	access_token = new_token
-	is_admin = bool(data.get("is_admin", false)) and str(data.get("role", "")) == "admin"
+	is_admin = data.get("is_admin", false) == true and str(data.get("role", "")) == "admin"
 	identity_label = label
 	_apply_player_scope()
 	session_changed.emit(player_id, true)
