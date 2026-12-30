@@ -967,7 +967,8 @@ if (realPlayerProfiles.length > 0) {
         { label: 'both-overlays-hidden', query: {
           mshin_audit_hide_service_alerts: '1',
           mshin_audit_hide_citizen_feedback: '1'
-        } }
+        } },
+        { label: 'tutorial-hidden', query: { mshin_audit_hide_tutorial: '1' } }
       ];
       for (const variant of overlayDiagnosticVariants) {
         const overlayDiagnosticUrl = new URL(cityUrl);
