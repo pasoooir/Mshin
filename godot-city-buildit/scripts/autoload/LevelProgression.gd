@@ -1,5 +1,9 @@
 extends Node
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and bool(account_manager.get("is_admin"))
+
 signal unlocked(what: String, level: int)
 signal factory_slot_unlocked(count: int)
 
@@ -66,7 +70,7 @@ func _sync_commercial_unlocks(level: int) -> void:
 			unlocked.emit("commercial:" + str(type_id), int(definition.get("level", 1)))
 
 func is_commercial_unlocked(type_id: String, level_override: int = -1) -> bool:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return BuildManager.building_types.has(type_id) and str(BuildManager.building_types[type_id].get("category", "")) == "commercial"
 	if not BuildManager.building_types.has(type_id):
 		return false
@@ -81,7 +85,7 @@ func on_level_up(new_level: int) -> void:
 	print("[LevelProgression] Level ", new_level, " applied. Factories: ", max_factories)
 
 func get_factory_limit_for_level(level: int) -> int:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return 2147483647
 	var limit := 2
 	var thresholds: Array = FACTORY_LIMITS.keys()
@@ -92,7 +96,7 @@ func get_factory_limit_for_level(level: int) -> int:
 	return limit
 
 func is_material_unlocked(id: String) -> bool:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return ProductionManager.raw_materials.has(id) or ProductionManager.crafted_items.has(id)
 	if ProductionManager.raw_materials.has(id):
 		return _is_catalog_item_unlocked(id)
@@ -126,13 +130,13 @@ func get_service_unlock_level(id: String) -> int:
 	return earliest_level
 
 func is_service_unlocked(id: String) -> bool:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return get_service_unlock_level(id) > 0
 	var required_level := get_service_unlock_level(id)
 	return required_level > 0 and GameManager.level >= required_level
 
 func is_service_building_unlocked(type_id: String, level_override: int = -1) -> bool:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return BuildManager.building_types.has(type_id) and str(BuildManager.building_types[type_id].get("category", "")) == "service"
 	if not BuildManager.building_types.has(type_id):
 		return false
@@ -162,7 +166,7 @@ func get_feature_unlock_level(id: String) -> int:
 	return earliest_level
 
 func is_feature_unlocked(id: String) -> bool:
-	return PlayerAccountManager.is_admin or id in unlocked_features
+	return _is_admin_session() or id in unlocked_features
 
 func get_xp_for_level(level: int) -> int:
 	return xp_table.get(level, level * CityRules.XP_FALLBACK_MULTIPLIER)
