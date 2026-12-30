@@ -175,6 +175,7 @@ const highwayVisualDiagnostics = [];
 const cameraZoomDiagnostics = [];
 const tunnelCameraDiagnostics = [];
 const realPlayerStageDiagnostics = [];
+const realPlayerConsoleDiagnostics = [];
 let realPlayerStageCaptureQueue = Promise.resolve();
 let realPlayerStageCaptureError = null;
 const REAL_PLAYER_TRACE_STAGES = new Set([
@@ -183,12 +184,18 @@ const REAL_PLAYER_TRACE_STAGES = new Set([
   'world.locked_foliage', 'world.landmarks', 'world.beach', 'world.shoreline_foam',
   'world.shoreline_details', 'world.ship_and_lighting', 'game.bootstrap'
 ]);
-page.on('pageerror', error => errors.push(error.message));
+page.on('pageerror', error => {
+  errors.push(error.message);
+  if (activeRealPlayerProfile) realPlayerConsoleDiagnostics.push({ user_id: Number(activeRealPlayerProfile.user_id), player_index: activeRealPlayerProfileIndex, type: 'pageerror', message: error.message });
+});
 page.on('crash', () => console.log('[desktop diagnostics] page crashed'));
 page.on('close', () => console.log('[desktop diagnostics] page closed'));
 page.on('console', message => {
   const line = message.text();
   console.log('[desktop console:' + message.type() + '] ' + line);
+  if (activeRealPlayerProfile && (message.type() === 'warning' || message.type() === 'error' || /(?:^|\\b)(?:WARNING|ERROR):/.test(line))) {
+    realPlayerConsoleDiagnostics.push({ user_id: Number(activeRealPlayerProfile.user_id), player_index: activeRealPlayerProfileIndex, type: message.type(), message: line });
+  }
   if (message.type() === 'error' && /SyntaxError:/.test(line)) godotJavaScriptSyntaxErrors.push(line);
   if (line.includes('[WorldPresentationAudit]')) worldPresentationAuditDiagnostics.push(line);
   if (line.includes('[HighwayTrafficManager][VisualAcceptance]')) highwayVisualDiagnostics.push(line);
@@ -1089,6 +1096,7 @@ if (realPlayerProfiles.length > 0) {
     viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
     realPlayerCityAcceptance,
     realPlayerStageDiagnostics,
+    realPlayerConsoleDiagnostics,
     realPlayerStageCaptureError,
     failures: realPlayerCityFailures,
     note: 'Each private player profile was authenticated through mocked Cloudflare/API routes, restored in a fresh WebGL session, and captured without writing to the private player-data repository. Missing city names were filled only in the in-memory test response.'
