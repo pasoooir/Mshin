@@ -1,5 +1,9 @@
 extends Node
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and bool(account_manager.get("is_admin"))
+
 signal item_produced(item_id: String, amount: int)
 ## Emitted only after a production slot is collected into storage; identifies its owning factory/store.
 signal item_collected(item_id: String, amount: int, supplier_id: String)
@@ -700,7 +704,7 @@ func get_automatic_chain_status() -> Dictionary:
 func get_available_raw() -> Array:
 	var result: Array = []
 	for item_id in raw_materials:
-		if PlayerAccountManager.is_admin or int(raw_materials[item_id].level) <= GameManager.level:
+		if _is_admin_session() or int(raw_materials[item_id].level) <= GameManager.level:
 			result.append(item_id)
 	return result
 
@@ -750,7 +754,7 @@ func _get_item_effective_unlock_level(item_id: String, ancestry: Dictionary) -> 
 
 
 func is_item_unlock_available(item_id: String, level_override: int = -1) -> bool:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return get_item_definition(item_id).size() > 0
 	var required_level := get_item_effective_unlock_level(item_id)
 	var effective_level := GameManager.level if level_override < 0 else level_override
@@ -758,7 +762,7 @@ func is_item_unlock_available(item_id: String, level_override: int = -1) -> bool
 
 
 func are_recipe_inputs_unlocked(recipe: Dictionary) -> bool:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return true
 	for input_id in recipe.get("inputs", {}):
 		var id := str(input_id)
@@ -767,7 +771,7 @@ func are_recipe_inputs_unlocked(recipe: Dictionary) -> bool:
 	return true
 
 func can_craft(item_id: String) -> bool:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return not get_recipe(item_id).is_empty()
 	var recipe := get_recipe(item_id)
 	return not recipe.is_empty() and get_recipe_lock_reason(item_id).is_empty() and are_recipe_inputs_unlocked(recipe) and StorageManager.has_items(recipe.get("inputs", {}))
