@@ -836,6 +836,88 @@ if (missingLoadingLabels.length || loadingProgress.some((value, index) => index 
 }
 console.log('[acceptance stage] staged loading verified: ' + JSON.stringify(loadingHistory));
 
+if (realPlayerProfiles.length > 0) {
+  const realPlayerCityAcceptance = [];
+  stageLog('private audit mode: skipping unrelated touch-placement tests and replaying each real saved player city');
+  for (let index = 0; index < realPlayerProfiles.length; index++) {
+    activeRealPlayerProfile = realPlayerProfiles[index];
+    const authRequestsBefore = realPlayerAuthRequestCount;
+    const profileRequestsBefore = realPlayerProfileRequestCount;
+    const currentGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+    const cityUrl = clearCameraAcceptanceFlags(currentGameUrl);
+    cityUrl.searchParams.set('real_player_city', '1');
+    cityUrl.searchParams.set('player_index', String(index + 1));
+    await reloadGameFrameWithRealPlayerAuth(cityUrl.toString());
+    if (realPlayerAuthRequestCount <= authRequestsBefore || realPlayerProfileRequestCount <= profileRequestsBefore) {
+      throw new Error('The selected real-player profile was not fetched through the authenticated private-profile route for player index ' + (index + 1));
+    }
+    await page.waitForTimeout(1200);
+    const captureName = 'real-player-city-' + String(index + 1).padStart(2, '0') + '.png';
+    await page.frameLocator('#game-frame').locator('canvas').screenshot({
+      path: 'artifacts/visual-acceptance/' + captureName,
+      timeout: 90000
+    });
+    const pixels = await gameFrame.evaluate(frame => {
+      const canvas = frame.contentDocument?.querySelector('canvas');
+      if (!canvas) throw new Error('Real-player city WebGL canvas is missing.');
+      const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+      if (!gl) throw new Error('Real-player city WebGL context is unavailable.');
+      const rgba = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+      let luminance = 0;
+      let nearBlack = 0;
+      let samples = 0;
+      for (let y = Math.floor(canvas.height * 0.06); y < canvas.height * 0.94; y += 3) {
+        for (let x = Math.floor(canvas.width * 0.06); x < canvas.width * 0.94; x += 3) {
+          const offset = (y * canvas.width + x) * 4;
+          const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
+          luminance += value;
+          if (value < 9) nearBlack++;
+          samples++;
+        }
+      }
+      return {
+        canvas_width: canvas.width,
+        canvas_height: canvas.height,
+        mean_luminance: luminance / Math.max(1, samples),
+        near_black_ratio: nearBlack / Math.max(1, samples),
+        sampled_pixels: samples
+      };
+    });
+    const expected = activeRealPlayerProfile.game_state;
+    const activeRegion = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital'];
+    const roads = activeRegion?.roads || expected.roads || [];
+    const buildings = activeRegion?.buildings || expected.buildings || [];
+    const passed = pixels.mean_luminance >= 7 && pixels.near_black_ratio <= 0.72;
+    const result = {
+      player_index: index + 1,
+      profile_revision: Number(activeRealPlayerProfile.revision || 0),
+      game_level: Number(expected.game?.level || 1),
+      expected_roads: roads.length,
+      expected_buildings: buildings.length,
+      authenticated_profile_requests: {
+        auth: realPlayerAuthRequestCount - authRequestsBefore,
+        profile: realPlayerProfileRequestCount - profileRequestsBefore
+      },
+      pixels,
+      screenshot: captureName,
+      status: passed ? 'passed' : 'failed'
+    };
+    realPlayerCityAcceptance.push(result);
+    console.log('[RealPlayerCityWebGLAudit] ' + JSON.stringify(result));
+    if (!passed) throw new Error('Real-player WebGL city rendered effectively black for player index ' + (index + 1) + ': ' + JSON.stringify(pixels));
+  }
+  activeRealPlayerProfile = null;
+  await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
+    build: process.env.GITHUB_SHA,
+    mode: 'private read-only real-player WebGL city audit',
+    viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
+    realPlayerCityAcceptance,
+    note: 'Each private player profile was authenticated through the mocked Cloudflare/API routes, restored in a fresh WebGL iframe, and captured without writing to the private player-data repository.'
+  }, null, 2));
+  stageLog('all ' + realPlayerCityAcceptance.length + ' actual saved player cities authenticated, restored and rendered in WebGL without a black viewport');
+} else {
+
 // Request a real in-game placement preview only after authentication and all
 // startup phases are complete. CityInput finds a genuinely valid residential
 // plot through BuildManager's production placement rules.
@@ -2077,6 +2159,7 @@ if (captures.length < 32) {
   throw new Error('Visual acceptance requires at least ten gameplay/touch/tunnel captures plus four sky, four weather, twelve day/weather matrix and two highway-lighting captures; received ' + captures.length);
 }
 stageLog('all acceptance assertions and PNG writes complete');
+}
 } finally {
   clearTimeout(hardStop);
   await cleanup();
