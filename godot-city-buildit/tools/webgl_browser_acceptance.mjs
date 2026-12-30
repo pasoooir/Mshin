@@ -179,8 +179,11 @@ const realPlayerConsoleDiagnostics = [];
 let realPlayerStageCaptureQueue = Promise.resolve();
 let realPlayerStageCaptureError = null;
 const REAL_PLAYER_TRACE_STAGES = new Set([
-  'auth.private_profile_apply', 'save.restore_land_expansion', 'save.restore_roads',
-  'save.restore_buildings', 'save.restore_region_world', 'world.authored_turf',
+  'auth.private_profile_apply', 'save.json_parse', 'save.restore_land_expansion',
+  'save.restore_roads', 'save.restore_buildings', 'save.restore_region_world',
+  'game.save_restore', 'world.environment', 'world.terrain_meshes',
+  'world.coastal_biome', 'world.city_grid', 'game.wait_world_geometry',
+  'world.authored_turf', 'traffic.highway_fleet_initial', 'world.highway',
   'world.locked_foliage', 'world.landmarks', 'world.beach', 'world.shoreline_foam',
   'world.shoreline_details', 'world.ship_and_lighting', 'game.bootstrap'
 ]);
@@ -211,7 +214,7 @@ page.on('console', message => {
           || String(stageInfo.stage).startsWith('save.restore_building.'))) {
         const identity = { user_id: Number(activeRealPlayerProfile.user_id), player_index: activeRealPlayerProfileIndex };
         realPlayerStageCaptureQueue = realPlayerStageCaptureQueue.then(async () => {
-          await gameFrame.evaluate(frame => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          await gameFrame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
           const pixels = await gameFrame.evaluate(() => {
             const canvas = document.querySelector('canvas');
             if (!canvas) throw new Error('Stage trace WebGL canvas is missing.');
