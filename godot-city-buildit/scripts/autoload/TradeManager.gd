@@ -325,7 +325,9 @@ func deliver_ship_crate(crate_index: int) -> bool:
 		ship_departed = true
 		ship_return_time_left = 0.0 if _is_admin_session() else SHIP_RETURN_SECONDS
 		# Standard non-admin return timer contract: ship_return_unix = int(Time.get_unix_time_from_system()) + int(SHIP_RETURN_SECONDS)
-		ship_return_unix = int(Time.get_unix_time_from_system()) if _is_admin_session() else int(Time.get_unix_time_from_system()) + int(SHIP_RETURN_SECONDS)
+		ship_return_unix = int(Time.get_unix_time_from_system()) + int(SHIP_RETURN_SECONDS)
+		if _is_admin_session():
+			ship_return_unix = int(Time.get_unix_time_from_system())
 		ship_departures += 1
 		var manifest_cost_known := true
 		var manifest_cost_total := 0
