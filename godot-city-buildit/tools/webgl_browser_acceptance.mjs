@@ -193,7 +193,7 @@ page.on('close', () => console.log('[desktop diagnostics] page closed'));
 page.on('console', message => {
   const line = message.text();
   console.log('[desktop console:' + message.type() + '] ' + line);
-  if (activeRealPlayerProfile && (message.type() === 'warning' || message.type() === 'error' || /(?:^|\\b)(?:WARNING|ERROR):/.test(line))) {
+  if (activeRealPlayerProfile && (message.type() === 'warning' || message.type() === 'error' || /(?:^|\b)(?:WARNING|ERROR):/.test(line))) {
     realPlayerConsoleDiagnostics.push({ user_id: Number(activeRealPlayerProfile.user_id), player_index: activeRealPlayerProfileIndex, type: message.type(), message: line });
   }
   if (message.type() === 'error' && /SyntaxError:/.test(line)) godotJavaScriptSyntaxErrors.push(line);
