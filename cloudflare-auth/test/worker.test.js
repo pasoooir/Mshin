@@ -27,6 +27,7 @@ test("forwards a valid bearer session to the serialized API coordinator", async 
         return { async fetch(request) {
           forwardedPlayerId = request.headers.get("x-mshin-player-id");
           assert.equal(request.headers.get("authorization"), null);
+          assert.equal(request.headers.get("x-mshin-role"), "player");
           return Response.json({ user_id: Number(forwardedPlayerId), revision: 0 });
         }};
       }
@@ -197,6 +198,7 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
       aud: clientId,
       azp: clientId,
       sub: "stable-google-subject-for-ci",
+      email: "mayor@example.com", email_verified: true,
       iat: now,
       exp: now + 300,
       nonce,
@@ -231,6 +233,8 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
     assert.equal(login.user_id, 100001);
     assert.equal(login.token_type, "Bearer");
     assert.equal(login.expires_in, 86400);
+    assert.equal(login.is_admin, false);
+    assert.equal(login.role, "player");
     assert.equal(typeof login.access_token, "string");
 
     const replayResponse = await worker.fetch(new Request("https://api.example/v1/auth/google", {
@@ -254,6 +258,7 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
           return { async fetch(request) {
             routedPlayerId = request.headers.get("x-mshin-player-id");
             assert.equal(request.headers.get("authorization"), null);
+            assert.equal(request.headers.get("x-mshin-role"), "player");
             return Response.json({ user_id: Number(routedPlayerId), revision: 0 });
           }};
         }
