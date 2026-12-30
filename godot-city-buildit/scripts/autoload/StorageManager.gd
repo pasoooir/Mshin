@@ -287,7 +287,7 @@ func can_upgrade_storage_with_items() -> bool:
 	return true
 
 func upgrade_storage_with_items() -> Dictionary:
-	if GameManager.level < STORAGE_UNLOCK_LEVEL:
+	if not PlayerAccountManager.is_admin and GameManager.level < STORAGE_UNLOCK_LEVEL:
 		return {"success": false, "reason": "storage_upgrade_locked", "unlock_level": STORAGE_UNLOCK_LEVEL}
 	if capacity >= STORAGE_MAX_CAPACITY:
 		return {"success": false, "reason": "storage_capacity_maximum"}
