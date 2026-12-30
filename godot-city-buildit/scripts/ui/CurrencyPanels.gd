@@ -1,4 +1,8 @@
 extends Control
+
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and bool(account_manager.get("is_admin"))
 ## Distinct SimCash-to-Simoleons exchange and SimCash store overlays.
 const Icons = preload("res://scripts/ui/Icons.gd")
 const CONVERSION_OPTIONS := [5, 10, 25, 50]
@@ -328,7 +332,7 @@ func _buy_global_trade_offer(offer_index: int) -> void:
 	if bool(offer.get("sold", false)):
 		_show_currency_advisor(item_name, "This Global Trade offer has already been sold.", "Refresh the market for another offer.")
 		return
-	if EconomyManager.simoleons < price and not PlayerAccountManager.is_admin:
+	if EconomyManager.simoleons < price and not _is_admin_session():
 		_show_currency_advisor(item_name, "This offer costs §%s; your current balance is §%s." % [_fmt(price), _fmt(EconomyManager.simoleons)], "Earn or collect more Simoleons, then tap BUY again.")
 		return
 	if StorageManager.get_free() < amount:
@@ -412,7 +416,7 @@ func _speed_up_component_slot(component: ProductionComponent, slot_index: int) -
 
 
 func _add_expansion_item_shop() -> void:
-	if GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL and not PlayerAccountManager.is_admin:
+	if GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL and not _is_admin_session():
 		_content.add_child(_notice("LAND EXPANSION LOCKED", "Reach Mayor Level 10 to unlock dozer parts and expand city plots."))
 		var requirements_button := Button.new()
 		requirements_button.name = "LandExpansionItemsRequirements"
@@ -443,10 +447,10 @@ func _add_expansion_item_shop() -> void:
 
 func _buy_expansion_item(item_id: String) -> void:
 	var item_name := str(LandExpansionManager.get_expansion_item_definition(item_id).get("name", item_id))
-	if not PlayerAccountManager.is_admin and GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
+	if not _is_admin_session() and GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
 		_show_currency_advisor(item_name, "This item unlocks at Mayor Level %d; your current Level is %d." % [LandExpansionManager.MIN_EXPANSION_LEVEL, GameManager.level], "Earn XP to reach Mayor Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL)
 		return
-	if EconomyManager.sim_cash < 24 and not PlayerAccountManager.is_admin:
+	if EconomyManager.sim_cash < 24 and not _is_admin_session():
 		_show_currency_advisor(item_name, "This item costs 24 SimCash; your current balance is %d." % EconomyManager.sim_cash, "Earn or obtain at least 24 SimCash, then tap BUY again.")
 		return
 	if StorageManager.get_free() < 1:
