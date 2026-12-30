@@ -827,7 +827,7 @@ func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: i
 	# Legacy saves may contain buildings on the former highway reservation
 	# where no modern sidewalk was authored. Preserve those records on restore;
 	# new placement and moving still require a live connected pedestrian route.
-	if not allow_reserved_restore and not has_road_access(grid_pos, size):
+	if not _is_admin_session() and not allow_reserved_restore and not has_road_access(grid_pos, size):
 		return false
 	return true
 
