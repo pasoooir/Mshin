@@ -109,6 +109,7 @@ func _ready() -> void:
 	_test_residential_six_stage_visual_growth()
 	_test_public_object_catalog_and_architecture()
 	await _test_each_store_direct_production()
+	_test_verified_admin_gameplay_privileges()
 	call_deferred("_run_gameplay_test")
 
 
@@ -9029,6 +9030,34 @@ func _test_professional_drag_preview_contract() -> void:
 	_check(building_source.contains("func set_move_preview(active: bool, valid: bool)") and building_source.contains("FootprintFill") and building_source.contains("FootprintCorner") and building_source.contains("_move_preview_tween"), "Moving existing buildings must use the same refined ground footprint and lift animation.")
 	_check(input_source.contains("ghost.call(\"set_placement_valid\", false)") and input_source.contains("BuildManager.can_place_at_world(origin)") and input_source.contains("play_placement_confirmation"), "CityInput must reject off-map green states and use the authoritative BuildManager validation before confirming placement.")
 	print("[GameplaySmokeTrace] PASS _test_professional_drag_preview_contract")
+
+
+func _test_verified_admin_gameplay_privileges() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_verified_admin_gameplay_privileges")
+	var previous_admin: bool = PlayerAccountManager.is_admin
+	var previous_simoleons: int = EconomyManager.simoleons
+	var previous_sim_cash: int = EconomyManager.sim_cash
+	var previous_keys: int = EconomyManager.golden_keys
+	var previous_storage: Dictionary = StorageManager.to_save_dict()
+	PlayerAccountManager.is_admin = true
+	_check(BuildManager.get_building_selection_blocker("residential_1").is_empty(), "Verified admin must bypass building progression, population, material and currency blockers.")
+	_check(BuildManager.get_available_buildings().size() >= BuildManager.building_types.size() - 1, "Verified admin must see the full non-legacy building catalog.")
+	_check(LevelProgression.get_factory_limit_for_level(1) >= 2147483647, "Verified admin must bypass factory-count limits.")
+	_check(LevelProgression.is_feature_unlocked("admin_test_feature"), "Verified admin must bypass feature unlock levels.")
+	_check(EconomyManager.can_afford(2147483647), "Verified admin must bypass Simoleon affordability checks.")
+	_check(EconomyManager.spend_simoleons(2147483647) and EconomyManager.simoleons == previous_simoleons, "Verified admin purchases must not consume Simoleons.")
+	_check(EconomyManager.spend_sim_cash(2147483647) and EconomyManager.sim_cash == previous_sim_cash, "Verified admin purchases must not consume SimCash.")
+	_check(EconomyManager.spend_keys(2147483647) and EconomyManager.golden_keys == previous_keys, "Verified admin purchases must not consume Golden Keys.")
+	var stock_before := StorageManager.get_all_items()
+	_check(StorageManager.get_free() >= 2147483647 and StorageManager.has_items({"metal": 2147483647}), "Verified admin must bypass warehouse capacity and material requirements.")
+	_check(StorageManager.remove_items({"metal": 2147483647}) and StorageManager.get_all_items() == stock_before, "Verified admin material bypass must preserve the player's actual inventory.")
+	_check(RegionManager.get_region_list().all(func(region: Dictionary) -> bool: return bool(region.get("unlocked", false))), "Verified admin must unlock every region.")
+	_check(TradeManager.is_depot_operational() and TradeManager.is_global_trade_operational() and TradeManager.is_cargo_ship_operational(), "Verified admin must bypass trade facility and population gates.")
+	_check(TradeManager.can_list_for_sale("metal", 2147483647), "Verified admin must bypass market inventory and listing-slot limits.")
+	PlayerAccountManager.is_admin = previous_admin
+	StorageManager.from_save_dict(previous_storage)
+	_check(EconomyManager.simoleons == previous_simoleons and EconomyManager.sim_cash == previous_sim_cash and EconomyManager.golden_keys == previous_keys, "Admin privilege checks must not mutate any player currency.")
+	print("[GameplaySmokeTrace] PASS _test_verified_admin_gameplay_privileges")
 
 
 func _finish(exit_code: int = 0) -> void:
