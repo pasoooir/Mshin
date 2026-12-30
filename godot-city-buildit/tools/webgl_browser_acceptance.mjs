@@ -917,7 +917,8 @@ if (realPlayerProfiles.length > 0) {
     if (realPlayerAuthRequestCount <= authRequestsBefore || realPlayerProfileRequestCount <= profileRequestsBefore) {
       throw new Error('The selected real-player profile was not fetched through the authenticated private-profile route for player index ' + (index + 1));
     }
-    await page.waitForTimeout(1200);
+    // Let post-auth optional world stages finish so the trace includes the last world mutation.
+    await page.waitForTimeout(7000);
     await realPlayerStageCaptureQueue;
     const captureName = 'real-player-city-' + String(index + 1).padStart(2, '0') + '.png';
     await page.frameLocator('#game-frame').locator('canvas').screenshot({
