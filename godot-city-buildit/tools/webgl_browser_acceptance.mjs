@@ -368,6 +368,15 @@ const reloadGameFrameWithRealPlayerAuth = async url => {
   await page.locator('#play').waitFor({ state: 'visible', timeout: 15000 });
   await page.locator('#play').click();
   await page.waitForFunction(() => {
+    const overlay = document.getElementById('mshin-google-signin-overlay');
+    const button = document.querySelector('#mshin-google-render-button button');
+    return overlay && button && overlay.getAttribute('aria-busy') === 'false';
+  }, null, { timeout: 90000, polling: 100 });
+  await page.locator('#mshin-google-render-button button').click({ timeout: 15000 });
+  await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.mockButtonClicked === true, null, {
+    timeout: 15000, polling: 50
+  });
+  await page.waitForFunction(() => {
     const frame = document.getElementById('game-frame');
     return window.__mshinAuthenticated === true
       && frame?.contentWindow?.__mshinAuthenticatedLoadingComplete === true
