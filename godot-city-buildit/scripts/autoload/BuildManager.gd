@@ -460,6 +460,8 @@ func has_road_access_at_world(origin: Vector2, size: Vector2i) -> bool:
 ## Resolve a placed building's saved continuous footprint, falling back to its
 ## legacy grid position only when no valid world-space origin is available.
 func has_building_road_access(building: Node) -> bool:
+	if _is_admin_session():
+		return is_instance_valid(building)
 	if not is_instance_valid(building):
 		return false
 	var definition: Dictionary = building.get("definition")
@@ -539,6 +541,8 @@ func _has_road_access_from_probes(probes: Array[Dictionary]) -> bool:
 	return false
 
 func is_building_operational(building: Node) -> bool:
+	if _is_admin_session():
+		return is_instance_valid(building) and str(building.get("status")) == "completed"
 	if not is_instance_valid(building) or str(building.get("status")) != "completed":
 		return false
 	var definition: Dictionary = building.get("definition")
@@ -556,6 +560,8 @@ func is_building_operational(building: Node) -> bool:
 	return true
 
 func is_production_building_operational(building: Node) -> bool:
+	if _is_admin_session():
+		return is_instance_valid(building) and str(building.get("status")) == "completed"
 	if not is_instance_valid(building) or str(building.get("status")) != "completed":
 		return false
 	var definition: Dictionary = building.get("definition")
@@ -785,24 +791,24 @@ func get_non_residential_upgrade_lock_reason(type_id: String, current_stage: int
 	return "" if missing.is_empty() else "Missing upgrade materials: " + ", ".join(missing)
 
 func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: int = -1, allow_reserved_restore: bool = false, world_origin: Vector2 = Vector2(-1e20, -1e20)) -> bool:
-	if not allow_reserved_restore and is_initial_road_required():
+	if not _is_admin_session() and not allow_reserved_restore and is_initial_road_required():
 		return false
 	var chosen: String = type_id if type_id != "" else selected_building_type
 	if chosen == "" or not building_types.has(chosen):
 		return false
 	var definition: Dictionary = building_types[chosen]
-	if int(definition.get("level", 1)) > GameManager.level:
+	if not _is_admin_session() and int(definition.get("level", 1)) > GameManager.level:
 		return false
-	if get_region_build_lock_reason(chosen) != "":
+	if not _is_admin_session() and get_region_build_lock_reason(chosen) != "":
 		return false
-	if get_population_build_lock_reason(chosen) != "":
+	if not _is_admin_session() and get_population_build_lock_reason(chosen) != "":
 		return false
 	# Factory gates are checked before affordability and physical placement.
-	if definition.get("category", "") == "industrial" and get_factory_build_lock_reason(chosen) != "":
+	if not _is_admin_session() and definition.get("category", "") == "industrial" and get_factory_build_lock_reason(chosen) != "":
 		return false
 	if not EconomyManager.can_afford(int(definition.get("cost", 0))):
 		return false
-	if not allow_reserved_restore and not get_construction_bom_lock_reason(chosen).is_empty():
+	if not _is_admin_session() and not allow_reserved_restore and not get_construction_bom_lock_reason(chosen).is_empty():
 		return false
 	var applied_rotation := rotation_quarters
 	if applied_rotation < 0:
@@ -997,6 +1003,8 @@ func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int =
 	if not can_place_at(grid_pos, chosen, applied_rotation, allow_reserved_restore, world_origin):
 		return false
 	var definition: Dictionary = building_types[chosen]
+	if _is_admin_session():
+		saved_status = "completed"
 	var cost: int = int(definition.get("cost", 0))
 	if cost > 0 and not EconomyManager.can_afford(cost):
 		return false
@@ -1008,7 +1016,7 @@ func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int =
 	var building_node = BuildingScene.instantiate()
 	if building_node == null:
 		return false
-	var construction_bom := {} if allow_reserved_restore else get_construction_bom(chosen)
+	var construction_bom := {} if allow_reserved_restore or _is_admin_session() else get_construction_bom(chosen)
 	var construction_cost_batches: Dictionary = {}
 	if not construction_bom.is_empty():
 		var construction_removal: Dictionary = StorageManager.remove_items_with_cost_batches(construction_bom)
