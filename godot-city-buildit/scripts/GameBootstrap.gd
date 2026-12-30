@@ -204,7 +204,7 @@ func _log_black_world_runtime_state(stage_name: String) -> void:
 					"surface_count": mesh_node.mesh.get_surface_count() if is_instance_valid(mesh_node.mesh) else 0,
 					"world_center": center,
 					"bounds_size": bounds.size,
-					"in_camera_frustum": camera.is_position_in_frustum(center) if is_instance_valid(camera) else false,
+					"in_camera_frustum": (not camera.is_position_behind(center) and Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).has_point(camera.unproject_position(center))) if is_instance_valid(camera) else false,
 					"material": material_info
 				})
 			if node == presentation:
