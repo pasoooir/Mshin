@@ -272,6 +272,14 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
     profileRequestSeen = true;
     profileRequestAt = Date.now();
     markProfileRequestSeen();
+    const actualGameState = activeRealPlayerProfile ? structuredClone(activeRealPlayerProfile.game_state) : null;
+    const actualCityName = activeRealPlayerProfile
+      ? (activeRealPlayerProfile.city_name || actualGameState?.game?.city_name || ('Read-only audit city ' + Number(activeRealPlayerProfile.user_id)))
+      : '';
+    if (actualGameState) {
+      actualGameState.game = actualGameState.game || {};
+      actualGameState.game.city_name = actualCityName;
+    }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -283,8 +291,8 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
         created_at: activeRealPlayerProfile.created_at || '2026-12-28T00:00:00.000Z',
         updated_at: activeRealPlayerProfile.updated_at || '2026-12-28T00:00:00.000Z',
         market_account: activeRealPlayerProfile.market_account || null,
-        city_name: activeRealPlayerProfile.game_state?.game?.city_name || '',
-        game_state: activeRealPlayerProfile.game_state
+        city_name: actualCityName,
+        game_state: actualGameState
       } : {
         schema_version: 1,
         user_id: stage5StressProfileEnabled ? 100002 : 100001,
