@@ -81,6 +81,7 @@ var _consecutive_snow_events := 0
 var _rain_cooldown_until := 0.0
 var _snow_cooldown_until := 0.0
 var _snow_cover := 0.0
+var _acceptance_snow_cover_override := -1.0
 var _precipitation_intensity := 0.0
 var _calendar_day_index := 0
 var _calendar_start_year := 2026
@@ -115,6 +116,7 @@ func _ready() -> void:
 		if requested_snow_cover is String and requested_snow_cover.is_valid_float():
 			_weather_acceptance_override_active = true
 			_snow_cover = clampf(float(requested_snow_cover), 0.0, 1.0)
+			_acceptance_snow_cover_override = _snow_cover
 		var requested_intensity: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_precipitation_intensity')", true)
 		if requested_intensity is String and requested_intensity.is_valid_float():
 			_weather_acceptance_override_active = true
@@ -563,7 +565,7 @@ func from_save_dict(data: Dictionary) -> void:
 	_consecutive_snow_events = clampi(int(data.get("consecutive_snow_events", 0)), 0, 2)
 	_rain_cooldown_until = float(data.get("rain_cooldown_until", 0.0))
 	_snow_cooldown_until = float(data.get("snow_cooldown_until", 0.0))
-	_snow_cover = clampf(float(data.get("snow_cover", 0.0)), 0.0, 1.0)
+	_snow_cover = _acceptance_snow_cover_override if _acceptance_snow_cover_override >= 0.0 else clampf(float(data.get("snow_cover", 0.0)), 0.0, 1.0)
 	_precipitation_intensity = clampf(float(data.get("precipitation_intensity", 0.0)), 0.0, 1.0)
 	_weather_rng.state = int(data.get("rng_state", _weather_rng.state))
 	_normalize_restored_weather_schedule()
