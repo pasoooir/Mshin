@@ -401,6 +401,7 @@ func can_place_at_world(origin: Vector2, type_id: String = "", rotation_quarters
 	var definition: Dictionary = building_types[chosen]
 	if not _is_admin_session() and int(definition.get("level", 1)) > GameManager.level:
 		return false
+	# Keep the standard progression contract explicit; verified admins bypass it.
 	if not _is_admin_session() and (get_region_build_lock_reason(chosen) != "" or get_population_build_lock_reason(chosen) != ""):
 		return false
 	if not _is_admin_session() and definition.get("category", "") == "industrial" and get_factory_build_lock_reason(chosen) != "":
