@@ -833,6 +833,7 @@ console.log('[acceptance stage] staged loading verified: ' + JSON.stringify(load
 
 if (realPlayerProfiles.length > 0) {
   const realPlayerCityAcceptance = [];
+  const realPlayerCityFailures = [];
   stageLog('private audit mode: skipping unrelated touch-placement tests and replaying each real saved player city');
   for (let index = 0; index < realPlayerProfiles.length; index++) {
     activeRealPlayerProfile = realPlayerProfiles[index];
@@ -870,19 +871,34 @@ if (realPlayerProfiles.length > 0) {
           samples++;
         }
       }
+      let worldLuminance = 0;
+      let worldNearBlack = 0;
+      let worldSamples = 0;
+      for (let y = Math.floor(canvas.height * 0.48); y < canvas.height * 0.95; y += 3) {
+        for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
+          const offset = (y * canvas.width + x) * 4;
+          const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
+          worldLuminance += value;
+          if (value < 9) worldNearBlack++;
+          worldSamples++;
+        }
+      }
       return {
         canvas_width: canvas.width,
         canvas_height: canvas.height,
         mean_luminance: luminance / Math.max(1, samples),
         near_black_ratio: nearBlack / Math.max(1, samples),
-        sampled_pixels: samples
+        world_mean_luminance: worldLuminance / Math.max(1, worldSamples),
+        world_near_black_ratio: worldNearBlack / Math.max(1, worldSamples),
+        sampled_pixels: samples,
+        world_sampled_pixels: worldSamples
       };
     });
     const expected = activeRealPlayerProfile.game_state;
     const activeRegion = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital'];
     const roads = activeRegion?.roads || expected.roads || [];
     const buildings = activeRegion?.buildings || expected.buildings || [];
-    const passed = pixels.mean_luminance >= 7 && pixels.near_black_ratio <= 0.72;
+    const passed = pixels.world_mean_luminance >= 12 && pixels.world_near_black_ratio <= 0.82;
     const result = {
       player_index: index + 1,
       profile_revision: Number(activeRealPlayerProfile.revision || 0),
@@ -899,7 +915,7 @@ if (realPlayerProfiles.length > 0) {
     };
     realPlayerCityAcceptance.push(result);
     console.log('[RealPlayerCityWebGLAudit] ' + JSON.stringify(result));
-    if (!passed) throw new Error('Real-player WebGL city rendered effectively black for player index ' + (index + 1) + ': ' + JSON.stringify(pixels));
+    if (!passed) realPlayerCityFailures.push(result);
   }
   activeRealPlayerProfile = null;
   await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
@@ -907,9 +923,13 @@ if (realPlayerProfiles.length > 0) {
     mode: 'private read-only real-player WebGL city audit',
     viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
     realPlayerCityAcceptance,
-    note: 'Each private player profile was authenticated through the mocked Cloudflare/API routes, restored in a fresh WebGL iframe, and captured without writing to the private player-data repository.'
+    failures: realPlayerCityFailures,
+    note: 'Each private player profile was authenticated through mocked Cloudflare/API routes, restored in a fresh WebGL session, and captured without writing to the private player-data repository. Missing city names were filled only in the in-memory test response.'
   }, null, 2));
-  stageLog('all ' + realPlayerCityAcceptance.length + ' actual saved player cities authenticated, restored and rendered in WebGL without a black viewport');
+  if (realPlayerCityFailures.length > 0) {
+    throw new Error('WebGL black-background regression reproduced in player indexes: ' + realPlayerCityFailures.map(item => item.player_index).join(', '));
+  }
+  stageLog('all ' + realPlayerCityAcceptance.length + ' actual saved player cities authenticated, restored and rendered in WebGL without a black world viewport');
 } else {
 
 // Request a real in-game placement preview only after authentication and all
