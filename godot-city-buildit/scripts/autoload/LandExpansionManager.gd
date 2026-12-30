@@ -199,7 +199,7 @@ func get_tile_state(tile: Vector2i) -> String:
 		return "owned"
 	if not _is_adjacent_to_owned(tile):
 		return "locked"
-	if GameManager.level < MIN_EXPANSION_LEVEL:
+	if not PlayerAccountManager.is_admin and GameManager.level < MIN_EXPANSION_LEVEL:
 		return "level_locked"
 	return "available"
 
