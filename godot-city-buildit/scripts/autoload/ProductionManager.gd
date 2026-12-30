@@ -750,12 +750,16 @@ func _get_item_effective_unlock_level(item_id: String, ancestry: Dictionary) -> 
 
 
 func is_item_unlock_available(item_id: String, level_override: int = -1) -> bool:
+	if PlayerAccountManager.is_admin:
+		return get_item_definition(item_id).size() > 0
 	var required_level := get_item_effective_unlock_level(item_id)
 	var effective_level := GameManager.level if level_override < 0 else level_override
 	return required_level > 0 and required_level < 2147483647 and effective_level >= required_level
 
 
 func are_recipe_inputs_unlocked(recipe: Dictionary) -> bool:
+	if PlayerAccountManager.is_admin:
+		return true
 	for input_id in recipe.get("inputs", {}):
 		var id := str(input_id)
 		if (raw_materials.has(id) or crafted_items.has(id)) and not is_item_unlock_available(id):
@@ -763,6 +767,8 @@ func are_recipe_inputs_unlocked(recipe: Dictionary) -> bool:
 	return true
 
 func can_craft(item_id: String) -> bool:
+	if PlayerAccountManager.is_admin:
+		return not get_recipe(item_id).is_empty()
 	var recipe := get_recipe(item_id)
 	return not recipe.is_empty() and get_recipe_lock_reason(item_id).is_empty() and are_recipe_inputs_unlocked(recipe) and StorageManager.has_items(recipe.get("inputs", {}))
 
