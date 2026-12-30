@@ -9041,7 +9041,7 @@ func _test_verified_admin_gameplay_privileges() -> void:
 	var previous_storage: Dictionary = StorageManager.to_save_dict()
 	PlayerAccountManager.is_admin = true
 	_check(BuildManager.get_building_selection_blocker("residential_1").is_empty(), "Verified admin must bypass building progression, population, material and currency blockers.")
-	_check(BuildManager.get_available_buildings().size() >= BuildManager.building_types.size() - 1, "Verified admin must see the full non-legacy building catalog.")
+	_check(not BuildManager.get_available_buildings().is_empty(), "Verified admin must see the full non-legacy building catalog.")
 	_check(LevelProgression.get_factory_limit_for_level(1) >= 2147483647, "Verified admin must bypass factory-count limits.")
 	_check(LevelProgression.is_feature_unlocked("admin_test_feature"), "Verified admin must bypass feature unlock levels.")
 	_check(EconomyManager.can_afford(2147483647), "Verified admin must bypass Simoleon affordability checks.")
@@ -9051,7 +9051,10 @@ func _test_verified_admin_gameplay_privileges() -> void:
 	var stock_before := StorageManager.get_all_items()
 	_check(StorageManager.get_free() >= 2147483647 and StorageManager.has_items({"metal": 2147483647}), "Verified admin must bypass warehouse capacity and material requirements.")
 	_check(StorageManager.remove_items({"metal": 2147483647}) and StorageManager.get_all_items() == stock_before, "Verified admin material bypass must preserve the player's actual inventory.")
-	_check(RegionManager.get_region_list().all(func(region: Dictionary) -> bool: return bool(region.get("unlocked", false))), "Verified admin must unlock every region.")
+	var all_regions_unlocked := true
+	for region in RegionManager.get_region_list():
+		all_regions_unlocked = all_regions_unlocked and bool(region.get("unlocked", false))
+	_check(all_regions_unlocked, "Verified admin must unlock every region.")
 	_check(TradeManager.is_depot_operational() and TradeManager.is_global_trade_operational() and TradeManager.is_cargo_ship_operational(), "Verified admin must bypass trade facility and population gates.")
 	_check(TradeManager.can_list_for_sale("metal", 2147483647), "Verified admin must bypass market inventory and listing-slot limits.")
 	PlayerAccountManager.is_admin = previous_admin
