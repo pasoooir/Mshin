@@ -129,6 +129,8 @@ func requires_operational_workforce(building: Node3D) -> bool:
 	return is_instance_valid(building) and get_building_worker_demand(building) > 0 and not get_building_operating_profile(building).is_empty()
 
 func is_workforce_served(building: Node3D) -> bool:
+	if _is_admin_session():
+		return is_instance_valid(building)
 	if not is_instance_valid(building):
 		return false
 	if not requires_operational_workforce(building):
