@@ -471,7 +471,7 @@ func _add_store_slot_expansions() -> void:
 			continue
 		var component: ProductionComponent = building.production_component
 		var cost := component.get_next_store_queue_slot_cost()
-		if cost <= 0:
+		if cost <= 0 and not _is_admin_session():
 			continue
 		found = true
 		var button := Button.new()
@@ -487,13 +487,13 @@ func _purchase_store_slot(component: ProductionComponent, cost: int) -> void:
 	if not is_instance_valid(component):
 		_show_currency_advisor("Commercial queue", "The selected store is no longer available.", "Return to the city and reopen the store queue.")
 		return
-	if component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS:
+	if not _is_admin_session() and component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS:
 		_show_currency_advisor("Commercial queue", "This store already has the maximum %d queue slots." % ProductionComponent.MAX_STORE_QUEUE_SLOTS, "Collect finished products or use the existing queue slots.")
 		return
 	if cost <= 0:
 		_show_currency_advisor("Commercial queue", "A verified SimCash price is not configured for another queue slot.", "Do not spend currency until the store queue price is verified.")
 		return
-	if EconomyManager.sim_cash < cost:
+	if not _is_admin_session() and EconomyManager.sim_cash < cost:
 		_show_currency_advisor("Commercial queue", "This queue slot costs %d SimCash; your current balance is %d." % [cost, EconomyManager.sim_cash], "Earn or obtain more SimCash, then tap the queue expansion again.")
 		return
 	if not component.purchase_store_queue_slot(cost):
