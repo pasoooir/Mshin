@@ -6,7 +6,8 @@ let stage5StressProfileEnabled = false;
 const buildStage5StressGameState = () => {
   const roads = new Map();
   const addRoad = (x, y) => roads.set(x + ':' + y, [x, y, 1]);
-  // A connected 255-tile road network rooted at the permanent Gateway tile.
+  // A connected 256-tile road network rooted at the permanent Gateway tile.
+  addRoad(-23, -1);
   for (const y of [-2, -7, -12, -17, -22]) {
     for (let x = -23; x <= 23; x++) addRoad(x, y);
   }
@@ -1442,7 +1443,7 @@ const skyTimeCases = [
   { label: 'midnight', hours: 0 }
 ];
 stage5StressProfileEnabled = true;
-stageLog('switching to isolated synthetic Stage 5 profile (64 buildings, 255 connected roads) for full sky/weather visual matrix');
+stageLog('switching to isolated synthetic Stage 5 profile (64 buildings, 256 connected roads) for full sky/weather visual matrix');
 for (const skyCase of skyTimeCases) {
   stageLog('loading sky capture: ' + skyCase.label);
   const timedGameUrl = clearCameraAcceptanceFlags(
