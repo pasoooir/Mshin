@@ -55,7 +55,7 @@ async function verifyGoogleIdToken(idToken, expectedAudience, expectedNonce) {
   const publicKey = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const valid = await crypto.subtle.verify({ name: "RSASSA-PKCS1-v1_5" }, publicKey, decodeBase64Url(parts[2]), encoder.encode(parts[0] + "." + parts[1]));
   if (!valid) throw new Error("invalid_google_signature");
-  return claims.sub;
+  return { sub: claims.sub, email: typeof claims.email === "string" ? claims.email.trim().toLowerCase() : "", emailVerified: claims.email_verified === true };
 }
 function base64UrlBytes(bytes) {
   let binary = "";
@@ -81,10 +81,10 @@ async function consumeLoginNonce(database, nonce) {
   return Number(result?.meta?.changes || 0) === 1;
 }
 
-async function issueGameToken(playerId, secret) {
+async function issueGameToken(playerId, secret, isAdmin = false) {
   const now = Math.floor(Date.now() / 1000);
   const header = base64UrlBytes(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
-  const payload = base64UrlBytes(encoder.encode(JSON.stringify({ iss: TOKEN_ISSUER, aud: TOKEN_AUDIENCE, sub: String(playerId), player_id: playerId, iat: now, exp: now + 86400 })));
+  const payload = base64UrlBytes(encoder.encode(JSON.stringify({ iss: TOKEN_ISSUER, aud: TOKEN_AUDIENCE, sub: String(playerId), player_id: playerId, role: isAdmin ? "admin" : "player", iat: now, exp: now + 86400 })));
   const input = header + "." + payload;
   const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(input));
@@ -106,7 +106,7 @@ async function verifyGameToken(token, secret) {
         !Number.isSafeInteger(playerId) || playerId < 1 || claims.sub !== String(playerId) ||
         !Number.isInteger(claims.iat) || !Number.isInteger(claims.exp) ||
         claims.iat > now + 30 || claims.exp <= now || claims.exp <= claims.iat || claims.exp - claims.iat > 86400) return null;
-    return playerId;
+    return { playerId, isAdmin: claims.role === "admin" };
   } catch { return null; }
 }
 
@@ -133,12 +133,13 @@ export default {
       const authorization = request.headers.get("Authorization") || "";
       const parts = authorization.trim().split(" ");
       const token = parts.length === 2 && parts[0].toLowerCase() === "bearer" ? parts[1] : "";
-      const playerId = token ? await verifyGameToken(token, env.AUTH_TOKEN_SECRET) : null;
-      if (!playerId) return json({ error: "unauthorized" }, 401, allowedOrigin);
+      const session = token ? await verifyGameToken(token, env.AUTH_TOKEN_SECRET) : null;
+      if (!session) return json({ error: "unauthorized" }, 401, allowedOrigin);
       const id = env.API_COORDINATOR.idFromName("mshin-global-player-market-v1");
       const stub = env.API_COORDINATOR.get(id);
       const headers = new Headers(request.headers);
-      headers.set("x-mshin-player-id", String(playerId));
+      headers.set("x-mshin-player-id", String(session.playerId));
+      headers.set("x-mshin-role", session.isAdmin ? "admin" : "player");
       headers.delete("authorization");
       const result = await stub.fetch(new Request(request, { headers }));
       const responseHeaders = new Headers(result.headers);
@@ -160,15 +161,17 @@ export default {
     }
     try {
       const body = await request.json();
-      const googleSub = await verifyGoogleIdToken(body.id_token, env.GOOGLE_CLIENT_ID, body.nonce);
+      const googleIdentity = await verifyGoogleIdToken(body.id_token, env.GOOGLE_CLIENT_ID, body.nonce);
       if (!await consumeLoginNonce(env.IDENTITIES, body.nonce)) throw new Error("invalid_nonce");
-      const subjectHash = await hashHex(googleSub);
+      const subjectHash = await hashHex(googleIdentity.sub);
       await env.IDENTITIES.prepare("INSERT INTO player_identities (google_subject_hash) VALUES (?) ON CONFLICT(google_subject_hash) DO NOTHING").bind(subjectHash).run();
       const identity = await env.IDENTITIES.prepare("SELECT player_id FROM player_identities WHERE google_subject_hash = ? LIMIT 1").bind(subjectHash).first();
       const playerId = Number(identity?.player_id);
       if (!Number.isSafeInteger(playerId) || playerId < 1) throw new Error("identity_allocation_failed");
-      const accessToken = await issueGameToken(playerId, env.AUTH_TOKEN_SECRET);
-      return json({ user_id: playerId, access_token: accessToken, token_type: "Bearer", expires_in: 86400 }, 200, allowedOrigin);
+      const configuredAdminEmail = typeof env.ADMIN_EMAIL === "string" ? env.ADMIN_EMAIL.trim().toLowerCase() : "";
+      const isAdmin = Boolean(configuredAdminEmail && googleIdentity.emailVerified && googleIdentity.email && googleIdentity.email === configuredAdminEmail);
+      const accessToken = await issueGameToken(playerId, env.AUTH_TOKEN_SECRET, isAdmin);
+      return json({ user_id: playerId, access_token: accessToken, token_type: "Bearer", expires_in: 86400, is_admin: isAdmin, role: isAdmin ? "admin" : "player" }, 200, allowedOrigin);
     } catch (error) {
       const reason = String(error?.message || "authentication_failed");
       const status = reason === "invalid_nonce" || reason.startsWith("invalid_") || reason.startsWith("expired_") ? 401 : 503;
