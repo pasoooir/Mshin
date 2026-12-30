@@ -75,7 +75,7 @@ func start_project(building_id: String) -> bool:
 	active_project = {
 		"building_id": building_id,
 		"started_unix": now,
-		"deadline_unix": now + PROJECT_DURATION_SECONDS,
+		"deadline_unix": now if _is_admin_session() else now + PROJECT_DURATION_SECONDS,
 		"finished_unix": 0,
 		"points": 0,
 		"tier": "none",
@@ -99,10 +99,10 @@ func _generate_tasks() -> void:
 func _create_task(building_id: String) -> Dictionary:
 	var item_pool: Array[String] = []
 	for item_id in ProductionManager.raw_materials.keys():
-		if int(ProductionManager.raw_materials[item_id].get("level", 1)) <= GameManager.level:
+		if _is_admin_session() or int(ProductionManager.raw_materials[item_id].get("level", 1)) <= GameManager.level:
 			item_pool.append(str(item_id))
 	for item_id in ProductionManager.crafted_items.keys():
-		if int(ProductionManager.crafted_items[item_id].get("level", 1)) <= GameManager.level:
+		if _is_admin_session() or int(ProductionManager.crafted_items[item_id].get("level", 1)) <= GameManager.level:
 			item_pool.append(str(item_id))
 	if item_pool.is_empty():
 		item_pool.append("metal")
