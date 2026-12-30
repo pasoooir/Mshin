@@ -68,6 +68,8 @@ func get_used_slots() -> int:
 	return get_used()
 
 func get_free() -> int:
+	if PlayerAccountManager.is_admin:
+		return 2147483647
 	return maxi(0, capacity - get_used())
 
 func get_free_space() -> int:
@@ -91,6 +93,8 @@ func add_item_with_cost(item_id: String, amount: int, total_cost: int, cost_know
 	return true
 
 func remove_item(item_id: String, amount: int = 1) -> bool:
+	if PlayerAccountManager.is_admin:
+		return amount > 0
 	if amount <= 0 or get_count(item_id) < amount:
 		return false
 	_consume_cost_batches({item_id: amount})
@@ -103,9 +107,11 @@ func remove_item(item_id: String, amount: int = 1) -> bool:
 	return true
 
 func has_item(item_id: String, amount: int = 1) -> bool:
-	return amount >= 0 and get_count(item_id) >= amount
+	return PlayerAccountManager.is_admin or (amount >= 0 and get_count(item_id) >= amount)
 
 func has_items(requirements: Dictionary) -> bool:
+	if PlayerAccountManager.is_admin:
+		return true
 	for item_id in requirements:
 		var amount := int(requirements[item_id])
 		if str(item_id).is_empty() or amount <= 0 or get_count(str(item_id)) < amount:
@@ -113,6 +119,8 @@ func has_items(requirements: Dictionary) -> bool:
 	return true
 
 func remove_items(requirements: Dictionary) -> bool:
+	if PlayerAccountManager.is_admin:
+		return not requirements.is_empty()
 	# Validate the complete transaction before mutating any inventory row.
 	if requirements.is_empty() or not has_items(requirements):
 		return false
@@ -128,6 +136,8 @@ func remove_items(requirements: Dictionary) -> bool:
 	return true
 
 func remove_items_with_cost_batches(requirements: Dictionary) -> Dictionary:
+	if PlayerAccountManager.is_admin:
+		return {"success": not requirements.is_empty(), "cost_batches": {}}
 	if requirements.is_empty() or not has_items(requirements):
 		return {"success": false, "reason": "insufficient_inventory"}
 	var normalized: Dictionary = {}
