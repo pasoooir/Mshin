@@ -881,7 +881,8 @@ if (realPlayerProfiles.length > 0) {
       let worldLuminance = 0;
       let worldNearBlack = 0;
       let worldSamples = 0;
-      for (let y = Math.floor(canvas.height * 0.48); y < canvas.height * 0.95; y += 3) {
+      // readPixels uses a bottom-left origin; invert Y to sample the visible lower world, not the HUD/sky band.
+      for (let y = Math.floor(canvas.height * 0.05); y < canvas.height * 0.52; y += 3) {
         for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
           const offset = (y * canvas.width + x) * 4;
           const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
@@ -905,7 +906,10 @@ if (realPlayerProfiles.length > 0) {
     const activeRegion = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital'];
     const roads = activeRegion?.roads || expected.roads || [];
     const buildings = activeRegion?.buildings || expected.buildings || [];
-    const passed = pixels.world_mean_luminance >= 12 && pixels.world_near_black_ratio <= 0.82;
+    const passed = pixels.mean_luminance >= 35
+      && pixels.near_black_ratio <= 0.30
+      && pixels.world_mean_luminance >= 25
+      && pixels.world_near_black_ratio <= 0.45;
     const result = {
       player_index: index + 1,
       profile_revision: Number(activeRealPlayerProfile.revision || 0),
@@ -939,7 +943,8 @@ if (realPlayerProfiles.length > 0) {
           const rgba = new Uint8Array(canvas.width * canvas.height * 4);
           gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
           let total = 0, black = 0, samples = 0;
-          for (let y = Math.floor(canvas.height * 0.48); y < canvas.height * 0.95; y += 3) {
+          // readPixels uses a bottom-left origin; invert Y to sample the visible lower world.
+          for (let y = Math.floor(canvas.height * 0.05); y < canvas.height * 0.52; y += 3) {
             for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
               const offset = (y * canvas.width + x) * 4;
               const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
