@@ -1,9 +1,9 @@
 extends Node3D
+class_name Building
 
 func _is_admin_session() -> bool:
 	var account_manager := get_node_or_null("/root/PlayerAccountManager")
-	return account_manager != null and bool(account_manager.get("is_admin"))
-class_name Building
+	return account_manager != null and account_manager.get("is_admin") == true
 
 signal collected(item_id: String, amount: int)
 signal production_ready(item_id: String)
