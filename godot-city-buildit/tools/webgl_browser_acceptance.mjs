@@ -1137,6 +1137,7 @@ if (realPlayerProfiles.length > 0) {
         { label: 'saved_snow_disabled', query: { mshin_snow_cover: '0' } },
         { label: 'saved_snow_restored', query: { mshin_snow_cover: '0.96866185984855' } },
         { label: 'simple_building_materials', query: { mshin_audit_simple_building_materials: '1' } },
+        { label: 'building_shadows_disabled', disableBuildingShadows: true, query: { mshin_audit_disable_building_shadows: '1' } },
         { label: 'procedural_buildings_only', query: { mshin_audit_procedural_buildings_only: '1' } },
         ...Array.from({ length: 8 }, (_, index) => ({
           label: 'skip_building_' + index,
