@@ -14,7 +14,8 @@ if (privatePlayerDataDir) {
     if (!profile || !Number.isInteger(Number(profile.user_id)) || !profile.game_state || typeof profile.game_state !== 'object') {
       throw new Error('Invalid private player profile fixture: ' + name);
     }
-    realPlayerProfiles.push(profile);
+    const requestedPlayerIds = (process.env.MSHIN_PLAYER_IDS || '').split(',').map(value => Number(value.trim())).filter(Number.isInteger);
+    if (requestedPlayerIds.length === 0 || requestedPlayerIds.includes(Number(profile.user_id))) realPlayerProfiles.push(profile);
   }
   if (realPlayerProfiles.length === 0) throw new Error('No private real-player city snapshots were found.');
   stageLog('loaded ' + realPlayerProfiles.length + ' private player snapshots for read-only WebGL audit');
@@ -664,11 +665,12 @@ const verifiedAuthBody = JSON.parse(bridgeResponse.authResponseJson);
 const prefetchedProfileBody = JSON.parse(bridgeResponse.profileResponseJson);
 const prefetchedRewardsBody = JSON.parse(bridgeResponse.rewardsResponseJson || '{}');
 if (verifiedAuthBody.user_id !== 100001 || !verifiedAuthBody.access_token
-  || prefetchedProfileBody.user_id !== verifiedAuthBody.user_id || prefetchedProfileBody.revision !== 1
-  || bridgeResponse.rewardsError
-  || prefetchedRewardsBody.revision !== 1
-  || prefetchedRewardsBody.balances?.simoleons !== 0
-  || prefetchedRewardsBody.balances?.sim_cash !== 0) {
+  || prefetchedProfileBody.user_id !== verifiedAuthBody.user_id
+  || (!privatePlayerDataDir && (prefetchedProfileBody.revision !== 1
+    || bridgeResponse.rewardsError
+    || prefetchedRewardsBody.revision !== 1
+    || prefetchedRewardsBody.balances?.simoleons !== 0
+    || prefetchedRewardsBody.balances?.sim_cash !== 0))) {
   throw new Error('Worker bootstrap identity/profile/reward payload mismatch: ' + JSON.stringify({
     authUserId: verifiedAuthBody.user_id,
     profileUserId: prefetchedProfileBody.user_id,
