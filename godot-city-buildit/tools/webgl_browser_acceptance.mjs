@@ -785,6 +785,41 @@ const changedSurfaceCellRatio = (baseline, current) => {
   for (let i = 0; i < baseline.length; i++) if (Math.abs(baseline[i] - current[i]) >= 7.0) changed++;
   return changed / baseline.length;
 };
+const inspectWorldPixels = async () => mobileCanvas.evaluate(canvas => {
+  const sample = document.createElement('canvas');
+  sample.width = canvas.width; sample.height = canvas.height;
+  const context = sample.getContext('2d', { willReadFrequently: true });
+  context.drawImage(canvas, 0, 0);
+  const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
+  const x0 = Math.floor(sample.width * 0.12), x1 = Math.floor(sample.width * 0.88);
+  const y0 = Math.floor(sample.height * 0.22), y1 = Math.floor(sample.height * 0.82);
+  let count = 0, nearBlack = 0, totalLuma = 0;
+  for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+    const i = (y * sample.width + x) * 4;
+    const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+    totalLuma += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    if (Math.max(r, g, b) <= 14) nearBlack++;
+    count++;
+  }
+  return { sampledPixels: count, meanLuminance: count ? totalLuma / count : 0,
+    nearBlackRatio: count ? nearBlack / count : 1 };
+});
+const readWebGLDeviceDiagnostics = async () => mobileCanvas.evaluate(canvas => {
+  const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+  if (!gl) return { contextAvailable: false };
+  const debug = gl.getExtension('WEBGL_debug_renderer_info');
+  return {
+    contextAvailable: true,
+    version: gl.getParameter(gl.VERSION),
+    shadingLanguageVersion: gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+    vendor: debug ? gl.getParameter(debug.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+    renderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+    maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+    maxRenderbufferSize: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+    contextAttributes: gl.getContextAttributes(),
+    userAgent: canvas.ownerDocument.defaultView.navigator.userAgent
+  };
+});
 const inspectSkyPixels = async () => mobileCanvas.evaluate(async canvas => {
   const image = new Image();
   image.src = canvas.toDataURL('image/png');
@@ -1497,6 +1532,86 @@ for (const weatherCase of weatherCases) {
   stageLog('captured weather: ' + weatherCase.label);
 }
 
+
+// Cross all requested times with sunny, rainy and snowy presets. The previous
+// acceptance covered weather only at noon, leaving time/weather interactions untested.
+const dayWeatherCases = [
+  { label: 'morning', hours: 7 },
+  { label: 'day', hours: 12 },
+  { label: 'afternoon', hours: 16 },
+  { label: 'night', hours: 22 }
+];
+const dayWeatherPresets = [
+  { label: 'sunny', weather: 'clear', snowCover: 0.0 },
+  { label: 'rainy', weather: 'rain', intensity: 0.60, snowCover: 0.0 },
+  { label: 'snowy', weather: 'snow', intensity: 0.58, snowCover: 0.64 }
+];
+const dayWeatherMatrix = [];
+for (const dayCase of dayWeatherCases) {
+  for (const preset of dayWeatherPresets) {
+    const caseLabel = dayCase.label + '-' + preset.label;
+    stageLog('loading day/weather matrix capture: ' + caseLabel);
+    const matrixUrl = clearCameraAcceptanceFlags(
+      new URL(await gameFrame.getAttribute('src'), page.url())
+    );
+    for (const key of ['mshin_sky_acceptance', 'mshin_weather', 'mshin_snow_cover',
+      'mshin_precipitation_intensity', 'mshin_snow_accumulation_acceptance',
+      'mshin_snow_melt_acceptance']) matrixUrl.searchParams.delete(key);
+    matrixUrl.searchParams.set('mshin_time', String(dayCase.hours));
+    matrixUrl.searchParams.set('mshin_weather', preset.weather);
+    matrixUrl.searchParams.set('mshin_snow_cover', String(preset.snowCover));
+    if (preset.intensity !== undefined) {
+      matrixUrl.searchParams.set('mshin_precipitation_intensity', String(preset.intensity));
+    }
+    await reloadGameFrameWithSyntheticAuth(matrixUrl.toString());
+    await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
+    await page.waitForFunction(({ hours, weather }) => {
+      const frame = document.getElementById('game-frame');
+      const childWindow = frame?.contentWindow;
+      const canvas = frame?.contentDocument?.querySelector('canvas');
+      const history = childWindow?.__mshinLoadingHistory || [];
+      const params = new URLSearchParams(childWindow?.location?.search || '');
+      return Number(params.get('mshin_time')) === hours
+        && params.get('mshin_weather') === weather
+        && canvas && canvas.width >= 320 && canvas.height >= 180
+        && history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100);
+    }, { hours: dayCase.hours, weather: preset.weather }, { timeout: 90000, polling: 100 });
+    await page.waitForTimeout(4200);
+    const runtime = await mobileCanvas.evaluate(canvas => {
+      const frame = canvas.ownerDocument.defaultView;
+      return {
+        params: Object.fromEntries(new URLSearchParams(frame.location.search).entries()),
+        weatherState: frame.__mshinWeatherState || null
+      };
+    });
+    const state = runtime.weatherState;
+    if (!state || Math.abs((state.game_time_hours ?? -100) - dayCase.hours) > 0.05
+      || state.weather !== preset.weather
+      || (preset.weather === 'rain' && !state.rain_emitting)
+      || (preset.weather === 'snow' && !state.snow_emitting)
+      || Math.abs((state.snow_cover ?? -1) - preset.snowCover) > 0.03) {
+      throw new Error('Day/weather matrix runtime mismatch for ' + caseLabel + ': ' + JSON.stringify(runtime));
+    }
+    const pixels = await inspectWorldPixels();
+    const entry = {
+      label: caseLabel, gameTimeHours: dayCase.hours, weather: preset.weather,
+      runtime: state, worldPixels: pixels, file: 'day-weather-' + caseLabel + '.png'
+    };
+    dayWeatherMatrix.push(entry);
+    await capture('artifacts/visual-acceptance/' + entry.file);
+    console.log('[day/weather matrix] ' + JSON.stringify(entry));
+    if (pixels.sampledPixels < 1000 || pixels.meanLuminance < 12 || pixels.nearBlackRatio > 0.94) {
+      throw new Error('Playable world appears black for ' + caseLabel + ': ' + JSON.stringify(entry));
+    }
+    stageLog('captured and checked day/weather matrix: ' + caseLabel);
+  }
+}
+const webglDeviceDiagnostics = await readWebGLDeviceDiagnostics();
+console.log('[WebGL device diagnostics] ' + JSON.stringify(webglDeviceDiagnostics));
+if (!webglDeviceDiagnostics.contextAvailable) {
+  throw new Error('WebGL context diagnostics could not access the live canvas context');
+}
+
 // Exercise real time-driven snow accumulation on terrain, foliage and roofs.
 stageLog('loading live snow accumulation acceptance view');
 const snowAccumulationUrl = clearCameraAcceptanceFlags(
@@ -1758,6 +1873,8 @@ await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   captures,
   interactions: ['mobile landscape Godot WebGL Compatibility launch', 'real building placement ghost on a validated plot', 'one-finger building drag with valid, moving and invalid footprint captures', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'right-side menu geometry and vertical scrolling contract verified by Godot visual presentation smoke tests', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle', 'north/south tunnel portal close-ups and live vehicle entry into north bore', 'locked-land foliage captures at normal, medium and close gameplay zoom plus three live vertex-wind frames'],
   rightMenuLayout: { verification: 'Godot visual_presentation_smoke.gd; bounded above bottom dock with vertical scrolling' },
+  webglDeviceDiagnostics,
+  dayWeatherMatrix,
   skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
   skyVisualMetrics,
   weatherCaptures: weatherCases.map(item => ({ label: item.label, weather: item.weather, file: 'weather-' + item.label + '.png' })),
@@ -1766,8 +1883,8 @@ await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   note: 'PNG evidence is exported from the live WebGL canvas at the real 844x390 mobile landscape viewport. Sky, weather and highway lighting use deterministic production overrides; foliage captures show generated locked-land MultiMesh instances and live vertex-wind motion.'
 
 }, null, 2));
-if (captures.length < 20) {
-  throw new Error('Visual acceptance requires at least ten gameplay/touch/tunnel captures plus four sky, four weather and two highway-lighting captures; received ' + captures.length);
+if (captures.length < 32) {
+  throw new Error('Visual acceptance requires at least ten gameplay/touch/tunnel captures plus four sky, four weather, twelve day/weather matrix and two highway-lighting captures; received ' + captures.length);
 }
 stageLog('all acceptance assertions and PNG writes complete');
 } finally {
