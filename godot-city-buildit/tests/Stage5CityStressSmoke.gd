@@ -4,7 +4,6 @@ extends SceneTree
 ## The test account exists only in this process and uses the existing BuildManager
 ## construction and registration path against a synthetic scene tree.
 
-const WORLD_PRESENTATION := preload("res://scripts/world/WorldPresentation.gd")
 const ROAD_SYSTEM := preload("res://scripts/systems/RoadSystem.gd")
 const REPORT_PATH := "user://stage5_city_stress_report.json"
 const GRID_SIZE := 2.0
@@ -42,10 +41,6 @@ func _run() -> void:
 	roads.name = "RoadSystem"
 	roads.set_script(ROAD_SYSTEM)
 	world.add_child(roads)
-	var presentation := Node3D.new()
-	presentation.name = "WorldPresentation"
-	presentation.set_script(WORLD_PRESENTATION)
-	world.add_child(presentation)
 
 	# Explicitly mark the in-memory identity as a mock. No bootstrap(), token,
 	# profile fetch, profile save, or persistent player ID is ever requested.
@@ -62,25 +57,37 @@ func _run() -> void:
 
 	await process_frame
 	await process_frame
+	var presentation := Node3D.new()
+	presentation.name = "WorldPresentation"
+	var presentation_script: Script = load("res://scripts/world/WorldPresentation.gd")
+	if presentation_script != null:
+		presentation.set_script(presentation_script)
+		world.add_child(presentation)
+	else:
+		_check(false, "WorldPresentation script loads after autoload initialization.")
 	_check(root.get_node_or_null("BuildManager") != null, "BuildManager autoload is available.")
 	_check(root.get_node_or_null("LandExpansionManager") != null, "LandExpansionManager autoload is available.")
 
 	roads.call("seed_starter_access", true)
 	var road_tiles := 0
-	for x in range(-30, 30):
-		if bool(roads.call("restore_road", Vector2i(x, 5))):
-			road_tiles += 1
-	for x in range(-30, 30):
-		if bool(roads.call("restore_road", Vector2i(x, 10))):
-			road_tiles += 1
+	# Keep the synthetic road network inside the guaranteed initial 6x6 land
+	# expansion (cells -24..23) and away from the residential/industrial plots.
+	for x in range(-24, 24):
+		for y in [-20, -15, -10]:
+			if bool(roads.call("restore_road", Vector2i(x, y))):
+				road_tiles += 1
 	var intersection_cells := 0
-	for intersection_index in range(15):
-		var x := -26 + intersection_index * 4
-		for y in range(6, 10):
+	for intersection_index in range(6):
+		var x := -20 + intersection_index * 8
+		for y in range(-19, -15):
 			if bool(roads.call("restore_road", Vector2i(x, y))):
 				road_tiles += 1
 				intersection_cells += 1
-	_check(road_tiles >= 180, "Road graph created: %d additional road cells; 15 cross-street junctions (%d connector cells)." % [road_tiles, intersection_cells])
+		for y in range(-14, -10):
+			if bool(roads.call("restore_road", Vector2i(x, y))):
+				road_tiles += 1
+				intersection_cells += 1
+	_check(road_tiles >= 180, "Road graph created: %d additional road cells; 6 cross-street junctions (%d connector cells)." % [road_tiles, intersection_cells])
 
 	var counts := {"residential": 0, "industrial": 0, "commercial": 0, "upgraded": 0}
 	var build_failures: Array[String] = []
@@ -129,12 +136,15 @@ func _run() -> void:
 	if not build_failures.is_empty():
 		push_error("[Stage5CityStress] Placement failures: " + ", ".join(build_failures))
 
-	# Reach Level 5 through the real XP/level-up path, not by assigning level.
+	# Building placement itself awards XP; reset only the temporary fixture progression
+	# so this test independently proves the Level 1 -> Level 5 XP path.
+	game_manager.set("level", 1)
+	game_manager.set("experience", 0)
 	var xp_guard := 0
 	while int(game_manager.get("level")) < 5 and xp_guard < 10000:
 		game_manager.call("add_experience", 1)
 		xp_guard += 1
-	_check(int(game_manager.get("level")) >= 5, "Reached Mayor Level %d through %d real XP awards." % [int(game_manager.get("level")), xp_guard])
+	_check(int(game_manager.get("level")) >= 5, "Reached Mayor Level %d from a clean Level 1 fixture through %d real XP awards." % [int(game_manager.get("level")), xp_guard])
 	_check((build_manager.get("buildings") as Dictionary).size() == 64, "Registered building nodes: %d/64." % (build_manager.get("buildings") as Dictionary).size())
 
 	await process_frame
