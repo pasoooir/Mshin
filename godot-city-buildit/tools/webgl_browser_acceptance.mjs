@@ -9,6 +9,7 @@ let activeRealPlayerProfileIndex = 0;
 let activeRealPlayerProfileReady = false;
 const realPlayerProfiles = [];
 const privatePlayerDataDir = process.env.MSHIN_PLAYER_DATA_DIR || '';
+const requestedRealPlayerIds = (process.env.MSHIN_PLAYER_IDS || '').split(',').map(value => value.trim()).filter(Boolean);
 if (privatePlayerDataDir) {
   const playerFiles = (await readdir(path.join(privatePlayerDataDir, 'players'))).filter(name => name.endsWith('.json')).sort();
   for (const name of playerFiles) {
@@ -16,10 +17,11 @@ if (privatePlayerDataDir) {
     if (!profile || !Number.isInteger(Number(profile.user_id)) || !profile.game_state || typeof profile.game_state !== 'object') {
       throw new Error('Invalid private player profile fixture: ' + name);
     }
+    if (requestedRealPlayerIds.length && !requestedRealPlayerIds.includes(String(profile.user_id))) continue;
     realPlayerProfiles.push(profile);
   }
-  if (realPlayerProfiles.length === 0) throw new Error('No private real-player city snapshots were found.');
-  stageLog('loaded ' + realPlayerProfiles.length + ' private player snapshots for read-only WebGL audit');
+  if (realPlayerProfiles.length === 0) throw new Error('No private real-player city snapshots matched MSHIN_PLAYER_IDS=' + requestedRealPlayerIds.join(','));
+  stageLog('loaded ' + realPlayerProfiles.length + ' private player snapshots for read-only WebGL audit; ids=' + realPlayerProfiles.map(profile => profile.user_id).join(','));
 }
 const buildStage5StressGameState = () => {
   const roads = new Map();
