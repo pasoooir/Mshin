@@ -913,6 +913,41 @@ if (realPlayerProfiles.length > 0) {
       screenshot: captureName,
       status: passed ? 'passed' : 'failed'
     };
+    if (index === 2) {
+      const diagnosticVariants = [
+        { label: 'saved-time-no-snow', snow: '0' },
+        { label: 'saved-time-heavy-snow', snow: '0.96866185984855' }
+      ];
+      for (const variant of diagnosticVariants) {
+        const diagnosticUrl = new URL(cityUrl);
+        diagnosticUrl.searchParams.set('mshin_time', '15.2200556966596');
+        diagnosticUrl.searchParams.set('mshin_snow_cover', variant.snow);
+        await reloadGameFrameWithRealPlayerAuth(diagnosticUrl.toString());
+        await page.waitForTimeout(1000);
+        const diagnosticPixels = await gameFrame.evaluate(frame => {
+          const canvas = frame.contentDocument?.querySelector('canvas');
+          if (!canvas) throw new Error('Diagnostic WebGL canvas is missing.');
+          const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+          if (!gl) throw new Error('Diagnostic WebGL context is unavailable.');
+          const rgba = new Uint8Array(canvas.width * canvas.height * 4);
+          gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+          let total = 0, black = 0, samples = 0;
+          for (let y = Math.floor(canvas.height * 0.48); y < canvas.height * 0.95; y += 3) {
+            for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
+              const offset = (y * canvas.width + x) * 4;
+              const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
+              total += value;
+              if (value < 9) black++;
+              samples++;
+            }
+          }
+          return { world_mean_luminance: total / Math.max(1, samples), world_near_black_ratio: black / Math.max(1, samples) };
+        });
+        console.log('[RealPlayerCityWebGLDiagnostic] ' + JSON.stringify({
+          player_index: index + 1, variant: variant.label, snow_cover: variant.snow, pixels: diagnosticPixels
+        }));
+      }
+    }
     realPlayerCityAcceptance.push(result);
     console.log('[RealPlayerCityWebGLAudit] ' + JSON.stringify(result));
     if (!passed) realPlayerCityFailures.push(result);
