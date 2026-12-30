@@ -544,6 +544,7 @@ func _create_visual() -> void:
 			elif category == "specialization":
 				_build_cultural_identity(w, d, height, color, clampi(upgrade_stage, 1, 6))
 			_create_night_window_lights(w, d, category, subtype)
+			_apply_webgl_building_shadow_diagnostic()
 			return
 
 	match category:
@@ -577,6 +578,16 @@ func _create_visual() -> void:
 		_:
 			_add_box(Vector3(w * 0.9, height, d * 0.9), Vector3(0, height * 0.5 + 0.25, 0), color)
 	_create_night_window_lights(w, d, category, subtype)
+	_apply_webgl_building_shadow_diagnostic()
+
+func _apply_webgl_building_shadow_diagnostic() -> void:
+	if not OS.has_feature("web"):
+		return
+	var disable_shadows := bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_disable_building_shadows') === '1'"))
+	if not disable_shadows:
+		return
+	for candidate in mesh_root.find_children("*", "GeometryInstance3D", true, false):
+		(candidate as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _create_night_window_lights(width: float, depth: float, category: String, subtype: String) -> void:
 	var previous := get_node_or_null("NightWindowLights")
