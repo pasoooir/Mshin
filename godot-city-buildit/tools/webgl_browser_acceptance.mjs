@@ -183,6 +183,7 @@ let realPlayerStageCaptureQueue = Promise.resolve();
 let realPlayerStageCaptureError = null;
 const REAL_PLAYER_TRACE_STAGES = new Set([
   'engine.autoloads', 'world.environment', 'game.account_bootstrap', 'blackworld.after_startup_intro',
+  'blackworld.save_weather_apply', 'blackworld.save_services_recalculate', 'blackworld.after_authenticated_profile_restore',
   'auth.private_profile_apply', 'save.json_parse', 'save.restore_land_expansion',
   'save.restore_roads', 'save.restore_buildings', 'save.restore_region_world',
   'game.save_restore', 'world.environment', 'world.terrain_meshes',
