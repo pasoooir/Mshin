@@ -469,7 +469,7 @@ func _rebuild_dense_3d_turf() -> void:
 
 func _rebuild_locked_land_foliage() -> void:
 	var previous := get_node_or_null("LockedLandFoliage")
-	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_disable_locked_foliage') === '1")):
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_disable_locked_foliage') === '1'")):
 		if is_instance_valid(previous):
 			previous.free()
 		print("[WorldPresentationAudit] Locked-land foliage disabled for isolated WebGL diagnosis.")
