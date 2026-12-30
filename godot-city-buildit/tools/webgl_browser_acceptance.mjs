@@ -383,7 +383,7 @@ const reloadGameFrameWithRealPlayerAuth = async url => {
   await page.waitForFunction(() => {
     const overlay = document.getElementById('mshin-google-signin-overlay');
     const button = document.querySelector('#mshin-google-render-button button');
-    return window.__mshinLoginReadyMessageReceived === true && overlay && button;
+    return Boolean(overlay && button && window.__mshinGoogleBridgeDiagnostics?.initialized === true);
   }, null, { timeout: 90000, polling: 100 });
   await page.locator('#mshin-google-render-button button').click({ timeout: 15000 });
   await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.mockCallbackReturned === true, null, {
