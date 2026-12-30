@@ -1138,6 +1138,48 @@ if (realPlayerProfiles.length > 0) {
         }));
       }
     }
+    if (index === 0) {
+      // A/B test: skip only the terrain rebuild emitted by land_changed during save restore.
+      await realPlayerStageCaptureQueue;
+      activeRealPlayerProfileReady = false;
+      activeRealPlayerTraceDone = false;
+      const variantUrl = new URL(cityUrl);
+      variantUrl.searchParams.set('mshin_audit_skip_land_restore_rebuild', '1');
+      await reloadGameFrameWithRealPlayerAuth(variantUrl.toString());
+      await page.waitForTimeout(7000);
+      const variantCaptureName = 'real-player-city-skip-land-restore-rebuild.png';
+      await page.frameLocator('#game-frame').locator('canvas').screenshot({
+        path: 'artifacts/visual-acceptance/' + variantCaptureName,
+        timeout: 90000
+      });
+      const variantPixels = await gameFrame.evaluate(frame => {
+        const canvas = frame.contentDocument?.querySelector('canvas');
+        if (!canvas) throw new Error('Land-rebuild variant WebGL canvas is missing.');
+        const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+        if (!gl) throw new Error('Land-rebuild variant WebGL context is unavailable.');
+        gl.finish();
+        const rgba = new Uint8Array(canvas.width * canvas.height * 4);
+        gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+        let total = 0, black = 0, samples = 0;
+        for (let y = Math.floor(canvas.height * 0.05); y < canvas.height * 0.52; y += 3) {
+          for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
+            const offset = (y * canvas.width + x) * 4;
+            const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
+            total += value;
+            if (value < 9) black++;
+            samples++;
+          }
+        }
+        return { world_mean_luminance: total / Math.max(1, samples), world_near_black_ratio: black / Math.max(1, samples) };
+      });
+      realPlayerStageScreenshots.push({ user_id: Number(activeRealPlayerProfile.user_id), stage: 'variant_skip_land_restore_rebuild', screenshot: variantCaptureName });
+      console.log('[RealPlayerCityVariantAudit] ' + JSON.stringify({
+        user_id: Number(activeRealPlayerProfile.user_id),
+        variant: 'skip_land_restore_rebuild',
+        pixels: variantPixels,
+        screenshot: variantCaptureName
+      }));
+    }
     realPlayerCityAcceptance.push(result);
     console.log('[RealPlayerCityWebGLAudit] ' + JSON.stringify(result));
     if (!passed) realPlayerCityFailures.push(result);
