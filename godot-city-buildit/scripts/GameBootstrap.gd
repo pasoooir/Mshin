@@ -196,7 +196,7 @@ func _log_black_world_runtime_state(stage_name: String) -> void:
 						var uniform_name := str(uniform.get("name", ""))
 						if uniform_name.to_lower().contains("color") or uniform_name.to_lower().contains("albedo") or uniform_name.to_lower().contains("snow") or uniform_name.to_lower().contains("alpha") or uniform_name.to_lower().contains("bright"):
 							params[uniform_name] = material.get_shader_parameter(uniform_name)
-				material_info["shader_params"] = params
+					material_info["shader_params"] = params
 				mesh_inventory.append({
 					"name": str(mesh_node.get_path()),
 					"visible": mesh_node.visible and mesh_node.is_visible_in_tree(),
