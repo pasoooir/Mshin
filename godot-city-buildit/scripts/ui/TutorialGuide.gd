@@ -175,6 +175,8 @@ var _road_tutorial_phase := ""
 var _state_poll_elapsed := 0.0
 
 func _ready() -> void:
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_hide_tutorial') === '1'")):
+		tutorial_enabled = false
 	if not tutorial_enabled:
 		return
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
