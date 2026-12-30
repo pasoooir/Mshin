@@ -231,7 +231,7 @@ func get_tile_error(tile: Vector2i) -> String:
 	if not _is_admin_session() and GameManager.level < MIN_EXPANSION_LEVEL:
 		return "Reach Mayor Level %d to expand your city." % MIN_EXPANSION_LEVEL
 	var cost := get_tile_cost(tile)
-	if not StorageManager.has_items(cost):
+	if not _is_admin_session() and not StorageManager.has_items(cost):
 		var missing: Array[String] = []
 		for item_id in EXPANSION_ITEM_IDS:
 			var needed := int(cost[item_id])
