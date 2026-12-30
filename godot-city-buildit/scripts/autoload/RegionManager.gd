@@ -27,7 +27,7 @@ func _refresh_unlocks() -> void:
 	var changed := false
 	for region in REGION_DEFINITIONS:
 		var region_id := str(region.get("id", ""))
-		if GameManager.level >= int(region.get("unlock_level", 1)) and region_id not in unlocked_regions:
+		if (PlayerAccountManager.is_admin or GameManager.level >= int(region.get("unlock_level", 1))) and region_id not in unlocked_regions:
 			unlocked_regions.append(region_id)
 			changed = true
 	if changed:
