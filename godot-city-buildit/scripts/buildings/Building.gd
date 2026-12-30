@@ -2964,7 +2964,7 @@ func get_residential_upgrade_block_reason() -> String:
 		return "This home is already being upgraded."
 	if not BuildManager.is_building_operational(self):
 		return "Connect this home to a Gateway-connected road."
-	if not ProductionManager.can_afford_upgrade(upgrade_stage, building_type):
+	if not _is_admin_session() and not ProductionManager.can_afford_upgrade(upgrade_stage, building_type):
 		return "Required upgrade materials are missing from City Storage."
 	return ""
 
@@ -3001,7 +3001,7 @@ func try_upgrade() -> bool:
 	var consumed_bom: Dictionary = {}
 	var consumed_simoleons := 0
 	if category == "residential":
-		if not get_residential_upgrade_block_reason().is_empty():
+		if not _is_admin_session() and not get_residential_upgrade_block_reason().is_empty():
 			return false
 		if not ProductionManager.can_afford_upgrade(upgrade_stage, building_type):
 			print("[Building] Need materials for residential upgrade to stage ", upgrade_stage + 1)
@@ -3009,9 +3009,9 @@ func try_upgrade() -> bool:
 		for requirement in ProductionManager.get_upgrade_requirements(upgrade_stage, building_type):
 			var item_id := str(requirement.item)
 			consumed_bom[item_id] = int(consumed_bom.get(item_id, 0)) + int(requirement.amount)
-		if consumed_bom.is_empty():
+		if consumed_bom.is_empty() and not _is_admin_session():
 			return false
-		var residential_removal: Dictionary = StorageManager.remove_items_with_cost_batches(consumed_bom)
+		var residential_removal: Dictionary = {"success": true, "cost_batches": {}} if _is_admin_session() else StorageManager.remove_items_with_cost_batches(consumed_bom)
 		if not bool(residential_removal.get("success", false)):
 			return false
 		upgrade_reserved_cost_batches = residential_removal.get("cost_batches", {}).duplicate(true)
@@ -3020,25 +3020,25 @@ func try_upgrade() -> bool:
 			StorageManager.restore_items_with_cost_batches(consumed_bom, upgrade_reserved_cost_batches)
 			upgrade_reserved_cost_batches.clear()
 			return false
-		upgrade_finish_unix = int(Time.get_unix_time_from_system()) + upgrade_duration
+		upgrade_finish_unix = int(Time.get_unix_time_from_system()) if _is_admin_session() else int(Time.get_unix_time_from_system()) + upgrade_duration
 	elif category in ["commercial", "industrial", "service", "park"]:
 		var upgrade_bom := BuildManager.get_non_residential_upgrade_bom(building_type, upgrade_stage)
 		var lock_reason := BuildManager.get_non_residential_upgrade_lock_reason(building_type, upgrade_stage)
-		if upgrade_bom.is_empty() or not lock_reason.is_empty():
+		if (upgrade_bom.is_empty() or not lock_reason.is_empty()) and not _is_admin_session():
 			if not lock_reason.is_empty():
 				print("[Building] Non-residential upgrade blocked: ", lock_reason)
 			return false
 		var upgrade_cost := BuildManager.get_non_residential_upgrade_cost(building_type, upgrade_stage)
 		if not EconomyManager.spend_simoleons(upgrade_cost):
 			return false
-		var non_residential_removal: Dictionary = StorageManager.remove_items_with_cost_batches(upgrade_bom)
+		var non_residential_removal: Dictionary = {"success": true, "cost_batches": {}} if _is_admin_session() else StorageManager.remove_items_with_cost_batches(upgrade_bom)
 		if not bool(non_residential_removal.get("success", false)):
 			EconomyManager.add_simoleons(upgrade_cost)
 			return false
 		consumed_bom = upgrade_bom.duplicate(true)
 		upgrade_reserved_cost_batches = non_residential_removal.get("cost_batches", {}).duplicate(true)
 		consumed_simoleons = upgrade_cost
-		upgrade_finish_unix = int(Time.get_unix_time_from_system()) + BuildManager.get_non_residential_upgrade_duration_seconds(building_type, upgrade_stage)
+		upgrade_finish_unix = int(Time.get_unix_time_from_system()) if _is_admin_session() else int(Time.get_unix_time_from_system()) + BuildManager.get_non_residential_upgrade_duration_seconds(building_type, upgrade_stage)
 	else:
 		return false
 	upgrade_reserved_bom = consumed_bom
