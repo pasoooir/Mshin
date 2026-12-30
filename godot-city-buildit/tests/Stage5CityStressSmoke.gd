@@ -65,19 +65,19 @@ func _run() -> void:
 	_check(root.get_node_or_null("BuildManager") != null, "BuildManager autoload is available.")
 	_check(root.get_node_or_null("LandExpansionManager") != null, "LandExpansionManager autoload is available.")
 
-	roads.seed_starter_access(true)
+	roads.call("seed_starter_access", true)
 	var road_tiles := 0
 	for x in range(-30, 30):
-		if roads.restore_road(Vector2i(x, 5)):
+		if bool(roads.call("restore_road", Vector2i(x, 5))):
 			road_tiles += 1
 	for x in range(-30, 30):
-		if roads.restore_road(Vector2i(x, 10)):
+		if bool(roads.call("restore_road", Vector2i(x, 10))):
 			road_tiles += 1
 	var intersection_cells := 0
 	for intersection_index in range(15):
 		var x := -26 + intersection_index * 4
 		for y in range(6, 10):
-			if roads.restore_road(Vector2i(x, y)):
+			if bool(roads.call("restore_road", Vector2i(x, y))):
 				road_tiles += 1
 				intersection_cells += 1
 	_check(road_tiles >= 180, "Road graph created: %d additional road cells; 15 cross-street junctions (%d connector cells)." % [road_tiles, intersection_cells])
