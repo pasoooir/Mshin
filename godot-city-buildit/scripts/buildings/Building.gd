@@ -2179,9 +2179,13 @@ func _build_park(w: float, d: float, color: Color, stage: int = 1) -> void:
 
 func _make_surface_material(color: Color, surface_hint: String = "") -> StandardMaterial3D:
 	var surface_type := BuildingSurfaceLibrary.surface_for_color(color, surface_hint)
-	var maps := BuildingSurfaceLibrary.get_maps(surface_type)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_simple_building_materials') === '1'", true)):
+		material.set_meta("mshin_surface_type", surface_type)
+		material.roughness = 0.88
+		return material
+	var maps := BuildingSurfaceLibrary.get_maps(surface_type)
 	material.set_meta("mshin_surface_type", surface_type)
 	material.albedo_texture = maps["albedo"]
 	material.normal_enabled = true
