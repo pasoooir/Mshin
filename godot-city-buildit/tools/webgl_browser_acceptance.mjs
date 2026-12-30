@@ -969,7 +969,13 @@ if (realPlayerProfiles.length > 0) {
           mshin_audit_hide_citizen_feedback: '1'
         } },
         { label: 'tutorial-hidden', query: { mshin_audit_hide_tutorial: '1' } },
-        { label: 'all-ui-hidden', query: { mshin_audit_hide_all_ui: '1' } }
+        { label: 'all-ui-hidden', query: { mshin_audit_hide_all_ui: '1' } },
+        { label: 'dense-3d-turf-disabled', query: { mshin_audit_disable_dense_turf: '1' } },
+        { label: 'locked-land-foliage-disabled', query: { mshin_audit_disable_locked_foliage: '1' } },
+        { label: 'both-natural-multimeshes-disabled', query: {
+          mshin_audit_disable_dense_turf: '1',
+          mshin_audit_disable_locked_foliage: '1'
+        } }
       ];
       for (const variant of overlayDiagnosticVariants) {
         const overlayDiagnosticUrl = new URL(cityUrl);
