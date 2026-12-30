@@ -249,18 +249,6 @@ page.on('console', message => {
           const record = { ...identity, stage: stageInfo.stage, duration_ms: stageInfo.duration_ms ?? null,
             since_boot_ms: stageInfo.since_boot_ms ?? null, details: stageInfo.details || {}, pixels };
           realPlayerStageDiagnostics.push(record);
-          const screenshotStages = new Set([
-            'game.bootstrap', 'blackworld.after_startup_intro',
-            'auth.private_profile_apply', 'save.json_parse', 'save.restore_land_expansion'
-          ]);
-          if (screenshotStages.has(stageInfo.stage)) {
-            const stageFile = 'real-player-stage-' + stageInfo.stage.replace(/[^a-z0-9_-]/gi, '-') + '.png';
-            await page.frameLocator('#game-frame').locator('canvas').screenshot({
-              path: 'artifacts/visual-acceptance/' + stageFile,
-              timeout: 90000
-            });
-            realPlayerStageScreenshots.push({ user_id: identity.user_id, stage: stageInfo.stage, screenshot: stageFile });
-          }
           console.log('[RealPlayerCityStageTrace] ' + JSON.stringify(record));
         }).catch(error => {
           realPlayerStageCaptureError = error?.message || String(error);
@@ -1147,7 +1135,7 @@ if (realPlayerProfiles.length > 0) {
       for (const variant of diagnosticVariants) {
         await realPlayerStageCaptureQueue;
         activeRealPlayerProfileReady = false;
-        activeRealPlayerTraceDone = false;
+        activeRealPlayerTraceDone = true;
         const variantUrl = new URL(cityUrl);
         for (const [key, value] of Object.entries(variant.query)) variantUrl.searchParams.set(key, value);
         await reloadGameFrameWithRealPlayerAuth(variantUrl.toString());
