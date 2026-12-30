@@ -1043,12 +1043,14 @@ if (realPlayerProfiles.length > 0) {
     if (index === 2) {
       const diagnosticVariants = [
         { label: 'saved-time-no-snow', snow: '0' },
-        { label: 'saved-time-heavy-snow', snow: '0.96866185984855' }
+        { label: 'saved-time-heavy-snow', snow: '0.96866185984855' },
+        { label: 'saved-time-no-snow-no-building-shadows', snow: '0', disableBuildingShadows: true }
       ];
       for (const variant of diagnosticVariants) {
         const diagnosticUrl = new URL(cityUrl);
         diagnosticUrl.searchParams.set('mshin_time', '15.2200556966596');
         diagnosticUrl.searchParams.set('mshin_snow_cover', variant.snow);
+        if (variant.disableBuildingShadows) diagnosticUrl.searchParams.set('mshin_audit_disable_building_shadows', '1');
         await reloadGameFrameWithRealPlayerAuth(diagnosticUrl.toString());
         await page.waitForTimeout(1000);
         const diagnosticPixels = await gameFrame.evaluate(frame => {
