@@ -160,6 +160,17 @@ func refresh_slots() -> void:
 		if changed:
 			_emit_slots_changed()
 		return
+	# Verified administrators bypass production timers; products become ready immediately.
+	if PlayerAccountManager.is_admin:
+		for index in range(slots.size()):
+			var admin_slot: Dictionary = slots[index]
+			if admin_slot.is_empty() or bool(admin_slot.get("ready", false)):
+				continue
+			if int(admin_slot.get("finish_unix", 0)) > 0:
+				admin_slot["finish_unix"] = now
+				admin_slot.erase("paused_at_unix")
+				slots[index] = admin_slot
+				changed = true
 	# Preserve the remaining production time while a road connection is lost.
 	for index in range(slots.size()):
 		var resumed_slot: Dictionary = slots[index]
@@ -243,7 +254,7 @@ func start_factory(item_id: String, slot_index: int, auto_chain_id: String = "")
 	if not ProductionManager.get_factory_material_ids(factory_type).has(item_id) or not ProductionManager.raw_materials.has(item_id):
 		return false
 	var definition: Dictionary = ProductionManager.raw_materials[item_id]
-	if int(definition.get("level", 1)) > GameManager.level:
+	if not PlayerAccountManager.is_admin and int(definition.get("level", 1)) > GameManager.level:
 		return false
 	# Mshin factory order fee is a separate balancing rule, not the catalog's
 	# maximum Trade Depot sale value. Validate and debit only after every other
