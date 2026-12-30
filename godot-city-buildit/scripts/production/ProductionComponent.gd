@@ -11,6 +11,9 @@ signal item_collected(item_id: String)
 const MIN_STORE_QUEUE_SLOTS: int = 2
 const MAX_STORE_QUEUE_SLOTS: int = 11
 
+func _max_store_queue_slots() -> int:
+	return 2147483647 if _is_admin_session() else MAX_STORE_QUEUE_SLOTS
+
 @export var slot_count: int = 1
 @export var is_factory: bool = false
 @export var shop_id: String = ""
@@ -28,7 +31,7 @@ func _emit_slots_changed() -> void:
 
 func _ready() -> void:
 	if not is_factory:
-		slot_count = clampi(maxi(slot_count, MIN_STORE_QUEUE_SLOTS), MIN_STORE_QUEUE_SLOTS, MAX_STORE_QUEUE_SLOTS)
+		slot_count = clampi(maxi(slot_count, MIN_STORE_QUEUE_SLOTS), MIN_STORE_QUEUE_SLOTS, _max_store_queue_slots())
 	_ensure_slots()
 	add_to_group("production_components")
 
@@ -71,7 +74,7 @@ func _process(_delta: float) -> void:
 func _ensure_slots() -> void:
 	var target_count := maxi(1, slot_count)
 	if not is_factory:
-		target_count = clampi(maxi(target_count, MIN_STORE_QUEUE_SLOTS), MIN_STORE_QUEUE_SLOTS, MAX_STORE_QUEUE_SLOTS)
+		target_count = clampi(maxi(target_count, MIN_STORE_QUEUE_SLOTS), MIN_STORE_QUEUE_SLOTS, _max_store_queue_slots())
 		slot_count = target_count
 	while slots.size() < target_count:
 		slots.append({})
@@ -92,8 +95,10 @@ func get_item_production_time(item_id: String) -> float:
 	return ProductionManager.get_production_time(item_id, 0 if is_factory else store_star_level)
 
 func get_next_store_queue_slot_cost() -> int:
+	if _is_admin_session():
+		return 1
 	_ensure_slots()
-	if is_factory or slot_count >= MAX_STORE_QUEUE_SLOTS:
+	if is_factory or (not _is_admin_session() and slot_count >= MAX_STORE_QUEUE_SLOTS):
 		return 0
 	var next_slot := slot_count + 1
 	var costs: Array = []
@@ -128,7 +133,7 @@ func upgrade_store_star() -> bool:
 # SimCash costs sourced/configured by the UI/catalog instead of inventing prices.
 func purchase_store_queue_slot(simcash_cost: int) -> bool:
 	_ensure_slots()
-	if is_factory or slot_count >= MAX_STORE_QUEUE_SLOTS or simcash_cost <= 0:
+	if is_factory or (not _is_admin_session() and slot_count >= MAX_STORE_QUEUE_SLOTS) or simcash_cost <= 0:
 		return false
 	if not EconomyManager.spend_sim_cash(simcash_cost):
 		return false
@@ -381,7 +386,7 @@ func from_save_array(saved_slots: Array) -> void:
 	# Store capacity is inferred from the saved slot array so purchased slots
 	# and their in-flight/ready products survive save/load.
 	if not is_factory:
-		slot_count = clampi(maxi(saved_slots.size(), MIN_STORE_QUEUE_SLOTS), MIN_STORE_QUEUE_SLOTS, MAX_STORE_QUEUE_SLOTS)
+		slot_count = clampi(maxi(saved_slots.size(), MIN_STORE_QUEUE_SLOTS), MIN_STORE_QUEUE_SLOTS, _max_store_queue_slots())
 	_ensure_slots()
 	_queue_sequence_counter = 0
 	for index in range(slots.size()):
