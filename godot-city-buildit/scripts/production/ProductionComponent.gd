@@ -143,6 +143,8 @@ func purchase_store_queue_slot(simcash_cost: int) -> bool:
 	return true
 
 func _owner_has_road_access() -> bool:
+	if _is_admin_session():
+		return true
 	# Standalone components are used by isolated catalog tests. In-game
 	# production components always use the same operational gate as the HUD:
 	# factories and commercial stores require Gateway-connected road access,
@@ -301,9 +303,9 @@ func start_craft(recipe_id: String, slot_index: int) -> bool:
 	var recipe := ProductionManager.get_recipe(recipe_id)
 	if recipe.is_empty() or str(recipe.get("store", "")) != shop_id:
 		return false
-	if not ProductionManager.get_recipe_lock_reason(recipe_id, store_star_level).is_empty():
+	if not _is_admin_session() and not ProductionManager.get_recipe_lock_reason(recipe_id, store_star_level).is_empty():
 		return false
-	if not ProductionManager.are_recipe_inputs_unlocked(recipe):
+	if not _is_admin_session() and not ProductionManager.are_recipe_inputs_unlocked(recipe):
 		return false
 	var inputs: Dictionary = recipe.get("inputs", {})
 	# Validate and deduct the complete input set atomically when the order is
