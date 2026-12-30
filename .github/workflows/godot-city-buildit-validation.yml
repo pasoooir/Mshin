@@ -61,6 +61,14 @@ jobs:
           godot --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -q "SCRIPT ERROR" /tmp/godot-startup.log; then exit 1; fi
 
+      - name: Isolated Stage 5+ city construction and resource stress smoke test
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path godot-city-buildit --script res://tests/Stage5CityStressSmoke.gd 2>&1 | tee /tmp/godot-stage5-city-stress.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-stage5-city-stress.log; then exit 1; fi
+          grep -F "[Stage5CityStress] SUMMARY" /tmp/godot-stage5-city-stress.log
+          grep -F "[Stage5CityStress] REPORT user://stage5_city_stress_report.json" /tmp/godot-stage5-city-stress.log
+
       - name: Day/night lighting and sky transition smoke test
         run: |
           set -o pipefail
