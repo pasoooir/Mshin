@@ -65,6 +65,12 @@ func _run() -> void:
 		world.add_child(presentation)
 	else:
 		_check(false, "WorldPresentation script loads after autoload initialization.")
+	var baseline_metrics := {
+		"node_count": Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+		"static_memory_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
+		"object_count": Performance.get_monitor(Performance.OBJECT_COUNT),
+		"resource_count": Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)
+	}
 	_check(root.get_node_or_null("BuildManager") != null, "BuildManager autoload is available.")
 	_check(root.get_node_or_null("LandExpansionManager") != null, "LandExpansionManager autoload is available.")
 
@@ -168,8 +174,16 @@ func _run() -> void:
 		"junction_connector_cells": intersection_cells,
 		"road_graph_total": (roads.get("roads") as Dictionary).size(),
 		"runtime_metrics": {
-			"node_count": Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
-			"static_memory_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
+			"node_count_start": baseline_metrics["node_count"],
+			"node_count_end": Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+			"node_count_delta": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) - int(baseline_metrics["node_count"]),
+			"static_memory_bytes_start": baseline_metrics["static_memory_bytes"],
+			"static_memory_bytes_end": Performance.get_monitor(Performance.MEMORY_STATIC),
+			"static_memory_delta_bytes": int(Performance.get_monitor(Performance.MEMORY_STATIC)) - int(baseline_metrics["static_memory_bytes"]),
+			"object_count_start": baseline_metrics["object_count"],
+			"object_count_end": Performance.get_monitor(Performance.OBJECT_COUNT),
+			"resource_count_start": baseline_metrics["resource_count"],
+			"resource_count_end": Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
 			"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 			"rendered_objects": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 			"rendered_primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
@@ -185,6 +199,16 @@ func _run() -> void:
 		file.store_string(JSON.stringify(report, "\\t"))
 		file.close()
 		print("[Stage5CityStress] REPORT ", REPORT_PATH)
+		var workspace := OS.get_environment("GITHUB_WORKSPACE")
+		if not workspace.is_empty():
+			var artifact_path := workspace.path_join("stage5_city_stress_report.json")
+			var artifact_file := FileAccess.open(artifact_path, FileAccess.WRITE)
+			if artifact_file != null:
+				artifact_file.store_string(JSON.stringify(report, "\\t"))
+				artifact_file.close()
+				print("[Stage5CityStress] ARTIFACT ", artifact_path)
+			else:
+				_check(false, "Could not write CI stress report artifact: " + artifact_path)
 	else:
 		_check(false, "Could not write isolated stress report: " + error_string(FileAccess.get_open_error()))
 
