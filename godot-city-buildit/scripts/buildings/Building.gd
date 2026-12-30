@@ -2867,6 +2867,16 @@ func _create_fire_smoke_particles() -> CPUParticles3D:
 	return particles
 
 func _process(delta: float) -> void:
+	if PlayerAccountManager.is_admin:
+		var admin_now := int(Time.get_unix_time_from_system())
+		if status == "constructing":
+			construction_paused_remaining_seconds = 0
+			construction_finish_unix = admin_now
+		if upgrade_in_progress:
+			upgrade_paused_remaining_seconds = 0
+			upgrade_finish_unix = admin_now
+		if is_producing:
+			production_finish_unix = admin_now
 	if status == "constructing" and (construction_finish_unix > 0 or construction_paused_remaining_seconds >= 0):
 		update_construction_access_state()
 	if status == "completed" and is_instance_valid(_wind_turbine_rotor):
@@ -2926,7 +2936,7 @@ func get_residential_upgrade_service_status() -> Array:
 		{"group":"health", "label":"Healthcare", "stage":6, "unlock":16}
 	]
 	for rule in service_rules:
-		if target_stage < int(rule.stage) or GameManager.level < int(rule.unlock):
+		if target_stage < int(rule.stage) or (not PlayerAccountManager.is_admin and GameManager.level < int(rule.unlock)):
 			continue
 		var served := ServiceManager.is_home_served_by_group(self, str(rule.group))
 		result.append({
