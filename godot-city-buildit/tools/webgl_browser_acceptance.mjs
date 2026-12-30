@@ -398,7 +398,9 @@ const reloadGameFrameWithRealPlayerAuth = async url => {
   await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => new Promise(resolve => {
     requestAnimationFrame(() => requestAnimationFrame(resolve));
   }));
-  stageLog('real-player reload: authenticated profile restored, complete world presentation ready and WebGL frames rendered');
+  // The city camera fly-in lasts 2.4s; do not capture its initial ground-level frame.
+  await page.waitForTimeout(3000);
+  stageLog('real-player reload: authenticated profile, world presentation and startup camera fly-in fully settled');
 };
 
 const reloadGameFrameWithSyntheticAuth = async url => {
