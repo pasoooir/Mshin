@@ -659,10 +659,20 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 		return false
 	StartupProfiler.begin_stage("save.restore_buildings")
 	var skip_building_restore := OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_skip_building_restore') === '1'"))
+	var skip_building_index := -1
+	if OS.has_feature("web"):
+		var skip_index_variant: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_skip_building_index') || '-1'")
+		skip_building_index = int(skip_index_variant)
 	var restored_building_index := 0
 	if skip_building_restore:
 		print("[SaveManagerAudit] Skipped saved building restoration for isolated WebGL diagnosis.")
-	for saved_building in ([] if skip_building_restore else building_data):
+	for saved_building_index in range(building_data.size()):
+		if skip_building_restore:
+			continue
+		if saved_building_index == skip_building_index:
+			print("[SaveManagerAudit] Skipped saved building index %d for isolated WebGL diagnosis." % saved_building_index)
+			continue
+		var saved_building: Variant = building_data[saved_building_index]
 		if not (saved_building is Dictionary):
 			continue
 		var grid: Array = saved_building.get("grid", [])
@@ -709,7 +719,7 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 				restored_building.set_meta("immigration_population_initialized", true)
 		StartupProfiler.end_stage(building_stage_name, {"type": type_id, "success": true, "status": saved_building.get("status", "constructing")})
 		restored_building_index += 1
-	StartupProfiler.end_stage("save.restore_buildings", {"buildings": building_data.size(), "restored": BuildManager.buildings.size(), "diagnostic_skipped": skip_building_restore})
+	StartupProfiler.end_stage("save.restore_buildings", {"buildings": building_data.size(), "restored": BuildManager.buildings.size(), "diagnostic_skipped": skip_building_restore, "diagnostic_skipped_index": skip_building_index})
 	EpicProjectManager.from_save_dict(epic_data)
 	return true
 
