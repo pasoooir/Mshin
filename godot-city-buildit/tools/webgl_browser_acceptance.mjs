@@ -7,10 +7,10 @@ const buildStage5StressGameState = () => {
   const roads = new Map();
   const addRoad = (x, y) => roads.set(x + ':' + y, [x, y, 1]);
   // A connected 255-tile road network rooted at the permanent Gateway tile.
-  for (const y of [-1, -6, -11, -16, -21]) {
+  for (const y of [-2, -7, -12, -17, -22]) {
     for (let x = -23; x <= 23; x++) addRoad(x, y);
   }
-  for (let y = -2; y >= -21; y--) addRoad(-23, y);
+  for (let y = -3; y >= -22; y--) addRoad(-23, y);
   const buildings = [];
   const types = [
     ...Array(30).fill({ type: 'residential_1', stage: 1 }),
