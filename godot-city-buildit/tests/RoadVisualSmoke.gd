@@ -644,8 +644,8 @@ func _run() -> void:
 			return
 	day_night_manager.set("game_time_hours", previous_game_hour)
 	var passenger_aircraft := landmark_district.get_node("PassengerAircraft") as Node3D
-	if passenger_aircraft.scale.x < 1.7:
-		push_error("[RoadVisualSmoke] Passenger aircraft must be a readable regional-airliner scale, not a miniature prop.")
+	if not is_equal_approx(passenger_aircraft.scale.x, 0.65):
+		push_error("[RoadVisualSmoke] Passenger aircraft scale must remain at the requested compact 0.65 factor.")
 		await _finish(1, scene, road_system)
 		return
 	var saluting_soldiers := landmark_district.find_children("SalutingSoldier_*", "Node3D", true, false)
