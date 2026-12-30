@@ -252,6 +252,8 @@ func _process(_delta: float) -> void:
 		trade_state_changed.emit()
 
 func is_trade_eligible_item(item_id: String) -> bool:
+	if PlayerAccountManager.is_admin:
+		return ProductionManager.raw_materials.has(item_id) or ProductionManager.crafted_items.has(item_id) or LandExpansionManager.EXPANSION_ITEM_IDS.has(item_id)
 	if LandExpansionManager.EXPANSION_ITEM_IDS.has(item_id):
 		return GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL
 	if ProductionManager.raw_materials.has(item_id):
