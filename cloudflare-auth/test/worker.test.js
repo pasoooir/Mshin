@@ -198,7 +198,7 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
       aud: clientId,
       azp: clientId,
       sub: "stable-google-subject-for-ci",
-      email: "mayor@example.com", email_verified: true,
+      email: "pasooo.ir@gmail.com", email_verified: true,
       iat: now,
       exp: now + 300,
       nonce,
@@ -213,7 +213,8 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
       IDENTITIES: database,
       GOOGLE_CLIENT_ID: clientId,
       AUTH_TOKEN_SECRET: secret,
-      GAME_ORIGIN: origin
+      GAME_ORIGIN: origin,
+      ADMIN_EMAIL: "pasooo.ir@gmail.com"
     };
     const nonceResponse = await worker.fetch(new Request("https://api.example/v1/auth/nonce", {
       headers: { origin }
@@ -233,8 +234,8 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
     assert.equal(login.user_id, 100001);
     assert.equal(login.token_type, "Bearer");
     assert.equal(login.expires_in, 86400);
-    assert.equal(login.is_admin, false);
-    assert.equal(login.role, "player");
+    assert.equal(login.is_admin, true);
+    assert.equal(login.role, "admin");
     assert.equal(typeof login.access_token, "string");
 
     const replayResponse = await worker.fetch(new Request("https://api.example/v1/auth/google", {
@@ -258,7 +259,7 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
           return { async fetch(request) {
             routedPlayerId = request.headers.get("x-mshin-player-id");
             assert.equal(request.headers.get("authorization"), null);
-            assert.equal(request.headers.get("x-mshin-role"), "player");
+            assert.equal(request.headers.get("x-mshin-role"), "admin");
             return Response.json({ user_id: Number(routedPlayerId), revision: 0 });
           }};
         }
@@ -293,13 +294,15 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
       method: "POST",
       headers: { origin, "content-type": "application/json" },
       body: JSON.stringify({
-        id_token: createGoogleToken(secondNonce, { sub: "second-stable-google-subject-for-ci" }),
+        id_token: createGoogleToken(secondNonce, { sub: "second-stable-google-subject-for-ci", email: "ordinary-player@example.com" }),
         nonce: secondNonce
       })
     }), env);
     assert.equal(secondLoginResponse.status, 200);
     const secondLogin = await secondLoginResponse.json();
     assert.equal(secondLogin.user_id, 100002);
+    assert.equal(secondLogin.is_admin, false);
+    assert.equal(secondLogin.role, "player");
     assert.notEqual(secondLogin.access_token, login.access_token);
     assert.equal(identities.size, 2);
 
