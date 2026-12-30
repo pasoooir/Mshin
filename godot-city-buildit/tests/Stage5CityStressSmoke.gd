@@ -179,10 +179,10 @@ func _run() -> void:
 		_check(false, "Could not write isolated stress report: " + error_string(FileAccess.get_open_error()))
 
 	print("[Stage5CityStress] SUMMARY level=%d buildings=%d roads=%d nodes=%s static_memory=%s" % [
-		int(game_manager.get("level")), BuildManager.buildings.size(), roads.roads.size(),
+		int(game_manager.get("level")), (build_manager.get("buildings") as Dictionary).size(), (roads.get("roads") as Dictionary).size(),
 		str(report["runtime_metrics"]["node_count"]), str(report["runtime_metrics"]["static_memory_bytes"])
 	])
-	if not failures.is_empty() or BuildManager.buildings.size() != 64 or GameManager.level < 5:
+	if not failures.is_empty() or (build_manager.get("buildings") as Dictionary).size() != 64 or int(game_manager.get("level")) < 5:
 		quit(1)
 		return
 	quit(0)
