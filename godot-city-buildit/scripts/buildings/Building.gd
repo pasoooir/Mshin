@@ -662,6 +662,8 @@ func _create_night_window_lights(width: float, depth: float, category: String, s
 	add_child(window_lights)
 
 func _should_use_external_model(model_path: String) -> bool:
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_procedural_buildings_only') === '1'", true)):
+		return false
 	if model_path.is_empty():
 		return false
 	# Preserve the hand-authored level-one villa hero. Higher residential
