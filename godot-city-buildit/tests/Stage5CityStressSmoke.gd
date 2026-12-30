@@ -89,7 +89,7 @@ func _run() -> void:
 	# 30 residential buildings: 6 columns x 5 rows.
 	for index in range(30):
 		var cell := Vector2i(-30 + (index % 6) * 3, 15 + int(index / 6) * 3)
-		if build_manager.call("place_building_at_world_origin"(Vector2(cell.x * grid_size, cell.y * grid_size), "residential_1", 1, "completed", 0, true):
+		if bool(build_manager.call("place_building_at_world_origin", Vector2(cell.x * grid_size, cell.y * grid_size), "residential_1", 1, "completed", 0, true)):
 			counts["residential"] += 1
 		else:
 			build_failures.append("residential_1@%s" % cell)
@@ -97,7 +97,7 @@ func _run() -> void:
 	# 12 active industrial buildings: 4 columns x 3 rows.
 	for index in range(12):
 		var cell := Vector2i(-5 + (index % 4) * 3, 15 + int(index / 4) * 3)
-		if BuildManager.place_building_at_world_origin(Vector2(cell.x * grid_size, cell.y * grid_size), "factory_small", 1, "completed", 0, true):
+		if bool(build_manager.call("place_building_at_world_origin", Vector2(cell.x * grid_size, cell.y * grid_size), "factory_small", 1, "completed", 0, true)):
 			counts["industrial"] += 1
 		else:
 			build_failures.append("factory_small@%s" % cell)
@@ -105,7 +105,7 @@ func _run() -> void:
 	# 12 commercial stores: 4 columns x 3 rows.
 	for index in range(12):
 		var cell := Vector2i(10 + (index % 4) * 3, 15 + int(index / 4) * 3)
-		if BuildManager.place_building_at_world_origin(Vector2(cell.x * grid_size, cell.y * grid_size), "shop_chain", 1, "completed", 0, true):
+		if bool(build_manager.call("place_building_at_world_origin", Vector2(cell.x * grid_size, cell.y * grid_size), "shop_chain", 1, "completed", 0, true)):
 			counts["commercial"] += 1
 		else:
 			build_failures.append("shop_chain@%s" % cell)
@@ -113,7 +113,7 @@ func _run() -> void:
 	# 10 upgraded residential buildings, restored at stage 6.
 	for index in range(10):
 		var cell := Vector2i(25 + (index % 5) * 3, 27 + int(index / 5) * 3)
-		if BuildManager.place_building_at_world_origin(Vector2(cell.x * grid_size, cell.y * grid_size), "residential_2", 6, "completed", 0, true):
+		if bool(build_manager.call("place_building_at_world_origin", Vector2(cell.x * grid_size, cell.y * grid_size), "residential_2", 6, "completed", 0, true)):
 			counts["upgraded"] += 1
 		else:
 			build_failures.append("residential_2_stage6@%s" % cell)
@@ -131,7 +131,7 @@ func _run() -> void:
 		game_manager.call("add_experience", 1)
 		xp_guard += 1
 	_check(int(game_manager.get("level")) >= 5, "Reached Mayor Level %d through %d real XP awards." % [int(game_manager.get("level")), xp_guard])
-	_check((build_manager.get("buildings") as Dictionary).size() == 64, "Registered building nodes: %d/64." % BuildManager.buildings.size())
+	_check((build_manager.get("buildings") as Dictionary).size() == 64, "Registered building nodes: %d/64." % (build_manager.get("buildings") as Dictionary).size())
 
 	await process_frame
 	await process_frame
@@ -149,10 +149,10 @@ func _run() -> void:
 		"mayor_level": int(game_manager.get("level")),
 		"xp_awards_to_target": xp_guard,
 		"buildings": counts,
-		"registered_buildings": BuildManager.buildings.size(),
+		"registered_buildings": (build_manager.get("buildings") as Dictionary).size(),
 		"roads_added": road_tiles,
 		"junction_connector_cells": intersection_cells,
-		"road_graph_total": roads.roads.size(),
+		"road_graph_total": (roads.get("roads") as Dictionary).size(),
 		"runtime_metrics": {
 			"node_count": Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 			"static_memory_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
@@ -175,7 +175,7 @@ func _run() -> void:
 		_check(false, "Could not write isolated stress report: " + error_string(FileAccess.get_open_error()))
 
 	print("[Stage5CityStress] SUMMARY level=%d buildings=%d roads=%d nodes=%s static_memory=%s" % [
-		GameManager.level, BuildManager.buildings.size(), roads.roads.size(),
+		int(game_manager.get("level")), BuildManager.buildings.size(), roads.roads.size(),
 		str(report["runtime_metrics"]["node_count"]), str(report["runtime_metrics"]["static_memory_bytes"])
 	])
 	if not failures.is_empty() or BuildManager.buildings.size() != 64 or GameManager.level < 5:
