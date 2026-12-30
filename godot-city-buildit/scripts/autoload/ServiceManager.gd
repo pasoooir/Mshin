@@ -91,9 +91,9 @@ func get_building_utility_demand(building: Node3D, utility_key: String) -> int:
 	# Sewage and solid-waste systems unlock later in the mayor progression.
 	# Before those systems are available, early-game production is not silently
 	# hard-locked by infrastructure the player cannot yet build.
-	if utility_key == "sewage" and GameManager.level < CityRules.SEWAGE_UNLOCK_LEVEL:
+	if not PlayerAccountManager.is_admin and utility_key == "sewage" and GameManager.level < CityRules.SEWAGE_UNLOCK_LEVEL:
 		return 0
-	if utility_key == "waste" and GameManager.level < CityRules.WASTE_UNLOCK_LEVEL:
+	if not PlayerAccountManager.is_admin and utility_key == "waste" and GameManager.level < CityRules.WASTE_UNLOCK_LEVEL:
 		return 0
 	var override_key := "operating_%s_demand" % utility_key
 	if definition.has(override_key):
