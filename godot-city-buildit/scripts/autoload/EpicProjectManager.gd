@@ -23,7 +23,7 @@ func _process(_delta: float) -> void:
 		epic_state_changed.emit()
 
 func has_department() -> bool:
-	if GameManager.level < DEPARTMENT_UNLOCK_LEVEL:
+	if not PlayerAccountManager.is_admin and GameManager.level < DEPARTMENT_UNLOCK_LEVEL:
 		return false
 	for building in BuildManager.buildings.values():
 		if is_instance_valid(building) and str(building.get("building_type")) == "epic_projects_department" and str(building.get("status")) == "completed":
