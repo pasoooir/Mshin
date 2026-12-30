@@ -280,7 +280,7 @@ func _build_airport() -> void:
 		_box(self, "AircraftHangar", Vector3(11, 6.2, 12), AIRPORT_CENTER + Vector3(hx, 3.2, 4), terminal)
 		_box(self, "HangarDoor", Vector3(0.14, 4.8, 8.5), AIRPORT_CENTER + Vector3(hx - 5.58, 2.7, 4), dark)
 	# One passenger airliner follows a closed, continuous take-off/circuit/landing path.
-	_make_airliner("PassengerAircraft", AIRPORT_CENTER + Vector3(-47, 2.18, -20), 1.0, 0.0)
+	_make_airliner("PassengerAircraft", AIRPORT_CENTER + Vector3(-47, 0.95, -20), 1.0, 0.0)
 	# Runway edge lights, taxiway lamps and service vehicles.
 	for x in range(-48, 49, 8):
 		for z in [-32.0, -8.0]:
@@ -293,7 +293,7 @@ func _make_airliner(label: String, start: Vector3, direction: float, phase: floa
 	var aircraft := Node3D.new()
 	aircraft.name = label
 	aircraft.position = start
-	aircraft.scale = Vector3.ONE * 1.8
+	aircraft.scale = Vector3.ONE * 0.65
 	add_child(aircraft)
 	var fuselage := _mat(Color("#F2F1E9"), 0.36)
 	var wing := _mat(Color("#D5DCE0"), 0.42, 0.18)
@@ -326,18 +326,18 @@ func _make_flight_route() -> Curve3D:
 	var route := Curve3D.new()
 	route.bake_interval = 1.5
 	var points := [
-		Vector3(-245, 2.18, -25), Vector3(-215, 2.18, -25), Vector3(-180, 2.18, -25),
-		Vector3(-148, 2.18, -25), Vector3(-132, 13, -38), Vector3(-112, 42, -82),
+		Vector3(-245, 0.95, -25), Vector3(-215, 0.95, -25), Vector3(-180, 0.95, -25),
+		Vector3(-148, 0.95, -25), Vector3(-132, 13, -38), Vector3(-112, 42, -82),
 		Vector3(-82, 72, -145), Vector3(0, 86, -220), Vector3(145, 84, -175),
 		Vector3(245, 78, -25), Vector3(185, 82, 145), Vector3(35, 88, 225),
 		Vector3(-125, 82, 190), Vector3(-235, 62, 80), Vector3(-220, 38, 5),
-		Vector3(-185, 14, -25), Vector3(-132, 7, -25), Vector3(-148, 2.18, -25), Vector3(-180, 2.18, -25),
-		Vector3(-215, 2.18, -25), Vector3(-245, 2.18, -25),
+		Vector3(-185, 14, -25), Vector3(-132, 7, -25), Vector3(-148, 0.95, -25), Vector3(-180, 0.95, -25),
+		Vector3(-215, 0.95, -25), Vector3(-245, 0.95, -25),
 		# Taxi off the west runway end, loop around the marked holding pad, and
 		# return to the runway threshold facing the takeoff direction.
-		Vector3(-248, 2.18, -31), Vector3(-245, 2.18, -37), Vector3(-232, 2.18, -37),
-		Vector3(-225, 2.18, -31), Vector3(-225, 2.18, -25), Vector3(-235, 2.18, -25),
-		Vector3(-248, 2.18, -25), Vector3(-245, 2.18, -25)
+		Vector3(-248, 0.95, -31), Vector3(-245, 0.95, -37), Vector3(-232, 0.95, -37),
+		Vector3(-225, 0.95, -31), Vector3(-225, 0.95, -25), Vector3(-235, 0.95, -25),
+		Vector3(-248, 0.95, -25), Vector3(-245, 0.95, -25)
 	]
 	for index in range(points.size()):
 		var previous: Vector3 = points[maxi(index - 1, 0)]
@@ -386,7 +386,7 @@ func _animate_aircraft(delta: float) -> void:
 		for wheel in item.wheels:
 			wheel.rotation.z = float(item.elapsed) * (2.8 * ground_factor)
 		if progress >= 1.0:
-			plane.position = Vector3(-245.0, 2.18, -25.0)
+			plane.position = Vector3(-245.0, 0.95, -25.0)
 			plane.rotation = Vector3.ZERO
 			item.elapsed = 0.0
 			item.wait = 20.0
