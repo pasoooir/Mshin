@@ -2,6 +2,58 @@ import { chromium } from 'playwright';
 import { writeFile } from 'node:fs/promises';
 const acceptanceStartedAt = Date.now();
 const stageLog = label => console.log('[acceptance timing +' + ((Date.now() - acceptanceStartedAt) / 1000).toFixed(1) + 's] ' + label);
+let stage5StressProfileEnabled = false;
+const buildStage5StressGameState = () => {
+  const roads = new Map();
+  const addRoad = (x, y) => roads.set(x + ':' + y, [x, y, 1]);
+  // A connected 255-tile road network rooted at the permanent Gateway tile.
+  for (const y of [-1, -6, -11, -16, -21]) {
+    for (let x = -23; x <= 23; x++) addRoad(x, y);
+  }
+  for (let y = -2; y >= -21; y--) addRoad(-23, y);
+  const buildings = [];
+  const types = [
+    ...Array(30).fill({ type: 'residential_1', stage: 1 }),
+    ...Array(12).fill({ type: 'factory_small', stage: 1 }),
+    ...Array(12).fill({ type: 'shop_chain', stage: 1 }),
+    ...Array(10).fill({ type: 'residential_2', stage: 6 })
+  ];
+  types.forEach(({ type, stage }, index) => {
+    const x = -23 + (index % 8) * 3;
+    const y = Math.floor(index / 8) * 3;
+    buildings.push({
+      type,
+      grid: [x, y],
+      world_origin: [x * 2, y * 2],
+      rotation_quarters: 0,
+      stage,
+      status: 'completed',
+      population: type.startsWith('residential_') ? (type === 'residential_2' ? 28 : 15) : 0,
+      is_epic_building: false,
+      epic_tier: 0,
+      production: {}
+    });
+  });
+  const roadData = Array.from(roads.values());
+  const regionSnapshot = { roads: roadData, buildings, epic_projects: {}, land_expansion: {} };
+  return {
+    version: 5,
+    saved_at: '2026-12-30T00:00:00Z',
+    starter_grant_claimed: true,
+    game: { level: 5, experience: 0, population: 870, happiness: 90, city_name: 'Stage5 Stress City' },
+    economy: { simoleons: 1000000, golden_keys: 25, sim_cash: 100 },
+    economy_ledger: {},
+    payments: {},
+    storage: {},
+    trade: {},
+    achievements: {},
+    regions: { active_region_id: 'capital', unlocked_regions: ['capital'], region_states: { capital: regionSnapshot } },
+    roads: roadData,
+    buildings,
+    tutorial: {},
+    preferences: {}
+  };
+};
 let browser;
 let context;
 let page;
@@ -189,7 +241,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
       status: 200,
       contentType: 'application/json',
       headers: corsHeaders,
-      body: JSON.stringify({ user_id: 100001, access_token: 'synthetic-mshin-test-token', token_type: 'Bearer', expires_in: 86400 })
+      body: JSON.stringify({ user_id: stage5StressProfileEnabled ? 100002 : 100001, access_token: 'synthetic-mshin-test-token', token_type: 'Bearer', expires_in: 86400 })
     });
     googleAuthResponseAt = Date.now();
     markGoogleAuthResponseSeen();
@@ -205,13 +257,13 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
       headers: corsHeaders,
       body: JSON.stringify({
         schema_version: 1,
-        user_id: 100001,
+        user_id: stage5StressProfileEnabled ? 100002 : 100001,
         revision: 0,
         created_at: '2026-12-28T00:00:00.000Z',
         updated_at: '2026-12-28T00:00:00.000Z',
         market_account: null,
-        city_name: 'Acceptance City',
-        game_state: null
+        city_name: stage5StressProfileEnabled ? 'Stage5 Stress City' : 'Acceptance City',
+        game_state: stage5StressProfileEnabled ? buildStage5StressGameState() : null
       })
     });
     profileResponseAt = Date.now();
@@ -1389,6 +1441,8 @@ const skyTimeCases = [
   { label: 'sunset', hours: 18 },
   { label: 'midnight', hours: 0 }
 ];
+stage5StressProfileEnabled = true;
+stageLog('switching to isolated synthetic Stage 5 profile (64 buildings, 255 connected roads) for full sky/weather visual matrix');
 for (const skyCase of skyTimeCases) {
   stageLog('loading sky capture: ' + skyCase.label);
   const timedGameUrl = clearCameraAcceptanceFlags(
