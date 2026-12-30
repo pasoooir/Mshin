@@ -515,7 +515,14 @@ func load_game() -> bool:
 		is_loading = false
 		load_completed.emit(false)
 		return false
+	StartupProfiler.begin_stage("blackworld.save_weather_apply")
 	DayNightWeatherManager.from_save_dict(saved_weather_state)
+	StartupProfiler.end_stage("blackworld.save_weather_apply", {
+		"game_time_hours": DayNightWeatherManager.game_time_hours,
+		"weather": DayNightWeatherManager.current_weather,
+		"snow_cover": DayNightWeatherManager.get_snow_coverage(),
+		"precipitation_intensity": DayNightWeatherManager.get("_precipitation_intensity")
+	})
 
 	EconomyManager.simoleons = int(economy_data.get("simoleons", 5000))
 	# One-time welcome grant for cities created before the starter-economy update.
@@ -525,7 +532,13 @@ func load_game() -> bool:
 		EconomyManager.sim_cash += 25
 	StorageManager.storage_changed.emit()
 	StorageManager.capacity_changed.emit(StorageManager.max_capacity)
+	StartupProfiler.begin_stage("blackworld.save_services_recalculate")
 	ServiceManager.recalculate_from_buildings()
+	StartupProfiler.end_stage("blackworld.save_services_recalculate", {
+		"buildings": BuildManager.buildings.size(),
+		"population": GameManager.population,
+		"level": GameManager.level
+	})
 	# Reapply the saved city totals after services recalculate household coverage.
 	# Per-home residents are restored above, so future happiness refreshes preserve
 	# the same population instead of reinitializing households from scratch.
