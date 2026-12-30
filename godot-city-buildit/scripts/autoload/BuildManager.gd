@@ -430,9 +430,9 @@ func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reser
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	for cell in get_footprint_cells(grid_pos, size):
 		if allow_reserved_restore:
-			if not LandExpansionManager.is_cell_unlocked(cell):
+			if not _is_admin_session() and not LandExpansionManager.is_cell_unlocked(cell):
 				return false
-		elif not LandExpansionManager.is_cell_buildable(cell):
+		elif not _is_admin_session() and not LandExpansionManager.is_cell_buildable(cell):
 			return false
 		if building_cells.has(cell):
 			var occupied = building_cells[cell]
