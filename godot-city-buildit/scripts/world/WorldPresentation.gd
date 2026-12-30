@@ -64,6 +64,8 @@ func _quality_preset() -> Dictionary:
 
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__mshinWorldPresentationReady = false;", true)
 	# Autoloads have completed their _ready callbacks before world construction.
 	if StartupProfiler.is_stage_active("engine.autoloads"):
 		StartupProfiler.end_stage("engine.autoloads")
@@ -213,6 +215,8 @@ func _mark_presentation_ready() -> void:
 	if is_presentation_ready:
 		return
 	is_presentation_ready = true
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__mshinWorldPresentationReady = true;", true)
 	presentation_ready.emit()
 
 func _build_environment() -> void:
