@@ -433,7 +433,7 @@ func _add_expansion_item_shop() -> void:
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_child(_label(str(definition.get("name", item_id)), 14, Color.WHITE))
-		info.add_child(_label("Owned: %d · %s" % [StorageManager.get_count(item_id), "FREE · ADMIN" if _is_admin_session() else "24 SimCash each"], 11, Color("#B8D5E5"))))
+		info.add_child(_label("Owned: %d · %s" % [StorageManager.get_count(item_id), "FREE · ADMIN" if _is_admin_session() else "24 SimCash each"], 11, Color("#B8D5E5")))
 		row.add_child(info)
 		var buy := Button.new()
 		buy.name = "BuyExpansionItem_%s" % item_id
