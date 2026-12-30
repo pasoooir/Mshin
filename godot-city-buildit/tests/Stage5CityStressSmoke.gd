@@ -196,7 +196,7 @@ func _run() -> void:
 	}
 	var file := FileAccess.open(REPORT_PATH, FileAccess.WRITE)
 	if file != null:
-		file.store_string(JSON.stringify(report, "\\t"))
+		file.store_string(JSON.stringify(report))
 		file.close()
 		print("[Stage5CityStress] REPORT ", REPORT_PATH)
 		var workspace := OS.get_environment("GITHUB_WORKSPACE")
@@ -204,7 +204,7 @@ func _run() -> void:
 			var artifact_path := workspace.path_join("stage5_city_stress_report.json")
 			var artifact_file := FileAccess.open(artifact_path, FileAccess.WRITE)
 			if artifact_file != null:
-				artifact_file.store_string(JSON.stringify(report, "\\t"))
+				artifact_file.store_string(JSON.stringify(report))
 				artifact_file.close()
 				print("[Stage5CityStress] ARTIFACT ", artifact_path)
 			else:
