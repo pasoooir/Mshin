@@ -963,7 +963,11 @@ if (realPlayerProfiles.length > 0) {
       }
       const overlayDiagnosticVariants = [
         { label: 'service-alerts-hidden', query: { mshin_audit_hide_service_alerts: '1' } },
-        { label: 'citizen-feedback-hidden', query: { mshin_audit_hide_citizen_feedback: '1' } }
+        { label: 'citizen-feedback-hidden', query: { mshin_audit_hide_citizen_feedback: '1' } },
+        { label: 'both-overlays-hidden', query: {
+          mshin_audit_hide_service_alerts: '1',
+          mshin_audit_hide_citizen_feedback: '1'
+        } }
       ];
       for (const variant of overlayDiagnosticVariants) {
         const overlayDiagnosticUrl = new URL(cityUrl);
