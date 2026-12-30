@@ -1951,7 +1951,8 @@ if (realPlayerProfiles.length > 0) {
   stageLog('beginning one-by-one private real-player WebGL city restores');
   for (let index = 0; index < realPlayerProfiles.length; index++) {
     activeRealPlayerProfile = realPlayerProfiles[index];
-    const cityUrl = new URL('http://127.0.0.1:4173/');
+    const currentGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+    const cityUrl = clearCameraAcceptanceFlags(currentGameUrl);
     cityUrl.searchParams.set('real_player_city', '1');
     cityUrl.searchParams.set('player_index', String(index + 1));
     await reloadGameFrameWithSyntheticAuth(cityUrl.toString());
