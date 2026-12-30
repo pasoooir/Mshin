@@ -64,6 +64,8 @@ func _quality_preset() -> Dictionary:
 
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__mshinWorldPresentationReady = false;", true)
 	# Autoloads have completed their _ready callbacks before world construction.
 	if StartupProfiler.is_stage_active("engine.autoloads"):
 		StartupProfiler.end_stage("engine.autoloads")
@@ -213,6 +215,8 @@ func _mark_presentation_ready() -> void:
 	if is_presentation_ready:
 		return
 	is_presentation_ready = true
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__mshinWorldPresentationReady = true;", true)
 	presentation_ready.emit()
 
 func _build_environment() -> void:
@@ -449,6 +453,9 @@ func _rebuild_dense_3d_turf() -> void:
 		previous.free()
 	if DisplayServer.get_name() == "headless":
 		return
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_disable_dense_turf') === '1'")):
+		print("[WorldPresentationAudit] Dense 3D turf disabled for isolated WebGL diagnosis.")
+		return
 	var turf_script := load("res://scripts/world/Dense3DTurf.gd") as Script
 	if turf_script == null:
 		push_warning("[WorldPresentation] Dense turf script could not be loaded after city reveal.")
@@ -462,6 +469,11 @@ func _rebuild_dense_3d_turf() -> void:
 
 func _rebuild_locked_land_foliage() -> void:
 	var previous := get_node_or_null("LockedLandFoliage")
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_disable_locked_foliage') === '1")):
+		if is_instance_valid(previous):
+			previous.free()
+		print("[WorldPresentationAudit] Locked-land foliage disabled for isolated WebGL diagnosis.")
+		return
 	if DisplayServer.get_name() == "headless" or OS.get_environment("MSHIN_DISABLE_FOLIAGE") == "1":
 		if is_instance_valid(previous):
 			previous.free()

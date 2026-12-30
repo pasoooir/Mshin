@@ -33,6 +33,14 @@ func _ready() -> void:
 	var preferences := ConfigFile.new()
 	if preferences.load("user://notification_preferences.cfg") == OK:
 		_city_updates_enabled = bool(preferences.get_value("notifications", "city_updates", true))
+	if OS.has_feature("web"):
+		if bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_hide_all_ui') === '1'")):
+			_city_updates_enabled = false
+			visible = false
+			return
+		if bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_hide_citizen_feedback') === '1'")):
+			_city_updates_enabled = false
+		_city_updates_enabled = false
 	# World-anchored citizen hints must remain below interactive HUD/modal CanvasLayers.
 	# HUD uses the default layer (1); account onboarding owns the highest layer (127).
 	layer = 0

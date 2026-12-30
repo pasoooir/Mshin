@@ -258,6 +258,7 @@ var service_warning_label: Label
 var _service_warning_rows: VBoxContainer
 var _service_warning_scroll: ScrollContainer
 var _service_warning_dismissed := false
+var _audit_hide_service_alerts := false
 var _service_warning_signature := ""
 var _service_warning_pulse_tween: Tween
 var _service_warning_pulse_target: Control
@@ -345,6 +346,13 @@ func _ready() -> void:
 	land_expansion_panel.advisor_requested.connect(_on_land_expansion_advisor_requested)
 	add_child(land_expansion_panel)
 	_build_service_warning_banner()
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_hide_all_ui') === '1'")):
+		visible = false
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_hide_service_alerts') === '1'")):
+		_audit_hide_service_alerts = true
+		_service_warning_dismissed = true
+		if is_instance_valid(service_warning_panel):
+			service_warning_panel.hide()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	_apply_responsive_layout()
 	_update_all()
@@ -2311,6 +2319,10 @@ func _on_city_happiness_recalculated(average: float, _scores: Dictionary) -> voi
 	_update_service_warning_banner()
 
 func _update_service_warning_banner() -> void:
+	if _audit_hide_service_alerts:
+		if is_instance_valid(service_warning_panel):
+			service_warning_panel.hide()
+		return
 	if not is_instance_valid(service_warning_panel) or not is_instance_valid(service_warning_label):
 		return
 	var warning_data: Dictionary = HappinessManager.get_city_service_warnings()
