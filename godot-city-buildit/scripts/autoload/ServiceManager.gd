@@ -240,10 +240,10 @@ func is_building_served(building: Node3D) -> bool:
 	return power_ok and water_ok
 
 func is_sewage_served(building: Node3D) -> bool:
-	return _is_admin_session() or (is_instance_valid(building) and (not requires_operational_sewage(building) or sewage_served_ids.has(building.building_id))
+	return _is_admin_session() or (is_instance_valid(building) and (not requires_operational_sewage(building) or sewage_served_ids.has(building.building_id)))
 
 func is_waste_served(building: Node3D) -> bool:
-	return _is_admin_session() or (is_instance_valid(building) and (not requires_operational_waste(building) or waste_served_ids.has(building.building_id))
+	return _is_admin_session() or (is_instance_valid(building) and (not requires_operational_waste(building) or waste_served_ids.has(building.building_id)))
 
 func is_building_services_served(building: Node3D) -> bool:
 	if not is_instance_valid(building) or not is_building_served(building):
@@ -253,6 +253,8 @@ func is_building_services_served(building: Node3D) -> bool:
 	return true
 
 func is_home_served_by_group(home: Node3D, service_group: String) -> bool:
+	if _is_admin_session():
+		return is_instance_valid(home)
 	if not is_instance_valid(home):
 		return false
 	match service_group:
