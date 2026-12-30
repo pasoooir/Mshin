@@ -1,4 +1,8 @@
 extends Node3D
+
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and bool(account_manager.get("is_admin"))
 class_name Building
 
 signal collected(item_id: String, amount: int)
@@ -2867,7 +2871,7 @@ func _create_fire_smoke_particles() -> CPUParticles3D:
 	return particles
 
 func _process(delta: float) -> void:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		var admin_now := int(Time.get_unix_time_from_system())
 		if status == "constructing":
 			construction_paused_remaining_seconds = 0
@@ -2936,7 +2940,7 @@ func get_residential_upgrade_service_status() -> Array:
 		{"group":"health", "label":"Healthcare", "stage":6, "unlock":16}
 	]
 	for rule in service_rules:
-		if target_stage < int(rule.stage) or (not PlayerAccountManager.is_admin and GameManager.level < int(rule.unlock)):
+		if target_stage < int(rule.stage) or (not _is_admin_session() and GameManager.level < int(rule.unlock)):
 			continue
 		var served := ServiceManager.is_home_served_by_group(self, str(rule.group))
 		result.append({
