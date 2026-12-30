@@ -638,21 +638,31 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 	StartupProfiler.end_stage("save.restore_land_expansion")
 	StartupProfiler.begin_stage("save.restore_roads")
 	BuildManager.factory_count = 0
+	var skip_road_restore := OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_skip_road_restore') === '1'"))
 	# Restore the saved starter-corridor boundary before any road tile can be
 	# removed or rebuilt. Connectivity is reconstructed once from the Gateway.
-	road_system.configure_starter_access_from_saved_roads(road_data)
+	road_system.configure_starter_access_from_saved_roads([] if skip_road_restore else road_data)
 	road_system.clear_roads()
-	var roads_restored := _restore_roads_from_snapshot(road_data, road_system)
+	var roads_restored := true
+	if skip_road_restore:
+		road_system.seed_starter_access(true)
+		print("[SaveManagerAudit] Skipped saved road restoration for isolated WebGL diagnosis.")
+	else:
+		roads_restored = _restore_roads_from_snapshot(road_data, road_system)
 	StartupProfiler.end_stage("save.restore_roads", {
 		"roads": road_data.size(),
 		"restored": road_system.roads.size(),
-		"success": roads_restored
+		"success": roads_restored,
+		"diagnostic_skipped": skip_road_restore
 	})
 	if not roads_restored:
 		return false
 	StartupProfiler.begin_stage("save.restore_buildings")
+	var skip_building_restore := OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_skip_building_restore') === '1'"))
 	var restored_building_index := 0
-	for saved_building in building_data:
+	if skip_building_restore:
+		print("[SaveManagerAudit] Skipped saved building restoration for isolated WebGL diagnosis.")
+	for saved_building in ([] if skip_building_restore else building_data):
 		if not (saved_building is Dictionary):
 			continue
 		var grid: Array = saved_building.get("grid", [])
@@ -699,7 +709,7 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 				restored_building.set_meta("immigration_population_initialized", true)
 		StartupProfiler.end_stage(building_stage_name, {"type": type_id, "success": true, "status": saved_building.get("status", "constructing")})
 		restored_building_index += 1
-	StartupProfiler.end_stage("save.restore_buildings", {"buildings": building_data.size(), "restored": BuildManager.buildings.size()})
+	StartupProfiler.end_stage("save.restore_buildings", {"buildings": building_data.size(), "restored": BuildManager.buildings.size(), "diagnostic_skipped": skip_building_restore})
 	EpicProjectManager.from_save_dict(epic_data)
 	return true
 
