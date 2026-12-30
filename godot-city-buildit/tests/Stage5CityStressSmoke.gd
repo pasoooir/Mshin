@@ -214,7 +214,7 @@ func _run() -> void:
 
 	print("[Stage5CityStress] SUMMARY level=%d buildings=%d roads=%d nodes=%s static_memory=%s" % [
 		int(game_manager.get("level")), (build_manager.get("buildings") as Dictionary).size(), (roads.get("roads") as Dictionary).size(),
-		str(report["runtime_metrics"]["node_count"]), str(report["runtime_metrics"]["static_memory_bytes"])
+		str(report["runtime_metrics"]["node_count_end"]), str(report["runtime_metrics"]["static_memory_bytes_end"])
 	])
 	if not failures.is_empty() or (build_manager.get("buildings") as Dictionary).size() != 64 or int(game_manager.get("level")) < 5:
 		quit(1)
