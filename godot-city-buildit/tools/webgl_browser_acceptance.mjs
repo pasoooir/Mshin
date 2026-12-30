@@ -167,6 +167,8 @@ await page.addInitScript(() => {
   }
 });
 const errors = [];
+const godotJavaScriptSyntaxErrors = [];
+const worldPresentationAuditDiagnostics = [];
 const highwayVisualDiagnostics = [];
 const cameraZoomDiagnostics = [];
 const tunnelCameraDiagnostics = [];
@@ -176,6 +178,8 @@ page.on('close', () => console.log('[desktop diagnostics] page closed'));
 page.on('console', message => {
   const line = message.text();
   console.log('[desktop console:' + message.type() + '] ' + line);
+  if (message.type() === 'error' && /SyntaxError:/.test(line)) godotJavaScriptSyntaxErrors.push(line);
+  if (line.includes('[WorldPresentationAudit]')) worldPresentationAuditDiagnostics.push(line);
   if (line.includes('[HighwayTrafficManager][VisualAcceptance]')) highwayVisualDiagnostics.push(line);
   if (line.includes('[CameraController][ZoomAcceptance]')) cameraZoomDiagnostics.push(line);
   if (line.includes('[TunnelVisualAcceptanceCamera]')) tunnelCameraDiagnostics.push(line);
@@ -980,8 +984,13 @@ if (realPlayerProfiles.length > 0) {
       for (const variant of overlayDiagnosticVariants) {
         const overlayDiagnosticUrl = new URL(cityUrl);
         for (const [key, value] of Object.entries(variant.query)) overlayDiagnosticUrl.searchParams.set(key, value);
+        const auditDiagnosticLogStart = worldPresentationAuditDiagnostics.length;
         await reloadGameFrameWithRealPlayerAuth(overlayDiagnosticUrl.toString());
         await page.waitForTimeout(1000);
+        if (variant.label === 'locked-land-foliage-disabled'
+            && !worldPresentationAuditDiagnostics.slice(auditDiagnosticLogStart).some(line => line.includes('Locked-land foliage disabled for isolated WebGL diagnosis.'))) {
+          throw new Error('Locked-land foliage diagnostic flag did not execute; inspect JavaScriptBridge.eval syntax and query parsing.');
+        }
         const overlayDiagnosticPixels = await gameFrame.evaluate(frame => {
           const canvas = frame.contentDocument?.querySelector('canvas');
           if (!canvas) throw new Error('Overlay diagnostic WebGL canvas is missing.');
@@ -1020,6 +1029,9 @@ if (realPlayerProfiles.length > 0) {
     failures: realPlayerCityFailures,
     note: 'Each private player profile was authenticated through mocked Cloudflare/API routes, restored in a fresh WebGL session, and captured without writing to the private player-data repository. Missing city names were filled only in the in-memory test response.'
   }, null, 2));
+  if (godotJavaScriptSyntaxErrors.length > 0) {
+    throw new Error('Godot JavaScriptBridge emitted syntax errors: ' + godotJavaScriptSyntaxErrors.join(' | '));
+  }
   if (realPlayerCityFailures.length > 0) {
     throw new Error('WebGL black-background regression reproduced in player indexes: ' + realPlayerCityFailures.map(item => item.player_index).join(', '));
   }
