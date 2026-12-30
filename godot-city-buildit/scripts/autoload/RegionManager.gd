@@ -46,7 +46,7 @@ func get_region_list() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for region in REGION_DEFINITIONS:
 		var entry: Dictionary = region.duplicate(true)
-		entry["unlocked"] = str(region.get("id", "")) in unlocked_regions
+		entry["unlocked"] = PlayerAccountManager.is_admin or str(region.get("id", "")) in unlocked_regions
 		entry["active"] = str(region.get("id", "")) == active_region_id
 		entry["population"] = GameManager.population if str(region.get("id", "")) == active_region_id else _population_from_snapshot(region_states.get(str(region.get("id", "")), {}))
 		result.append(entry)
@@ -68,7 +68,7 @@ func store_active_region_snapshot(snapshot: Dictionary) -> void:
 	region_states[active_region_id] = snapshot.duplicate(true)
 
 func switch_region(region_id: String, persist_after_switch: bool = true) -> bool:
-	if region_id == active_region_id or region_id not in unlocked_regions or get_region_definition(region_id).is_empty():
+	if region_id == active_region_id or (not PlayerAccountManager.is_admin and region_id not in unlocked_regions) or get_region_definition(region_id).is_empty():
 		return false
 	var previous_region := active_region_id
 	var current_snapshot := SaveManager.capture_region_snapshot()
