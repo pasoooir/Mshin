@@ -7,8 +7,13 @@ extends SceneTree
 const WORLD_PRESENTATION := preload("res://scripts/world/WorldPresentation.gd")
 const ROAD_SYSTEM := preload("res://scripts/systems/RoadSystem.gd")
 const REPORT_PATH := "user://stage5_city_stress_report.json"
+const GRID_SIZE := 2.0
 
 var failures: Array[String] = []
+var build_manager: Node
+var game_manager: Node
+var player_account_manager: Node
+var economy_manager: Node
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -44,12 +49,16 @@ func _run() -> void:
 
 	# Explicitly mark the in-memory identity as a mock. No bootstrap(), token,
 	# profile fetch, profile save, or persistent player ID is ever requested.
-	PlayerAccountManager.is_admin = true
-	PlayerAccountManager.player_id = 0
-	PlayerAccountManager.access_token = ""
-	PlayerAccountManager.identity_label = "MSHIN_STAGE5_STRESS_TEST"
-	PlayerAccountManager.city_name = "MSHIN_STAGE5_STRESS_TEST"
-	EconomyManager.add_simoleons(1000000)
+	player_account_manager = root.get_node("PlayerAccountManager")
+	game_manager = root.get_node("GameManager")
+	build_manager = root.get_node("BuildManager")
+	economy_manager = root.get_node("EconomyManager")
+	player_account_manager.set("is_admin", true)
+	player_account_manager.set("player_id", 0)
+	player_account_manager.set("access_token", "")
+	player_account_manager.set("identity_label", "MSHIN_STAGE5_STRESS_TEST")
+	player_account_manager.set("city_name", "MSHIN_STAGE5_STRESS_TEST")
+	economy_manager.call("add_simoleons", 1000000)
 
 	await process_frame
 	await process_frame
@@ -75,12 +84,12 @@ func _run() -> void:
 
 	var counts := {"residential": 0, "industrial": 0, "commercial": 0, "upgraded": 0}
 	var build_failures: Array[String] = []
-	var grid_size := float(BuildManager.GRID_SIZE)
+	var grid_size := GRID_SIZE
 
 	# 30 residential buildings: 6 columns x 5 rows.
 	for index in range(30):
 		var cell := Vector2i(-30 + (index % 6) * 3, 15 + int(index / 6) * 3)
-		if BuildManager.place_building_at_world_origin(Vector2(cell.x * grid_size, cell.y * grid_size), "residential_1", 1, "completed", 0, true):
+		if build_manager.call("place_building_at_world_origin"(Vector2(cell.x * grid_size, cell.y * grid_size), "residential_1", 1, "completed", 0, true):
 			counts["residential"] += 1
 		else:
 			build_failures.append("residential_1@%s" % cell)
@@ -118,11 +127,11 @@ func _run() -> void:
 
 	# Reach Level 5 through the real XP/level-up path, not by assigning level.
 	var xp_guard := 0
-	while GameManager.level < 5 and xp_guard < 10000:
-		GameManager.add_experience(1)
+	while int(game_manager.get("level")) < 5 and xp_guard < 10000:
+		game_manager.call("add_experience", 1)
 		xp_guard += 1
-	_check(GameManager.level >= 5, "Reached Mayor Level %d through %d real XP awards." % [GameManager.level, xp_guard])
-	_check(BuildManager.buildings.size() == 64, "Registered building nodes: %d/64." % BuildManager.buildings.size())
+	_check(int(game_manager.get("level")) >= 5, "Reached Mayor Level %d through %d real XP awards." % [int(game_manager.get("level")), xp_guard])
+	_check((build_manager.get("buildings") as Dictionary).size() == 64, "Registered building nodes: %d/64." % BuildManager.buildings.size())
 
 	await process_frame
 	await process_frame
@@ -137,7 +146,7 @@ func _run() -> void:
 			"cloudflare": false,
 			"github_player_data": false
 		},
-		"mayor_level": GameManager.level,
+		"mayor_level": int(game_manager.get("level")),
 		"xp_awards_to_target": xp_guard,
 		"buildings": counts,
 		"registered_buildings": BuildManager.buildings.size(),
