@@ -250,6 +250,7 @@ page.on('console', message => {
             since_boot_ms: stageInfo.since_boot_ms ?? null, details: stageInfo.details || {}, pixels };
           realPlayerStageDiagnostics.push(record);
           const screenshotStages = new Set([
+            'game.bootstrap', 'blackworld.after_startup_intro',
             'save.restore_land_expansion', 'save.restore_roads',
             'save.restore_buildings', 'save.restore_region_world',
             'blackworld.save_weather_apply', 'blackworld.save_services_recalculate',
