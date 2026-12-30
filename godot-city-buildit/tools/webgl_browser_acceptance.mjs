@@ -178,6 +178,7 @@ const highwayVisualDiagnostics = [];
 const cameraZoomDiagnostics = [];
 const tunnelCameraDiagnostics = [];
 const realPlayerStageDiagnostics = [];
+const realPlayerStageScreenshots = [];
 const realPlayerConsoleDiagnostics = [];
 let realPlayerStageCaptureQueue = Promise.resolve();
 let realPlayerStageCaptureError = null;
@@ -248,6 +249,20 @@ page.on('console', message => {
           const record = { ...identity, stage: stageInfo.stage, duration_ms: stageInfo.duration_ms ?? null,
             since_boot_ms: stageInfo.since_boot_ms ?? null, details: stageInfo.details || {}, pixels };
           realPlayerStageDiagnostics.push(record);
+          const screenshotStages = new Set([
+            'save.restore_buildings', 'save.restore_region_world',
+            'blackworld.save_weather_apply', 'blackworld.save_services_recalculate',
+            'blackworld.save_tutorial_state', 'blackworld.save_graphics_settings',
+            'blackworld.save_final_city_signals', 'blackworld.after_authenticated_profile_restore'
+          ]);
+          if (screenshotStages.has(stageInfo.stage)) {
+            const stageFile = 'real-player-stage-' + stageInfo.stage.replace(/[^a-z0-9_-]/gi, '-') + '.png';
+            await page.frameLocator('#game-frame').locator('canvas').screenshot({
+              path: 'artifacts/visual-acceptance/' + stageFile,
+              timeout: 90000
+            });
+            realPlayerStageScreenshots.push({ user_id: identity.user_id, stage: stageInfo.stage, screenshot: stageFile });
+          }
           console.log('[RealPlayerCityStageTrace] ' + JSON.stringify(record));
         }).catch(error => {
           realPlayerStageCaptureError = error?.message || String(error);
@@ -1138,6 +1153,7 @@ if (realPlayerProfiles.length > 0) {
     viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
     realPlayerCityAcceptance,
     realPlayerStageDiagnostics,
+    realPlayerStageScreenshots,
     realPlayerConsoleDiagnostics,
     realPlayerStageCaptureError,
     failures: realPlayerCityFailures,
