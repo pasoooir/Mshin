@@ -153,9 +153,9 @@ func list_for_sale(item_id: String, amount: int = 1) -> bool:
 		"item_id": item_id,
 		"amount": amount,
 		"price": price,
-		"time_left": SELL_LISTING_SECONDS,
-		"finish_unix": int(Time.get_unix_time_from_system()) + int(SELL_LISTING_SECONDS),
-		"ready": false,
+		"time_left": 0.0 if _is_admin_session() else SELL_LISTING_SECONDS,
+		"finish_unix": int(Time.get_unix_time_from_system()) if _is_admin_session() else int(Time.get_unix_time_from_system()) + int(SELL_LISTING_SECONDS),
+		"ready": _is_admin_session(),
 		"cost_known": bool(listing_cost.get("known", false)),
 		"cost_total": int(listing_cost.get("total_cost", 0))
 	})
