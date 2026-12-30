@@ -441,7 +441,7 @@ func get_road_upgrade_error(grid_pos: Vector2i) -> String:
 		return "This road is already at maximum capacity level."
 	var required_level := ROAD_UPGRADE_REQUIRED_LEVELS[level - 1]
 	var game_manager := _get_optional_autoload("GameManager")
-	if game_manager == null or int(game_manager.get("level")) < required_level:
+	if not PlayerAccountManager.is_admin and (game_manager == null or int(game_manager.get("level")) < required_level):
 		return "Unlocks at City Level %d." % required_level
 	var cost := get_road_upgrade_cost(grid_pos)
 	var economy_manager := _get_optional_autoload("EconomyManager")
