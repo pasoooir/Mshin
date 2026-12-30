@@ -558,8 +558,14 @@ func load_game() -> bool:
 	HappinessManager.reset_transient_city_state()
 	AchievementManager.from_save_dict(parsed.get("achievements", {}))
 	var tutorial = scene.get_node_or_null("TutorialGuide")
+	StartupProfiler.begin_stage("blackworld.save_tutorial_state")
 	if tutorial != null and tutorial.has_method("from_save_dict") and parsed.get("tutorial", {}) is Dictionary:
 		tutorial.from_save_dict(parsed.get("tutorial", {}))
+	StartupProfiler.end_stage("blackworld.save_tutorial_state", {
+		"tutorial_valid": is_instance_valid(tutorial),
+		"tutorial_completed": bool(tutorial.get("completed")) if is_instance_valid(tutorial) else false,
+		"tutorial_enabled": bool(tutorial.get("tutorial_enabled")) if is_instance_valid(tutorial) else false
+	})
 	var preferences: Dictionary = parsed.get("preferences", {})
 	var saved_notifications: Variant = preferences.get("notifications", {})
 	if saved_notifications is Dictionary and not saved_notifications.is_empty():
@@ -572,7 +578,14 @@ func load_game() -> bool:
 	_apply_notification_preferences_to_scene()
 	AudioManager.from_save_dict(preferences.get("audio", {}))
 	HapticsManager.from_save_dict(preferences.get("haptics", {}))
+	StartupProfiler.begin_stage("blackworld.save_graphics_settings")
 	GraphicsSettingsManager.from_save_dict(preferences.get("graphics", {}))
+	StartupProfiler.end_stage("blackworld.save_graphics_settings", {
+		"quality": GraphicsSettingsManager.quality,
+		"scaling_3d_scale": get_tree().root.scaling_3d_scale,
+		"scaling_3d_mode": get_tree().root.scaling_3d_mode,
+		"msaa_3d": get_tree().root.msaa_3d
+	})
 	GameManager.level_changed.emit(GameManager.level)
 	# Loading a save changes XP without calling add_experience(); notify the HUD
 	# explicitly so its numeric label, progress bar and level ring cannot stay stale.
@@ -588,6 +601,14 @@ func load_game() -> bool:
 	HappinessManager.recalculate_city()
 	if has_node("/root/FireHazardManager"):
 		FireHazardManager.reset_for_city_load()
+	StartupProfiler.begin_stage("blackworld.save_final_city_signals")
+	StartupProfiler.end_stage("blackworld.save_final_city_signals", {
+		"level": GameManager.level,
+		"population": GameManager.population,
+		"happiness": GameManager.happiness,
+		"buildings": BuildManager.buildings.size(),
+		"roads": road_system.roads.size() if is_instance_valid(road_system) else 0
+	})
 	load_completed.emit(true)
 	return true
 
