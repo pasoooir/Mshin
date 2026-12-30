@@ -1134,6 +1134,7 @@ if (realPlayerProfiles.length > 0) {
         { label: 'force_full_3d_scale', query: { mshin_audit_force_full_3d_scale: '1' } },
         { label: 'saved_snow_disabled', query: { mshin_snow_cover: '0' } },
         { label: 'saved_snow_restored', query: { mshin_snow_cover: '0.96866185984855' } },
+        { label: 'simple_building_materials', query: { mshin_audit_simple_building_materials: '1' } },
         ...Array.from({ length: 8 }, (_, index) => ({
           label: 'skip_building_' + index,
           query: { mshin_audit_skip_building_index: String(index) }
