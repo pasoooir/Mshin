@@ -2,7 +2,7 @@ extends Node
 
 func _is_admin_session() -> bool:
 	var account_manager := get_node_or_null("/root/PlayerAccountManager")
-	return account_manager != null and bool(account_manager.get("is_admin"))
+	return account_manager != null and account_manager.get("is_admin") == true
 
 signal region_changed(region_id: String)
 signal region_state_changed
