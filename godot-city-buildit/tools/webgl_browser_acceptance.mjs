@@ -363,40 +363,18 @@ const clearCameraAcceptanceFlags = (url, keep = []) => {
 };
 
 const reloadGameFrameWithRealPlayerAuth = async url => {
-  stageLog('real-player reload: navigating actual game iframe');
-  await page.evaluate(() => {
-    window.__mshinAuthenticated = false;
-    window.__mshinLoginReadyMessageReceived = false;
-    if (window.__mshinGoogleBridgeDiagnostics) {
-      window.__mshinGoogleBridgeDiagnostics.mockButtonClicked = false;
-      window.__mshinGoogleBridgeDiagnostics.mockCallbackReturned = false;
-    }
-  });
-  await gameFrame.evaluate((frame, src) => { frame.src = src; }, url);
-  await page.waitForFunction(() => {
-    const frame = document.getElementById('game-frame');
-    const childWindow = frame?.contentWindow;
-    const track = frame?.contentDocument?.getElementById('progress-track');
-    return typeof childWindow?.mshinCompleteAuthenticatedLoading === 'function'
-      && track?.getAttribute('aria-valuenow') === '70';
-  }, null, { timeout: 90000, polling: 100 });
-  await page.waitForFunction(() => {
-    const overlay = document.getElementById('mshin-google-signin-overlay');
-    const button = document.querySelector('#mshin-google-render-button button');
-    return Boolean(overlay && button && window.__mshinGoogleBridgeDiagnostics?.initialized === true);
-  }, null, { timeout: 90000, polling: 100 });
-  await page.locator('#mshin-google-render-button button').click({ timeout: 15000 });
-  await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.mockCallbackReturned === true, null, {
-    timeout: 15000,
-    polling: 50
-  });
+  stageLog('real-player reload: opening a fresh launcher session for the selected saved city');
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.locator('#play').waitFor({ state: 'visible', timeout: 15000 });
+  await page.locator('#play').click();
   await page.waitForFunction(() => {
     const frame = document.getElementById('game-frame');
     return window.__mshinAuthenticated === true
       && frame?.contentWindow?.__mshinAuthenticatedLoadingComplete === true
       && !frame?.contentDocument?.getElementById('status');
   }, null, { timeout: 90000, polling: 100 });
-  stageLog('real-player reload: actual mock Google auth, private profile restore and city render completed');
+  await page.frameLocator('#game-frame').locator('canvas').waitFor({ state: 'visible', timeout: 90000 });
+  stageLog('real-player reload: Play gesture, Google auth, private profile restore and WebGL city render completed');
 };
 
 const reloadGameFrameWithSyntheticAuth = async url => {
@@ -843,8 +821,7 @@ if (realPlayerProfiles.length > 0) {
     activeRealPlayerProfile = realPlayerProfiles[index];
     const authRequestsBefore = realPlayerAuthRequestCount;
     const profileRequestsBefore = realPlayerProfileRequestCount;
-    const currentGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
-    const cityUrl = clearCameraAcceptanceFlags(currentGameUrl);
+    const cityUrl = new URL('http://127.0.0.1:4173/');
     cityUrl.searchParams.set('real_player_city', '1');
     cityUrl.searchParams.set('player_index', String(index + 1));
     await reloadGameFrameWithRealPlayerAuth(cityUrl.toString());
