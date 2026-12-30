@@ -105,7 +105,7 @@ func buy_special_item_with_simcash(item_id: String, unit_cost: int, unlock_level
 		return {"success": false, "reason": "item_locked", "unlock_level": unlock_level}
 	if not StorageManager.item_definitions.has(item_id):
 		return {"success": false, "reason": "unknown_special_item"}
-	if StorageManager.get_free() < 1:
+	if not _is_admin_session() and StorageManager.get_free() < 1:
 		return {"success": false, "reason": "warehouse_capacity"}
 	var balance_before := sim_cash
 	var inventory_before := StorageManager.get_all_items()
