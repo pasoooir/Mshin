@@ -191,6 +191,8 @@ let googleAuthRequestSeen = false;
 let googleAuthRequestAt = 0;
 let googleAuthResponseAt = 0;
 let profileRequestSeen = false;
+let realPlayerAuthRequestCount = 0;
+let realPlayerProfileRequestCount = 0;
 let profileRequestAt = 0;
 let profileResponseAt = 0;
 let rewardsRequestSeen = false;
@@ -247,6 +249,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
     return;
   }
   if (url.pathname === '/v1/auth/google' && request.method() === 'POST') {
+    if (activeRealPlayerProfile) realPlayerAuthRequestCount++;
     googleAuthRequestSeen = true;
     googleAuthRequestAt = Date.now();
     markGoogleAuthRequestSeen();
@@ -265,6 +268,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
     return;
   }
   if (url.pathname === '/v1/profile' && request.method() === 'GET') {
+    if (activeRealPlayerProfile) realPlayerProfileRequestCount++;
     profileRequestSeen = true;
     profileRequestAt = Date.now();
     markProfileRequestSeen();
@@ -1988,11 +1992,16 @@ if (realPlayerProfiles.length > 0) {
   stageLog('beginning one-by-one private real-player WebGL city restores');
   for (let index = 0; index < realPlayerProfiles.length; index++) {
     activeRealPlayerProfile = realPlayerProfiles[index];
+    const authRequestsBefore = realPlayerAuthRequestCount;
+    const profileRequestsBefore = realPlayerProfileRequestCount;
     const currentGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
     const cityUrl = clearCameraAcceptanceFlags(currentGameUrl);
     cityUrl.searchParams.set('real_player_city', '1');
     cityUrl.searchParams.set('player_index', String(index + 1));
     await reloadGameFrameWithRealPlayerAuth(cityUrl.toString());
+    if (realPlayerAuthRequestCount <= authRequestsBefore || realPlayerProfileRequestCount <= profileRequestsBefore) {
+      throw new Error('The selected real-player profile was not fetched through the authenticated private-profile route for player index ' + (index + 1));
+    }
     await page.waitForTimeout(1200);
     const captureName = 'real-player-city-' + String(index + 1).padStart(2, '0') + '.png';
     await page.frameLocator('#game-frame').locator('canvas').screenshot({
