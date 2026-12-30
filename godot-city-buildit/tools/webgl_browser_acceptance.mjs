@@ -216,9 +216,9 @@ page.on('console', message => {
           || String(stageInfo.stage).startsWith('save.restore_building.'))) {
         const identity = { user_id: Number(activeRealPlayerProfile.user_id), player_index: activeRealPlayerProfileIndex };
         realPlayerStageCaptureQueue = realPlayerStageCaptureQueue.then(async () => {
-          await gameFrame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-          const pixels = await gameFrame.evaluate(() => {
-            const canvas = document.querySelector('canvas');
+          await gameFrame.evaluate(frame => new Promise(resolve => frame.contentWindow.requestAnimationFrame(() => frame.contentWindow.requestAnimationFrame(resolve))));
+          const pixels = await gameFrame.evaluate(frame => {
+            const canvas = frame.contentDocument?.querySelector('canvas');
             if (!canvas) throw new Error('Stage trace WebGL canvas is missing.');
             const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
             if (!gl) throw new Error('Stage trace WebGL context is unavailable.');
@@ -237,8 +237,8 @@ page.on('console', message => {
               mean_luminance: total / Math.max(1, samples), near_black_ratio: black / Math.max(1, samples),
               world_mean_luminance: worldTotal / Math.max(1, worldSamples), world_near_black_ratio: worldBlack / Math.max(1, worldSamples),
               sampled_pixels: samples, world_sampled_pixels: worldSamples,
-              world_presentation_ready: window.__mshinWorldPresentationReady === true,
-              weather_state: window.__mshinWeatherState || null };
+              world_presentation_ready: frame.contentWindow?.__mshinWorldPresentationReady === true,
+              weather_state: frame.contentWindow?.__mshinWeatherState || null };
           });
           const record = { ...identity, stage: stageInfo.stage, duration_ms: stageInfo.duration_ms ?? null,
             since_boot_ms: stageInfo.since_boot_ms ?? null, pixels };
