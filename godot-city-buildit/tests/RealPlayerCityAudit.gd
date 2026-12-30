@@ -2,6 +2,7 @@ extends SceneTree
 
 const OUTPUT_DIR := "res://../artifacts/real-player-city-audit"
 const LOCAL_TEST_SAVE := "user://pasoo_city_buildit_save.json"
+const SUPPORTED_SAVE_VERSION := 5
 
 var _failures: Array[String] = []
 var _results: Array[Dictionary] = []
@@ -51,12 +52,13 @@ func _run() -> void:
 
 	# Audit mode is deliberately offline and read-only with respect to player data.
 	# SaveManager writes only to this runner's disposable user:// test file.
-	account_manager.player_id = 0
-	account_manager.access_token = ""
-	save_manager.persistence_ready = false
-	save_manager._save_pending = false
-	if is_instance_valid(save_manager._save_debounce_timer):
-		save_manager._save_debounce_timer.stop()
+	account_manager.set("player_id", 0)
+	account_manager.set("access_token", "")
+	save_manager.set("persistence_ready", false)
+	save_manager.set("_save_pending", false)
+	var debounce_timer := save_manager.get("_save_debounce_timer") as Timer
+	if is_instance_valid(debounce_timer):
+		debounce_timer.stop()
 
 	var files: PackedStringArray = DirAccess.get_files_at(players_dir)
 	var json_files: Array[String] = []
@@ -80,7 +82,7 @@ func _run() -> void:
 		var game_state: Dictionary = profile.get("game_state", {})
 		var player_label := file_name.get_basename()
 		var version := int(game_state.get("version", 0))
-		if version < 1 or version > int(save_manager.SAVE_VERSION):
+		if version < 1 or version > SUPPORTED_SAVE_VERSION:
 			_failures.append("%s: unsupported city save version %d." % [file_name, version])
 			continue
 
@@ -91,7 +93,7 @@ func _run() -> void:
 		temp.store_string(JSON.stringify(game_state))
 		temp.close()
 
-		var loaded := save_manager.load_game()
+		var loaded := bool(save_manager.call("load_game"))
 		if not loaded:
 			_failures.append("%s: SaveManager rejected the actual saved game_state." % file_name)
 			continue
@@ -101,8 +103,10 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 
 		var road_system := main_scene.get_node_or_null("World/RoadSystem")
-		var actual_roads: int = int(road_system.roads.size()) if is_instance_valid(road_system) else -1
-		var actual_buildings: int = int(build_manager.buildings.size())
+		var restored_roads: Dictionary = road_system.get("roads") if is_instance_valid(road_system) else {}
+		var actual_roads: int = restored_roads.size() if is_instance_valid(road_system) else -1
+		var restored_buildings: Dictionary = build_manager.get("buildings")
+		var actual_buildings: int = restored_buildings.size()
 		var expected_roads: int = _active_saved_roads(game_state).size()
 		var expected_buildings: int = _active_saved_buildings(game_state).size()
 		var mismatch: bool = actual_roads != expected_roads or actual_buildings != expected_buildings
@@ -201,8 +205,8 @@ func _measure_world_pixels(image: Image) -> Dictionary:
 	}
 
 func _finish(exit_code: int = 0) -> void:
-	save_manager.persistence_ready = false
-	save_manager._save_pending = false
+	save_manager.set("persistence_ready", false)
+	save_manager.set("_save_pending", false)
 	if FileAccess.file_exists(LOCAL_TEST_SAVE):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(LOCAL_TEST_SAVE))
 	quit(exit_code)
