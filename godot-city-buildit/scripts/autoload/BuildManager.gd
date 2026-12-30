@@ -365,9 +365,9 @@ func is_world_footprint_clear(origin: Vector2, size: Vector2i, allow_reserved_re
 		return false
 	for cell in get_world_footprint_cells(origin, size):
 		if allow_reserved_restore:
-			if not LandExpansionManager.is_cell_unlocked(cell):
+			if not _is_admin_session() and not LandExpansionManager.is_cell_unlocked(cell):
 				return false
-		elif not LandExpansionManager.is_cell_buildable(cell):
+		elif not _is_admin_session() and not LandExpansionManager.is_cell_buildable(cell):
 			return false
 	for candidate in buildings.values():
 		if not is_instance_valid(candidate) or candidate == ignored_building:
@@ -393,21 +393,21 @@ func is_world_footprint_clear(origin: Vector2, size: Vector2i, allow_reserved_re
 
 
 func can_place_at_world(origin: Vector2, type_id: String = "", rotation_quarters: int = -1, allow_reserved_restore: bool = false) -> bool:
-	if not allow_reserved_restore and is_initial_road_required():
+	if not _is_admin_session() and not allow_reserved_restore and is_initial_road_required():
 		return false
 	var chosen: String = type_id if type_id != "" else selected_building_type
 	if chosen == "" or not building_types.has(chosen):
 		return false
 	var definition: Dictionary = building_types[chosen]
-	if int(definition.get("level", 1)) > GameManager.level:
+	if not _is_admin_session() and int(definition.get("level", 1)) > GameManager.level:
 		return false
-	if get_region_build_lock_reason(chosen) != "" or get_population_build_lock_reason(chosen) != "":
+	if not _is_admin_session() and (get_region_build_lock_reason(chosen) != "" or get_population_build_lock_reason(chosen) != ""):
 		return false
-	if definition.get("category", "") == "industrial" and get_factory_build_lock_reason(chosen) != "":
+	if not _is_admin_session() and definition.get("category", "") == "industrial" and get_factory_build_lock_reason(chosen) != "":
 		return false
 	if not EconomyManager.can_afford(int(definition.get("cost", 0))):
 		return false
-	if not allow_reserved_restore and not get_construction_bom_lock_reason(chosen).is_empty():
+	if not _is_admin_session() and not allow_reserved_restore and not get_construction_bom_lock_reason(chosen).is_empty():
 		return false
 	var applied_rotation := rotation_quarters
 	if applied_rotation < 0:
@@ -416,7 +416,7 @@ func can_place_at_world(origin: Vector2, type_id: String = "", rotation_quarters
 	if not is_world_footprint_clear(origin, size, allow_reserved_restore, not allow_reserved_restore):
 		return false
 	if not allow_reserved_restore:
-		if not has_road_access_at_world(origin, size):
+		if not _is_admin_session() and not has_road_access_at_world(origin, size):
 			return false
 	return true
 
