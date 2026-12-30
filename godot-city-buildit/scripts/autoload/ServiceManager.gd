@@ -1,5 +1,9 @@
 extends Node
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and bool(account_manager.get("is_admin"))
+
 signal power_changed(total: int, demand: int)
 signal water_changed(total: int, demand: int)
 signal sewage_changed(total: int, demand: int)
@@ -91,9 +95,9 @@ func get_building_utility_demand(building: Node3D, utility_key: String) -> int:
 	# Sewage and solid-waste systems unlock later in the mayor progression.
 	# Before those systems are available, early-game production is not silently
 	# hard-locked by infrastructure the player cannot yet build.
-	if not PlayerAccountManager.is_admin and utility_key == "sewage" and GameManager.level < CityRules.SEWAGE_UNLOCK_LEVEL:
+	if not _is_admin_session() and utility_key == "sewage" and GameManager.level < CityRules.SEWAGE_UNLOCK_LEVEL:
 		return 0
-	if not PlayerAccountManager.is_admin and utility_key == "waste" and GameManager.level < CityRules.WASTE_UNLOCK_LEVEL:
+	if not _is_admin_session() and utility_key == "waste" and GameManager.level < CityRules.WASTE_UNLOCK_LEVEL:
 		return 0
 	var override_key := "operating_%s_demand" % utility_key
 	if definition.has(override_key):
