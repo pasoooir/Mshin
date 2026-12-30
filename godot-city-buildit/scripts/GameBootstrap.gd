@@ -145,9 +145,67 @@ func _restore_city() -> void:
 	var camera_controller := get_node_or_null("CameraRig")
 	if is_instance_valid(camera_controller) and camera_controller.has_method("play_startup_intro"):
 		camera_controller.play_startup_intro()
+	_log_black_world_runtime_state("after_startup_intro")
 
 
 
 func _mark_first_render() -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinMarkFirstRender === 'function') window.mshinMarkFirstRender();")
+
+
+func _log_black_world_runtime_state(stage_name: String) -> void:
+	var world := get_node_or_null("World")
+	var presentation := world.get_node_or_null("WorldPresentation") if is_instance_valid(world) else null
+	var camera := get_viewport().get_camera_3d()
+	var world_environment := presentation.get_node_or_null("WorldEnvironment") as WorldEnvironment if is_instance_valid(presentation) else null
+	var environment := world_environment.environment if is_instance_valid(world_environment) else null
+	var key_light := world.get_node_or_null("DirectionalLight3D") as DirectionalLight3D if is_instance_valid(world) else null
+	var mesh_count := 0
+	var visible_mesh_count := 0
+	if is_instance_valid(presentation):
+		var pending: Array[Node] = [presentation]
+		while not pending.is_empty():
+			var node: Node = pending.pop_back()
+			for child in node.get_children():
+				pending.append(child)
+			if node is GeometryInstance3D:
+				mesh_count += 1
+				if node.visible and node.is_visible_in_tree():
+					visible_mesh_count += 1
+	var state := {
+		"stage": stage_name,
+		"camera": {
+			"name": camera.name if is_instance_valid(camera) else "",
+			"current": camera.current if is_instance_valid(camera) else false,
+			"visible": camera.is_visible_in_tree() if is_instance_valid(camera) else false,
+			"position": camera.global_position if is_instance_valid(camera) else Vector3.ZERO,
+			"forward": -camera.global_transform.basis.z if is_instance_valid(camera) else Vector3.ZERO,
+			"fov": camera.fov if is_instance_valid(camera) else 0.0,
+			"near": camera.near if is_instance_valid(camera) else 0.0,
+			"far": camera.far if is_instance_valid(camera) else 0.0
+		},
+		"presentation": {
+			"valid": is_instance_valid(presentation),
+			"visible": presentation.is_visible_in_tree() if is_instance_valid(presentation) else false,
+			"mesh_count": mesh_count,
+			"visible_mesh_count": visible_mesh_count
+		},
+		"environment": {
+			"valid": is_instance_valid(environment),
+			"background_mode": environment.background_mode if is_instance_valid(environment) else -1,
+			"ambient_source": environment.ambient_light_source if is_instance_valid(environment) else -1,
+			"ambient_energy": environment.ambient_light_energy if is_instance_valid(environment) else 0.0,
+			"ambient_color": environment.ambient_light_color if is_instance_valid(environment) else Color.BLACK,
+			"sky_valid": is_instance_valid(environment.sky) if is_instance_valid(environment) else false,
+			"fog_enabled": environment.fog_enabled if is_instance_valid(environment) else false
+		},
+		"key_light": {
+			"valid": is_instance_valid(key_light),
+			"visible": key_light.is_visible_in_tree() if is_instance_valid(key_light) else false,
+			"energy": key_light.light_energy if is_instance_valid(key_light) else 0.0,
+			"rotation": key_light.global_rotation_degrees if is_instance_valid(key_light) else Vector3.ZERO,
+			"shadow_enabled": key_light.shadow_enabled if is_instance_valid(key_light) else false
+		}
+	}
+	print("[BlackWorldRuntimeAudit] " + JSON.stringify(state))
