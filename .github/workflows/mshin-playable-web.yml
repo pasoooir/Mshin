@@ -181,6 +181,9 @@ jobs:
           test -s artifacts/visual-acceptance/07-special-facilities.png
           test -s artifacts/visual-acceptance/08-special-facilities-clean.png
           test -s artifacts/visual-acceptance/09-special-facilities.png
+          test -s artifacts/visual-acceptance/15-airport-closeup.png
+          test -s artifacts/visual-acceptance/16-space-center-closeup.png
+          test -s artifacts/visual-acceptance/17-military-base-closeup.png
 
       - name: Upload landmark skyline captures for early visual review
         if: always()
@@ -188,9 +191,12 @@ jobs:
         with:
           name: mshin-landmark-visual-acceptance-${{ github.sha }}
           path: |
-            artifacts/visual-acceptance/07-landmark-clear-campus.png
-            artifacts/visual-acceptance/08-landmark-clear-campus-clean.png
-            artifacts/visual-acceptance/09-landmark-owner-fbx.png
+            artifacts/visual-acceptance/07-special-facilities.png
+            artifacts/visual-acceptance/08-special-facilities-clean.png
+            artifacts/visual-acceptance/09-special-facilities.png
+            artifacts/visual-acceptance/15-airport-closeup.png
+            artifacts/visual-acceptance/16-space-center-closeup.png
+            artifacts/visual-acceptance/17-military-base-closeup.png
           if-no-files-found: warn
           retention-days: 14
 

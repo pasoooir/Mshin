@@ -264,13 +264,85 @@ func _ready() -> void:
 		"NASAReusableShuttleStack",
 		"NationalFlagPole",
 		"SalutingSoldier_",
-		"LandingPassengerJet",
-		"DepartingPassengerJet"
+		"PassengerAircraft",
+		"_make_flight_route",
+		"20.0"
 	]:
 		if not landmark_source.contains(facility_contract):
 			push_error("[VisualPresentationSmoke] Procedural facility feature is missing: " + facility_contract)
 			get_tree().quit(1)
 			return
+	var facility_instance := HighwayLandmarkDistrictScript.new()
+	var aircraft_curve: Curve3D
+	var aircraft_state: Dictionary
+	if DisplayServer.get_name() == "headless":
+		# Godot 4.3's dummy renderer logs mesh_get_surface_count errors for
+		# procedural MeshInstance3D nodes. Exercise the exact route/timer logic
+		# without constructing renderer-backed facility geometry in this test.
+		aircraft_curve = facility_instance._make_flight_route()
+		var timer_test_aircraft := Node3D.new()
+		facility_instance.add_child(timer_test_aircraft)
+		aircraft_state = {"node": timer_test_aircraft, "curve": aircraft_curve, "elapsed": 82.0, "wait": 0.0, "wheels": []}
+		facility_instance._aircraft.append(aircraft_state)
+	else:
+		add_child(facility_instance)
+		await get_tree().process_frame
+		if facility_instance._aircraft.size() != 1 or facility_instance.get_node_or_null("PassengerAircraft") == null or facility_instance.get_node_or_null("LandingPassengerJet") != null or facility_instance.get_node_or_null("DepartingPassengerJet") != null:
+			push_error("[VisualPresentationSmoke] The facility district must contain exactly one passenger aircraft node.")
+			get_tree().quit(1)
+			return
+		aircraft_curve = facility_instance._aircraft[0].curve
+		facility_instance.set_process(false)
+		aircraft_state = facility_instance._aircraft[0]
+	aircraft_state.elapsed = 82.0
+	facility_instance._animate_aircraft(0.001)
+	if not is_equal_approx(float(aircraft_state.wait), 20.0):
+		push_error("[VisualPresentationSmoke] Aircraft must wait exactly 20 seconds after stopping.")
+		get_tree().quit(1)
+		return
+	facility_instance._animate_aircraft(5.0)
+	if not is_equal_approx(float(aircraft_state.wait), 15.0):
+		push_error("[VisualPresentationSmoke] Aircraft turnaround timer is not counting down correctly.")
+		get_tree().quit(1)
+		return
+	facility_instance._animate_aircraft(15.0)
+	facility_instance._animate_aircraft(0.1)
+	if float(aircraft_state.elapsed) < 0.09 or float(aircraft_state.elapsed) > 0.11:
+		push_error("[VisualPresentationSmoke] Aircraft did not restart after its 20-second turnaround.")
+		get_tree().quit(1)
+		return
+	if aircraft_curve.get_baked_length() < 900.0:
+		push_error("[VisualPresentationSmoke] Passenger aircraft route does not cover a full city circuit.")
+		get_tree().quit(1)
+		return
+	if aircraft_curve.get_point_count() < 20:
+		push_error("[VisualPresentationSmoke] Aircraft circuit is missing controlled route segments.")
+		get_tree().quit(1)
+		return
+	var route_start := aircraft_curve.get_point_position(0)
+	var route_end := aircraft_curve.get_point_position(aircraft_curve.get_point_count() - 1)
+	var route_min_x := 99999.0
+	var route_max_x := -99999.0
+	var route_min_z := 99999.0
+	var route_max_z := -99999.0
+	var route_max_y := -99999.0
+	for point_index in range(aircraft_curve.get_point_count()):
+		var route_point := aircraft_curve.get_point_position(point_index)
+		route_min_x = minf(route_min_x, route_point.x)
+		route_max_x = maxf(route_max_x, route_point.x)
+		route_min_z = minf(route_min_z, route_point.z)
+		route_max_z = maxf(route_max_z, route_point.z)
+		route_max_y = maxf(route_max_y, route_point.y)
+	if route_start.distance_to(route_end) > 0.01 or route_min_x > -230.0 or route_max_x < 230.0 or route_min_z > -210.0 or route_max_z < 210.0 or route_max_y < 80.0:
+		push_error("[VisualPresentationSmoke] Flight route must close smoothly and circle the city at altitude.")
+		get_tree().quit(1)
+		return
+	if facility_instance.is_inside_tree():
+		facility_instance.queue_free()
+		await get_tree().process_frame
+	else:
+		facility_instance.free()
+	await get_tree().process_frame
 	if landmark_source.contains("res://tower/3d-model.fbx") or landmark_source.contains("res://assets/3d/tower/Radio_Antenna_01.glb"):
 		push_error("[VisualPresentationSmoke] Previous owner-uploaded tower asset must be completely removed from the live facility builder.")
 		get_tree().quit(1)
@@ -293,6 +365,17 @@ func _ready() -> void:
 	var facility_east_edge := HighwayLandmarkDistrictScript.SPACE_CENTER.x + 28.0
 	if facility_east_edge >= highway_west_clear_edge:
 		push_error("[VisualPresentationSmoke] Procedural facilities must remain outside the motorway shoulder and safety edge")
+		get_tree().quit(1)
+		return
+	var airport_footprint := Rect2(HighwayLandmarkDistrictScript.AIRPORT_CENTER.x - 53.0, HighwayLandmarkDistrictScript.AIRPORT_CENTER.z - 34.0, 106.0, 68.0)
+	var space_footprint := Rect2(HighwayLandmarkDistrictScript.SPACE_CENTER.x - 27.5, HighwayLandmarkDistrictScript.SPACE_CENTER.z - 29.0, 55.0, 66.0)
+	var military_footprint := Rect2(HighwayLandmarkDistrictScript.BASE_CENTER.x - 27.0, HighwayLandmarkDistrictScript.BASE_CENTER.z - 23.0, 54.0, 46.0)
+	if airport_footprint.intersects(space_footprint) or airport_footprint.intersects(military_footprint) or space_footprint.intersects(military_footprint):
+		push_error("[VisualPresentationSmoke] Facility ground footprints overlap: airport=%s space=%s military=%s" % [airport_footprint, space_footprint, military_footprint])
+		get_tree().quit(1)
+		return
+	if airport_footprint.end.x >= highway_west_clear_edge or space_footprint.end.x >= highway_west_clear_edge or military_footprint.end.x >= highway_west_clear_edge:
+		push_error("[VisualPresentationSmoke] Facility footprint enters the motorway safety envelope")
 		get_tree().quit(1)
 		return
 	if HighwayLandmarkDistrictScript.AIRPORT_CENTER.x + 53.0 >= highway_west_clear_edge:

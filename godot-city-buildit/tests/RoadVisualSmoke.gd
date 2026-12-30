@@ -585,7 +585,16 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Procedural special-facilities district is missing.")
 		await _finish(1, scene, road_system)
 		return
-	for required_node in ["PassengerRunway", "TerminalMain", "NASAReusableShuttleStack", "LaunchTowerFrame", "NationalFlagPole", "CeremonialFlagCloth", "SalutingSoldier_0", "LandingPassengerJet", "DepartingPassengerJet"]:
+	var facility_geometry: Dictionary = landmark_district.get_facility_geometry_report()
+	if not facility_geometry.violations.is_empty():
+		push_error("[RoadVisualSmoke] Rendered campus mesh bounds overlap or escape their reserved sites: %s" % [facility_geometry.violations])
+		await _finish(1, scene, road_system)
+		return
+	if facility_geometry.counts.airport < 20 or facility_geometry.counts.space < 15 or facility_geometry.counts.military < 15:
+		push_error("[RoadVisualSmoke] Live per-mesh geometry audit missed a facility: %s" % [facility_geometry.counts])
+		await _finish(1, scene, road_system)
+		return
+	for required_node in ["PassengerRunway", "TerminalMain", "AirportParkingSurface", "AirportJetBridge", "NASAReusableShuttleStack", "LaunchTowerFrame", "NASAParkingSurface", "NASAVerticalFacadeRib", "NationalFlagPole", "CeremonialFlagCloth", "MilitaryVehicleParking", "MilitaryWatchtowerCabin", "SalutingSoldier_0", "MarchingSoldier_00", "PassengerAircraft"]:
 		if landmark_district.get_node_or_null(required_node) == null:
 			push_error("[RoadVisualSmoke] Required procedural facility component is missing: " + required_node)
 			await _finish(1, scene, road_system)
@@ -594,21 +603,74 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Airport and NASA campus must both contain moving pedestrian crowds.")
 		await _finish(1, scene, road_system)
 		return
-	if landmark_district.find_children("SalutingSoldier_*", "Node3D", true, false).size() != 3:
-		push_error("[RoadVisualSmoke] Military parade ground must contain three saluting soldiers.")
+	if landmark_district.find_children("SalutingSoldier_*", "Node3D", true, false).size() != 5:
+		push_error("[RoadVisualSmoke] Military parade ground must contain five saluting soldiers.")
 		await _finish(1, scene, road_system)
 		return
-	var landing_jet := landmark_district.get_node("LandingPassengerJet") as Node3D
-	var departing_jet := landmark_district.get_node("DepartingPassengerJet") as Node3D
-	var landing_start := landing_jet.position
-	var departing_start := departing_jet.position
+	var aircraft_nodes := landmark_district.find_children("*", "Node3D", true, false)
+	var aircraft_node_count := 0
+	for aircraft_node in aircraft_nodes:
+		if aircraft_node.get_class() == "Node3D" and str(aircraft_node.name).to_lower().contains("aircraft"):
+			aircraft_node_count += 1
+	if aircraft_node_count != 1 or landmark_district.get_node_or_null("PassengerAircraft") == null or landmark_district.get_node_or_null("LandingPassengerJet") != null or landmark_district.get_node_or_null("DepartingPassengerJet") != null:
+		push_error("[RoadVisualSmoke] Exactly one passenger aircraft node must exist in the airport; found %d." % aircraft_node_count)
+		await _finish(1, scene, road_system)
+		return
+	var facility_light_names := ["AirportTerminalNightLighting", "NASALaunchPadNightLighting", "MilitaryParadeNightLighting"]
+	var day_night_manager := get_node_or_null("/root/DayNightWeatherManager")
+	if day_night_manager == null:
+		push_error("[RoadVisualSmoke] Day/night manager is missing for facility lighting acceptance.")
+		await _finish(1, scene, road_system)
+		return
+	var previous_game_hour := float(day_night_manager.get("game_time_hours"))
+	day_night_manager.set("game_time_hours", 0.0)
+	for _frame in range(3):
+		await get_tree().process_frame
+	for light_name in facility_light_names:
+		var night_light := landmark_district.get_node_or_null(light_name) as OmniLight3D
+		if night_light == null or night_light.light_energy < 0.5:
+			push_error("[RoadVisualSmoke] Facility night lighting failed at " + light_name)
+			await _finish(1, scene, road_system)
+			return
+	day_night_manager.set("game_time_hours", 12.0)
+	for _frame in range(3):
+		await get_tree().process_frame
+	for light_name in facility_light_names:
+		var day_light := landmark_district.get_node_or_null(light_name) as OmniLight3D
+		if day_light == null or day_light.light_energy > 0.02:
+			push_error("[RoadVisualSmoke] Facility lights must dim during daylight: " + light_name)
+			day_night_manager.set("game_time_hours", previous_game_hour)
+			await _finish(1, scene, road_system)
+			return
+	day_night_manager.set("game_time_hours", previous_game_hour)
+	var passenger_aircraft := landmark_district.get_node("PassengerAircraft") as Node3D
+	if passenger_aircraft.scale.x < 1.7:
+		push_error("[RoadVisualSmoke] Passenger aircraft must be a readable regional-airliner scale, not a miniature prop.")
+		await _finish(1, scene, road_system)
+		return
+	var saluting_soldiers := landmark_district.find_children("SalutingSoldier_*", "Node3D", true, false)
+	if saluting_soldiers.size() != 5:
+		push_error("[RoadVisualSmoke] Military parade ground must contain five saluting soldiers; found %d." % saluting_soldiers.size())
+		await _finish(1, scene, road_system)
+		return
+	var aircraft_start := passenger_aircraft.position
+	var marching_soldiers := landmark_district.find_children("MarchingSoldier_*", "Node3D", true, false)
+	if marching_soldiers.size() != 3:
+		push_error("[RoadVisualSmoke] Military campus must contain a three-person marching formation.")
+		await _finish(1, scene, road_system)
+		return
+	var marching_start: Vector3 = (marching_soldiers[0] as Node3D).position
 	for _frame in range(90):
 		await get_tree().process_frame
-	if landing_jet.position.distance_to(landing_start) < 0.2 or departing_jet.position.distance_to(departing_start) < 0.2:
-		push_error("[RoadVisualSmoke] Passenger aircraft must visibly animate along opposite runway directions.")
+	if passenger_aircraft.position.distance_to(aircraft_start) < 0.2:
+		push_error("[RoadVisualSmoke] The single passenger aircraft must visibly accelerate along the runway and enter its flight path.")
 		await _finish(1, scene, road_system)
 		return
-	print("[RoadVisualSmoke] Procedural airport, animated landing/takeoff aircraft, NASA shuttle pad, pedestrians and military salute PASS.")
+	if marching_soldiers[0].position.distance_to(marching_start) < 0.05:
+		push_error("[RoadVisualSmoke] The military marching formation must move during the live render test.")
+		await _finish(1, scene, road_system)
+		return
+	print("[RoadVisualSmoke] Three independent campuses, single animated passenger aircraft, NASA shuttle pad, moving crowds and military formation PASS.")
 	camera_rig.current_zoom = 105.0
 	camera_rig.orbit_pivot.rotation_degrees.y = -32.0
 	camera_rig._update_camera_transform()
@@ -618,6 +680,38 @@ func _run() -> void:
 	if not await _capture("09-special-facilities.png"):
 		await _finish(1, scene, road_system)
 		return
+	var saved_facility_camera_position: Vector3 = camera_rig.global_position
+	var saved_facility_camera_zoom: float = camera_rig.current_zoom
+	var saved_facility_camera_pitch: float = camera_rig.camera_pitch_degrees
+	var saved_facility_camera_yaw: float = camera_rig.orbit_pivot.rotation_degrees.y
+	var facility_closeup_views := [
+		{"file": "15-airport-closeup.png", "center": Vector3(-218.0, 0.0, -15.0)},
+		{"file": "16-space-center-closeup.png", "center": Vector3(-162.0, 0.0, 112.0)},
+		{"file": "17-military-base-closeup.png", "center": Vector3(-150.0, 0.0, -85.0)}
+	]
+	for closeup in facility_closeup_views:
+		var view_center: Vector3 = closeup.center
+		camera_rig.global_position = view_center + Vector3(0.0, 24.0, 0.0)
+		camera_rig.focus_target = camera_rig.global_position
+		camera_rig.focus_zoom_target = -1.0
+		camera_rig.is_focus_animating = false
+		camera_rig.current_zoom = 42.0
+		camera_rig.camera_pitch_degrees = 52.0
+		camera_rig.orbit_pivot.rotation_degrees.y = -42.0
+		camera_rig._update_camera_transform()
+		for _frame in range(5):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		if not await _capture(str(closeup.file)):
+			await _finish(1, scene, road_system)
+			return
+	camera_rig.global_position = saved_facility_camera_position
+	camera_rig.current_zoom = saved_facility_camera_zoom
+	camera_rig.camera_pitch_degrees = saved_facility_camera_pitch
+	camera_rig.orbit_pivot.rotation_degrees.y = saved_facility_camera_yaw
+	camera_rig._update_camera_transform()
+	for _frame in range(3):
+		await get_tree().process_frame
 
 	# The imported mountain backdrop was intentionally removed. Keep validating
 	# the independent production tunnel portals that frame the highway ends.

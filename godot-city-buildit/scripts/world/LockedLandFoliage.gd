@@ -18,9 +18,9 @@ const FOREST_BOUNDS := Rect2(-408.0, -310.0, 496.0, 620.0)
 const EDGE_FADE_WIDTH := 34.0
 # Keep only the actual facility aprons clear; natural meadow grass remains between campuses.
 const FACILITY_CLEAR_RECTS: Array[Rect2] = [
-    Rect2(-251.0, -64.0, 106.0, 68.0),
-    Rect2(-177.5, 13.0, 55.0, 58.0),
-    Rect2(-177.0, -91.0, 54.0, 46.0)
+    Rect2(-251.0, -39.0, 106.0, 68.0),
+    Rect2(-177.5, 71.0, 55.0, 66.0),
+    Rect2(-177.0, -113.0, 54.0, 51.0)
 ]
 
 var _materials: Dictionary = {}
