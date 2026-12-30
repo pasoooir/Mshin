@@ -391,7 +391,14 @@ const reloadGameFrameWithRealPlayerAuth = async url => {
       && !frame?.contentDocument?.getElementById('status');
   }, null, { timeout: 90000, polling: 100 });
   await page.frameLocator('#game-frame').locator('canvas').waitFor({ state: 'visible', timeout: 90000 });
-  stageLog('real-player reload: Play gesture, Google auth, private profile restore and WebGL city render completed');
+  await page.waitForFunction(() => {
+    const frame = document.getElementById('game-frame');
+    return frame?.contentWindow?.__mshinWorldPresentationReady === true;
+  }, null, { timeout: 90000, polling: 100 });
+  await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
+  }));
+  stageLog('real-player reload: authenticated profile restored, complete world presentation ready and WebGL frames rendered');
 };
 
 const reloadGameFrameWithSyntheticAuth = async url => {
