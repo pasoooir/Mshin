@@ -1,4 +1,8 @@
 extends Control
+
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and bool(account_manager.get("is_admin"))
 const Icons = preload("res://scripts/ui/Icons.gd")
 const NO_TILE := Vector2i(999, 999)
 const COMPACT_LAYOUT_MAX_WIDTH := 720.0
@@ -52,7 +56,7 @@ func open_panel(tile: Vector2i = NO_TILE) -> void:
 	else:
 		_set_world_expansion_preview(true)
 	show()
-	if not PlayerAccountManager.is_admin and GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
+	if not _is_admin_session() and GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
 		advisor_requested.emit("City Land Expansion", "Land expansion unlocks at Mayor Level %d. Your current Level is %d." % [LandExpansionManager.MIN_EXPANSION_LEVEL, GameManager.level], "Earn XP to reach Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL)
 
 func _set_world_expansion_preview(active: bool) -> void:
