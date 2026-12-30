@@ -226,9 +226,11 @@ func get_population_build_lock_reason(type_id: String) -> String:
 	return ""
 
 func can_build_another_factory() -> bool:
-	return factory_count < LevelProgression.get_factory_limit_for_level(GameManager.level)
+	return PlayerAccountManager.is_admin or factory_count < LevelProgression.get_factory_limit_for_level(GameManager.level)
 
 func can_build_factory_type(type_id: String) -> bool:
+	if PlayerAccountManager.is_admin:
+		return building_types.has(type_id)
 	if not building_types.has(type_id):
 		return false
 	var definition: Dictionary = building_types[type_id]
@@ -240,6 +242,8 @@ func get_factory_type_population_requirement(type_id: String) -> int:
 	return int(building_types.get(type_id, {}).get("population_required", 0))
 
 func get_factory_build_lock_reason(type_id: String) -> String:
+	if PlayerAccountManager.is_admin:
+		return "" if building_types.has(type_id) else "Unknown factory type."
 	if not building_types.has(type_id):
 		return "Unknown factory type."
 	var definition: Dictionary = building_types[type_id]
@@ -265,7 +269,7 @@ func get_available_buildings(category: String = "") -> Array:
 		var definition: Dictionary = building_types[key]
 		if bool(definition.get("legacy_only", false)):
 			continue
-		if int(definition.get("level", 1)) <= GameManager.level and (category == "" or definition.get("category", "") == category):
+		if (PlayerAccountManager.is_admin or int(definition.get("level", 1)) <= GameManager.level) and (category == "" or definition.get("category", "") == category):
 			# Keep factory tiers visible while locked; eligibility is shown separately.
 			result.append(key)
 	return result
