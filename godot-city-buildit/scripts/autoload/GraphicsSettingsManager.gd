@@ -85,6 +85,8 @@ func _on_node_added(node: Node) -> void:
 
 
 func _process(delta: float) -> void:
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_force_full_3d_scale') === '1'")):
+		return
 	if quality != "low" or delta <= 0.0:
 		return
 	_adaptive_sample_elapsed += delta
@@ -141,6 +143,9 @@ func _apply_quality() -> void:
 	var preset := get_quality_preset(quality)
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	viewport.scaling_3d_scale = float(preset.get("scale", 0.62))
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_force_full_3d_scale') === '1'")):
+		viewport.scaling_3d_scale = 1.0
+		print("[GraphicsSettingsAudit] Forced full 3D render scale for isolated WebGL diagnosis.")
 	viewport.msaa_3d = int(preset.get("msaa", Viewport.MSAA_DISABLED))
 	Engine.max_fps = 60
 	_adaptive_sample_elapsed = 0.0
