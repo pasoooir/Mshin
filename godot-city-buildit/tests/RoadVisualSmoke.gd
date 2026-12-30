@@ -603,8 +603,8 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Airport and NASA campus must both contain moving pedestrian crowds.")
 		await _finish(1, scene, road_system)
 		return
-	if landmark_district.find_children("SalutingSoldier_*", "Node3D", true, false).size() != 3:
-		push_error("[RoadVisualSmoke] Military parade ground must contain three saluting soldiers.")
+	if landmark_district.find_children("SalutingSoldier_*", "Node3D", true, false).size() != 5:
+		push_error("[RoadVisualSmoke] Military parade ground must contain five saluting soldiers.")
 		await _finish(1, scene, road_system)
 		return
 	var aircraft_nodes := landmark_district.find_children("*", "Node3D", true, false)
