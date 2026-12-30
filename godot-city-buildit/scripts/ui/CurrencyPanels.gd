@@ -412,7 +412,7 @@ func _speed_up_component_slot(component: ProductionComponent, slot_index: int) -
 
 
 func _add_expansion_item_shop() -> void:
-	if GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
+	if not PlayerAccountManager.is_admin and GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
 		_content.add_child(_notice("LAND EXPANSION LOCKED", "Reach Mayor Level 10 to unlock dozer parts and expand city plots."))
 		var requirements_button := Button.new()
 		requirements_button.name = "LandExpansionItemsRequirements"
