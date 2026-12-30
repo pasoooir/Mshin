@@ -260,7 +260,7 @@ func start_factory(item_id: String, slot_index: int, auto_chain_id: String = "")
 	# maximum Trade Depot sale value. Validate and debit only after every other
 	# rejection condition has passed, then occupy the slot in the same call.
 	var order_cost := ProductionManager.get_factory_order_cost(item_id)
-	if order_cost < 0 or EconomyManager.simoleons < order_cost:
+	if order_cost < 0 or (not PlayerAccountManager.is_admin and EconomyManager.simoleons < order_cost):
 		return false
 	if not EconomyManager.spend_simoleons(order_cost, {
 			"source": "factory_order",
