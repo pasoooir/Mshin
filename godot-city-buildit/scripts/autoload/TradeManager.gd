@@ -1,5 +1,9 @@
 extends Node
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and bool(account_manager.get("is_admin"))
+
 signal trade_completed(item_id: String, amount: int, earned: int)
 signal order_completed(reward: int)
 signal trade_state_changed
@@ -252,13 +256,13 @@ func _process(_delta: float) -> void:
 		trade_state_changed.emit()
 
 func is_trade_eligible_item(item_id: String) -> bool:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return ProductionManager.raw_materials.has(item_id) or ProductionManager.crafted_items.has(item_id) or LandExpansionManager.EXPANSION_ITEM_IDS.has(item_id)
 	if LandExpansionManager.EXPANSION_ITEM_IDS.has(item_id):
-		return PlayerAccountManager.is_admin or GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL
+		return _is_admin_session() or GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL
 	if ProductionManager.raw_materials.has(item_id):
 		var raw_definition: Dictionary = ProductionManager.raw_materials[item_id]
-		return (PlayerAccountManager.is_admin or int(raw_definition.get("level", 1)) <= GameManager.level) and ProductionManager.get_item_value(item_id) > 0
+		return (_is_admin_session() or int(raw_definition.get("level", 1)) <= GameManager.level) and ProductionManager.get_item_value(item_id) > 0
 	if ProductionManager.crafted_items.has(item_id):
 		return ProductionManager.is_item_unlock_available(item_id) and ProductionManager.get_item_value(item_id) > 0
 	return false
