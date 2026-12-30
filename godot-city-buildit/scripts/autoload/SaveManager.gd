@@ -607,7 +607,7 @@ func load_game() -> bool:
 		"population": GameManager.population,
 		"happiness": GameManager.happiness,
 		"buildings": BuildManager.buildings.size(),
-		"roads": road_system.roads.size() if is_instance_valid(road_system) else 0
+		"roads": (get_tree().current_scene.get_node_or_null("World/RoadSystem").roads.size() if is_instance_valid(get_tree().current_scene) and is_instance_valid(get_tree().current_scene.get_node_or_null("World/RoadSystem")) else 0)
 	})
 	load_completed.emit(true)
 	return true
