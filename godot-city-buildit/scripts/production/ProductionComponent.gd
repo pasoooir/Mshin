@@ -1,11 +1,18 @@
 extends Node
 class_name ProductionComponent
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and account_manager.get("is_admin") == true
+
 signal slots_changed
 signal item_collected(item_id: String)
 
 const MIN_STORE_QUEUE_SLOTS: int = 2
 const MAX_STORE_QUEUE_SLOTS: int = 11
+
+func _max_store_queue_slots() -> int:
+	return 2147483647 if _is_admin_session() else MAX_STORE_QUEUE_SLOTS
 
 @export var slot_count: int = 1
 @export var is_factory: bool = false
@@ -24,7 +31,7 @@ func _emit_slots_changed() -> void:
 
 func _ready() -> void:
 	if not is_factory:
-		slot_count = clampi(maxi(slot_count, MIN_STORE_QUEUE_SLOTS), MIN_STORE_QUEUE_SLOTS, MAX_STORE_QUEUE_SLOTS)
+		slot_count = clampi(maxi(slot_count, MIN_STORE_QUEUE_SLOTS), MIN_STORE_QUEUE_SLOTS, _max_store_queue_slots())
 	_ensure_slots()
 	add_to_group("production_components")
 
@@ -67,7 +74,7 @@ func _process(_delta: float) -> void:
 func _ensure_slots() -> void:
 	var target_count := maxi(1, slot_count)
 	if not is_factory:
-		target_count = clampi(maxi(target_count, MIN_STORE_QUEUE_SLOTS), MIN_STORE_QUEUE_SLOTS, MAX_STORE_QUEUE_SLOTS)
+		target_count = clampi(maxi(target_count, MIN_STORE_QUEUE_SLOTS), MIN_STORE_QUEUE_SLOTS, _max_store_queue_slots())
 		slot_count = target_count
 	while slots.size() < target_count:
 		slots.append({})
@@ -88,8 +95,10 @@ func get_item_production_time(item_id: String) -> float:
 	return ProductionManager.get_production_time(item_id, 0 if is_factory else store_star_level)
 
 func get_next_store_queue_slot_cost() -> int:
+	if _is_admin_session():
+		return 1
 	_ensure_slots()
-	if is_factory or slot_count >= MAX_STORE_QUEUE_SLOTS:
+	if is_factory or (not _is_admin_session() and slot_count >= MAX_STORE_QUEUE_SLOTS):
 		return 0
 	var next_slot := slot_count + 1
 	var costs: Array = []
@@ -111,7 +120,7 @@ func upgrade_store_star() -> bool:
 	if is_factory:
 		return false
 	var offer := ProductionManager.get_store_star_offer(shop_id, store_star_level)
-	if offer.is_empty() or GameManager.level < int(offer.get("level", 999)):
+	if offer.is_empty() or (not _is_admin_session() and GameManager.level < int(offer.get("level", 999))):
 		return false
 	var cost := int(offer.get("cost", 0))
 	if not EconomyManager.spend_simoleons(cost):
@@ -124,7 +133,7 @@ func upgrade_store_star() -> bool:
 # SimCash costs sourced/configured by the UI/catalog instead of inventing prices.
 func purchase_store_queue_slot(simcash_cost: int) -> bool:
 	_ensure_slots()
-	if is_factory or slot_count >= MAX_STORE_QUEUE_SLOTS or simcash_cost <= 0:
+	if is_factory or (not _is_admin_session() and slot_count >= MAX_STORE_QUEUE_SLOTS) or simcash_cost <= 0:
 		return false
 	if not EconomyManager.spend_sim_cash(simcash_cost):
 		return false
@@ -134,6 +143,8 @@ func purchase_store_queue_slot(simcash_cost: int) -> bool:
 	return true
 
 func _owner_has_road_access() -> bool:
+	if _is_admin_session():
+		return true
 	# Standalone components are used by isolated catalog tests. In-game
 	# production components always use the same operational gate as the HUD:
 	# factories and commercial stores require Gateway-connected road access,
@@ -160,6 +171,17 @@ func refresh_slots() -> void:
 		if changed:
 			_emit_slots_changed()
 		return
+	# Verified administrators bypass production timers; products become ready immediately.
+	if _is_admin_session():
+		for index in range(slots.size()):
+			var admin_slot: Dictionary = slots[index]
+			if admin_slot.is_empty() or bool(admin_slot.get("ready", false)):
+				continue
+			if int(admin_slot.get("finish_unix", 0)) > 0:
+				admin_slot["finish_unix"] = now
+				admin_slot.erase("paused_at_unix")
+				slots[index] = admin_slot
+				changed = true
 	# Preserve the remaining production time while a road connection is lost.
 	for index in range(slots.size()):
 		var resumed_slot: Dictionary = slots[index]
@@ -243,13 +265,13 @@ func start_factory(item_id: String, slot_index: int, auto_chain_id: String = "")
 	if not ProductionManager.get_factory_material_ids(factory_type).has(item_id) or not ProductionManager.raw_materials.has(item_id):
 		return false
 	var definition: Dictionary = ProductionManager.raw_materials[item_id]
-	if int(definition.get("level", 1)) > GameManager.level:
+	if not _is_admin_session() and int(definition.get("level", 1)) > GameManager.level:
 		return false
 	# Mshin factory order fee is a separate balancing rule, not the catalog's
 	# maximum Trade Depot sale value. Validate and debit only after every other
 	# rejection condition has passed, then occupy the slot in the same call.
 	var order_cost := ProductionManager.get_factory_order_cost(item_id)
-	if order_cost < 0 or EconomyManager.simoleons < order_cost:
+	if order_cost < 0 or (not _is_admin_session() and EconomyManager.simoleons < order_cost):
 		return false
 	if not EconomyManager.spend_simoleons(order_cost, {
 			"source": "factory_order",
@@ -281,9 +303,9 @@ func start_craft(recipe_id: String, slot_index: int) -> bool:
 	var recipe := ProductionManager.get_recipe(recipe_id)
 	if recipe.is_empty() or str(recipe.get("store", "")) != shop_id:
 		return false
-	if not ProductionManager.get_recipe_lock_reason(recipe_id, store_star_level).is_empty():
+	if not _is_admin_session() and not ProductionManager.get_recipe_lock_reason(recipe_id, store_star_level).is_empty():
 		return false
-	if not ProductionManager.are_recipe_inputs_unlocked(recipe):
+	if not _is_admin_session() and not ProductionManager.are_recipe_inputs_unlocked(recipe):
 		return false
 	var inputs: Dictionary = recipe.get("inputs", {})
 	# Validate and deduct the complete input set atomically when the order is
@@ -366,7 +388,7 @@ func from_save_array(saved_slots: Array) -> void:
 	# Store capacity is inferred from the saved slot array so purchased slots
 	# and their in-flight/ready products survive save/load.
 	if not is_factory:
-		slot_count = clampi(maxi(saved_slots.size(), MIN_STORE_QUEUE_SLOTS), MIN_STORE_QUEUE_SLOTS, MAX_STORE_QUEUE_SLOTS)
+		slot_count = clampi(maxi(saved_slots.size(), MIN_STORE_QUEUE_SLOTS), MIN_STORE_QUEUE_SLOTS, _max_store_queue_slots())
 	_ensure_slots()
 	_queue_sequence_counter = 0
 	for index in range(slots.size()):

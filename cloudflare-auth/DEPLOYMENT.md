@@ -22,10 +22,12 @@ From `cloudflare-auth/`, set the secrets using Wrangler (or the Worker Settings 
 ```sh
 npx wrangler secret put AUTH_TOKEN_SECRET
 npx wrangler secret put GITHUB_JSON_TOKEN
+npx wrangler secret put ADMIN_EMAIL
 ```
 
 - `AUTH_TOKEN_SECRET`: a new random secret of at least 32 characters. Keep it only as a Worker secret.
 - `GITHUB_JSON_TOKEN`: the existing Fine-grained token, restricted to `pasoooir/mshin-player-data`, with Contents read/write. Never put it in GitHub Pages, Godot, source files, or chat.
+- `ADMIN_EMAIL`: the exact email address allowed to receive the administrator role. The Worker compares it only with the email claim in a cryptographically verified Google ID token when `email_verified` is true. It is a Worker secret, not a GitHub Actions secret or a public repository value. The administrator role is embedded in the signed Mshin session token; client-supplied role fields are ignored.
 - `GOOGLE_CLIENT_ID`: the public Google Web OAuth Client ID. It is already configured in `wrangler.toml` and must remain identical to `mshin/account/google_client_id` in `godot-city-buildit/project.godot`; it is not a secret.
 - Keep `GAME_ORIGIN=https://pasoooir.github.io`.
 

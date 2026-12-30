@@ -1,5 +1,9 @@
 extends Node
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and account_manager.get("is_admin") == true
+
 signal epic_state_changed
 
 const DEPARTMENT_UNLOCK_LEVEL := 16
@@ -23,7 +27,7 @@ func _process(_delta: float) -> void:
 		epic_state_changed.emit()
 
 func has_department() -> bool:
-	if GameManager.level < DEPARTMENT_UNLOCK_LEVEL:
+	if not _is_admin_session() and GameManager.level < DEPARTMENT_UNLOCK_LEVEL:
 		return false
 	for building in BuildManager.buildings.values():
 		if is_instance_valid(building) and str(building.get("building_type")) == "epic_projects_department" and str(building.get("status")) == "completed":
@@ -48,15 +52,15 @@ func get_start_block_reason(building: Node3D) -> String:
 		return "Epic Projects require a completed residential building."
 	if bool(building.get("is_epic_building")):
 		return "This home is already an Epic Building."
-	if int(building.get("upgrade_stage")) < 6:
+	if not _is_admin_session() and int(building.get("upgrade_stage")) < 6:
 		return "Upgrade this home to Level 6 first."
-	if GameManager.level < PROJECT_UNLOCK_LEVEL:
+	if not _is_admin_session() and GameManager.level < PROJECT_UNLOCK_LEVEL:
 		return "Epic Projects unlock at Mayor Level 24."
-	if not has_department():
+	if not _is_admin_session() and not has_department():
 		return "Build the Department of Epic Projects (unlocks at Level 16)."
-	if not active_project.is_empty():
+	if not _is_admin_session() and not active_project.is_empty():
 		return "Only one Epic Project can run at a time."
-	if _get_specialization_buildings().is_empty():
+	if not _is_admin_session() and _get_specialization_buildings().is_empty():
 		return "Build and complete a specialization building, such as a Small Park."
 	return ""
 
@@ -71,7 +75,7 @@ func start_project(building_id: String) -> bool:
 	active_project = {
 		"building_id": building_id,
 		"started_unix": now,
-		"deadline_unix": now + PROJECT_DURATION_SECONDS,
+		"deadline_unix": now if _is_admin_session() else now + PROJECT_DURATION_SECONDS,
 		"finished_unix": 0,
 		"points": 0,
 		"tier": "none",
@@ -95,10 +99,10 @@ func _generate_tasks() -> void:
 func _create_task(building_id: String) -> Dictionary:
 	var item_pool: Array[String] = []
 	for item_id in ProductionManager.raw_materials.keys():
-		if int(ProductionManager.raw_materials[item_id].get("level", 1)) <= GameManager.level:
+		if _is_admin_session() or int(ProductionManager.raw_materials[item_id].get("level", 1)) <= GameManager.level:
 			item_pool.append(str(item_id))
 	for item_id in ProductionManager.crafted_items.keys():
-		if int(ProductionManager.crafted_items[item_id].get("level", 1)) <= GameManager.level:
+		if _is_admin_session() or int(ProductionManager.crafted_items[item_id].get("level", 1)) <= GameManager.level:
 			item_pool.append(str(item_id))
 	if item_pool.is_empty():
 		item_pool.append("metal")

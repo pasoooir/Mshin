@@ -1,5 +1,9 @@
 extends Node
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and account_manager.get("is_admin") == true
+
 signal land_changed
 signal tile_expanded(tile: Vector2i)
 
@@ -199,7 +203,7 @@ func get_tile_state(tile: Vector2i) -> String:
 		return "owned"
 	if not _is_adjacent_to_owned(tile):
 		return "locked"
-	if GameManager.level < MIN_EXPANSION_LEVEL:
+	if not _is_admin_session() and GameManager.level < MIN_EXPANSION_LEVEL:
 		return "level_locked"
 	return "available"
 
@@ -224,10 +228,10 @@ func get_tile_error(tile: Vector2i) -> String:
 		return "This land is already part of your city."
 	if not _is_adjacent_to_owned(tile):
 		return "Expand adjacent land first. New plots must connect to your current city limits."
-	if GameManager.level < MIN_EXPANSION_LEVEL:
+	if not _is_admin_session() and GameManager.level < MIN_EXPANSION_LEVEL:
 		return "Reach Mayor Level %d to expand your city." % MIN_EXPANSION_LEVEL
 	var cost := get_tile_cost(tile)
-	if not StorageManager.has_items(cost):
+	if not _is_admin_session() and not StorageManager.has_items(cost):
 		var missing: Array[String] = []
 		for item_id in EXPANSION_ITEM_IDS:
 			var needed := int(cost[item_id])

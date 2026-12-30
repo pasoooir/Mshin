@@ -1,5 +1,9 @@
 extends Node
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and account_manager.get("is_admin") == true
+
 signal power_changed(total: int, demand: int)
 signal water_changed(total: int, demand: int)
 signal sewage_changed(total: int, demand: int)
@@ -91,9 +95,9 @@ func get_building_utility_demand(building: Node3D, utility_key: String) -> int:
 	# Sewage and solid-waste systems unlock later in the mayor progression.
 	# Before those systems are available, early-game production is not silently
 	# hard-locked by infrastructure the player cannot yet build.
-	if utility_key == "sewage" and GameManager.level < CityRules.SEWAGE_UNLOCK_LEVEL:
+	if not _is_admin_session() and utility_key == "sewage" and GameManager.level < CityRules.SEWAGE_UNLOCK_LEVEL:
 		return 0
-	if utility_key == "waste" and GameManager.level < CityRules.WASTE_UNLOCK_LEVEL:
+	if not _is_admin_session() and utility_key == "waste" and GameManager.level < CityRules.WASTE_UNLOCK_LEVEL:
 		return 0
 	var override_key := "operating_%s_demand" % utility_key
 	if definition.has(override_key):
@@ -125,6 +129,8 @@ func requires_operational_workforce(building: Node3D) -> bool:
 	return is_instance_valid(building) and get_building_worker_demand(building) > 0 and not get_building_operating_profile(building).is_empty()
 
 func is_workforce_served(building: Node3D) -> bool:
+	if _is_admin_session():
+		return is_instance_valid(building)
 	if not is_instance_valid(building):
 		return false
 	if not requires_operational_workforce(building):
@@ -225,6 +231,8 @@ func _has_gateway_road_access(building: Node3D) -> bool:
 	return BuildManager.has_building_road_access(building)
 
 func is_building_served(building: Node3D) -> bool:
+	if _is_admin_session():
+		return is_instance_valid(building)
 	if not is_instance_valid(building):
 		return false
 	var power_demand := get_building_utility_demand(building, "power")
@@ -234,10 +242,10 @@ func is_building_served(building: Node3D) -> bool:
 	return power_ok and water_ok
 
 func is_sewage_served(building: Node3D) -> bool:
-	return is_instance_valid(building) and (not requires_operational_sewage(building) or sewage_served_ids.has(building.building_id))
+	return _is_admin_session() or (is_instance_valid(building) and (not requires_operational_sewage(building) or sewage_served_ids.has(building.building_id)))
 
 func is_waste_served(building: Node3D) -> bool:
-	return is_instance_valid(building) and (not requires_operational_waste(building) or waste_served_ids.has(building.building_id))
+	return _is_admin_session() or (is_instance_valid(building) and (not requires_operational_waste(building) or waste_served_ids.has(building.building_id)))
 
 func is_building_services_served(building: Node3D) -> bool:
 	if not is_instance_valid(building) or not is_building_served(building):
@@ -247,6 +255,8 @@ func is_building_services_served(building: Node3D) -> bool:
 	return true
 
 func is_home_served_by_group(home: Node3D, service_group: String) -> bool:
+	if _is_admin_session():
+		return is_instance_valid(home)
 	if not is_instance_valid(home):
 		return false
 	match service_group:

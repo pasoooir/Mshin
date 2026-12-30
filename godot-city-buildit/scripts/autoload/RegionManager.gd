@@ -1,5 +1,9 @@
 extends Node
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and account_manager.get("is_admin") == true
+
 signal region_changed(region_id: String)
 signal region_state_changed
 
@@ -27,7 +31,7 @@ func _refresh_unlocks() -> void:
 	var changed := false
 	for region in REGION_DEFINITIONS:
 		var region_id := str(region.get("id", ""))
-		if GameManager.level >= int(region.get("unlock_level", 1)) and region_id not in unlocked_regions:
+		if (_is_admin_session() or GameManager.level >= int(region.get("unlock_level", 1))) and region_id not in unlocked_regions:
 			unlocked_regions.append(region_id)
 			changed = true
 	if changed:
@@ -46,7 +50,7 @@ func get_region_list() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for region in REGION_DEFINITIONS:
 		var entry: Dictionary = region.duplicate(true)
-		entry["unlocked"] = str(region.get("id", "")) in unlocked_regions
+		entry["unlocked"] = _is_admin_session() or str(region.get("id", "")) in unlocked_regions
 		entry["active"] = str(region.get("id", "")) == active_region_id
 		entry["population"] = GameManager.population if str(region.get("id", "")) == active_region_id else _population_from_snapshot(region_states.get(str(region.get("id", "")), {}))
 		result.append(entry)
@@ -68,7 +72,7 @@ func store_active_region_snapshot(snapshot: Dictionary) -> void:
 	region_states[active_region_id] = snapshot.duplicate(true)
 
 func switch_region(region_id: String, persist_after_switch: bool = true) -> bool:
-	if region_id == active_region_id or region_id not in unlocked_regions or get_region_definition(region_id).is_empty():
+	if region_id == active_region_id or (not _is_admin_session() and region_id not in unlocked_regions) or get_region_definition(region_id).is_empty():
 		return false
 	var previous_region := active_region_id
 	var current_snapshot := SaveManager.capture_region_snapshot()

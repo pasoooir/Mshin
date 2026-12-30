@@ -10,6 +10,7 @@ signal city_name_registration_feedback(message: String, success: bool)
 signal city_name_updated(city_name: String)
 
 var player_id: int = 0
+var is_admin: bool = false
 var access_token: String = ""
 var profile_revision: int = 0
 var identity_label: String = ""
@@ -529,6 +530,7 @@ func _activate_session(data: Dictionary, label: String) -> void:
 		_pending_game_state.clear()
 	player_id = new_id
 	access_token = new_token
+	is_admin = data.get("is_admin", false) == true and str(data.get("role", "")) == "admin"
 	identity_label = label
 	_apply_player_scope()
 	session_changed.emit(player_id, true)
@@ -733,6 +735,7 @@ func _clear_session_state() -> void:
 	google_display_name = ""
 	player_id = 0
 	access_token = ""
+	is_admin = false
 	profile_revision = 0
 	identity_label = ""
 	_pending_game_state.clear()

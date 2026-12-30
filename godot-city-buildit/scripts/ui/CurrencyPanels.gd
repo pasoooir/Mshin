@@ -1,4 +1,8 @@
 extends Control
+
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and account_manager.get("is_admin") == true
 ## Distinct SimCash-to-Simoleons exchange and SimCash store overlays.
 const Icons = preload("res://scripts/ui/Icons.gd")
 const CONVERSION_OPTIONS := [5, 10, 25, 50]
@@ -328,7 +332,7 @@ func _buy_global_trade_offer(offer_index: int) -> void:
 	if bool(offer.get("sold", false)):
 		_show_currency_advisor(item_name, "This Global Trade offer has already been sold.", "Refresh the market for another offer.")
 		return
-	if EconomyManager.simoleons < price:
+	if EconomyManager.simoleons < price and not _is_admin_session():
 		_show_currency_advisor(item_name, "This offer costs §%s; your current balance is §%s." % [_fmt(price), _fmt(EconomyManager.simoleons)], "Earn or collect more Simoleons, then tap BUY again.")
 		return
 	if StorageManager.get_free() < amount:
@@ -412,7 +416,7 @@ func _speed_up_component_slot(component: ProductionComponent, slot_index: int) -
 
 
 func _add_expansion_item_shop() -> void:
-	if GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
+	if GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL and not _is_admin_session():
 		_content.add_child(_notice("LAND EXPANSION LOCKED", "Reach Mayor Level 10 to unlock dozer parts and expand city plots."))
 		var requirements_button := Button.new()
 		requirements_button.name = "LandExpansionItemsRequirements"
@@ -429,11 +433,11 @@ func _add_expansion_item_shop() -> void:
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_child(_label(str(definition.get("name", item_id)), 14, Color.WHITE))
-		info.add_child(_label("Owned: %d · 24 SimCash each" % StorageManager.get_count(item_id), 11, Color("#B8D5E5")))
+		info.add_child(_label("Owned: %d · %s" % [StorageManager.get_count(item_id), "FREE · ADMIN" if _is_admin_session() else "24 SimCash each"], 11, Color("#B8D5E5")))
 		row.add_child(info)
 		var buy := Button.new()
 		buy.name = "BuyExpansionItem_%s" % item_id
-		buy.text = "BUY · 24"
+		buy.text = "ADMIN · FREE" if _is_admin_session() else "BUY · 24"
 		buy.custom_minimum_size = Vector2(100, 48) * _scale
 		buy.disabled = false
 		buy.add_theme_stylebox_override("normal", _button_style(Color("#277C9B")))
@@ -443,10 +447,10 @@ func _add_expansion_item_shop() -> void:
 
 func _buy_expansion_item(item_id: String) -> void:
 	var item_name := str(LandExpansionManager.get_expansion_item_definition(item_id).get("name", item_id))
-	if GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
+	if not _is_admin_session() and GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
 		_show_currency_advisor(item_name, "This item unlocks at Mayor Level %d; your current Level is %d." % [LandExpansionManager.MIN_EXPANSION_LEVEL, GameManager.level], "Earn XP to reach Mayor Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL)
 		return
-	if EconomyManager.sim_cash < 24:
+	if EconomyManager.sim_cash < 24 and not _is_admin_session():
 		_show_currency_advisor(item_name, "This item costs 24 SimCash; your current balance is %d." % EconomyManager.sim_cash, "Earn or obtain at least 24 SimCash, then tap BUY again.")
 		return
 	if StorageManager.get_free() < 1:
@@ -467,11 +471,11 @@ func _add_store_slot_expansions() -> void:
 			continue
 		var component: ProductionComponent = building.production_component
 		var cost := component.get_next_store_queue_slot_cost()
-		if cost <= 0:
+		if cost <= 0 and not _is_admin_session():
 			continue
 		found = true
 		var button := Button.new()
-		button.text = "%s · Add slot %d · %d SimCash" % [str(building.definition.get("name", building.building_type)), component.get_slot_count() + 1, cost]
+		button.text = "%s · Add slot %d · %s" % [str(building.definition.get("name", building.building_type)), component.get_slot_count() + 1, "FREE · ADMIN" if _is_admin_session() else "%d SimCash" % cost]
 		button.custom_minimum_size.y = 42 * _scale
 		button.add_theme_stylebox_override("normal", _button_style(Color("#277C9B")))
 		button.pressed.connect(_purchase_store_slot.bind(component, cost))
@@ -483,13 +487,13 @@ func _purchase_store_slot(component: ProductionComponent, cost: int) -> void:
 	if not is_instance_valid(component):
 		_show_currency_advisor("Commercial queue", "The selected store is no longer available.", "Return to the city and reopen the store queue.")
 		return
-	if component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS:
+	if not _is_admin_session() and component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS:
 		_show_currency_advisor("Commercial queue", "This store already has the maximum %d queue slots." % ProductionComponent.MAX_STORE_QUEUE_SLOTS, "Collect finished products or use the existing queue slots.")
 		return
-	if cost <= 0:
+	if cost <= 0 and not _is_admin_session():
 		_show_currency_advisor("Commercial queue", "A verified SimCash price is not configured for another queue slot.", "Do not spend currency until the store queue price is verified.")
 		return
-	if EconomyManager.sim_cash < cost:
+	if not _is_admin_session() and EconomyManager.sim_cash < cost:
 		_show_currency_advisor("Commercial queue", "This queue slot costs %d SimCash; your current balance is %d." % [cost, EconomyManager.sim_cash], "Earn or obtain more SimCash, then tap the queue expansion again.")
 		return
 	if not component.purchase_store_queue_slot(cost):

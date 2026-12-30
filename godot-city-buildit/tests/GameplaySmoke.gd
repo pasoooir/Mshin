@@ -109,6 +109,7 @@ func _ready() -> void:
 	_test_residential_six_stage_visual_growth()
 	_test_public_object_catalog_and_architecture()
 	await _test_each_store_direct_production()
+	_test_verified_admin_gameplay_privileges()
 	call_deferred("_run_gameplay_test")
 
 
@@ -1063,7 +1064,7 @@ func _test_first_run_road_tutorial_contract() -> void:
 	_check(tutorial_source.contains("_advance_completed_steps(false)") and tutorial_source.contains("func _advance_completed_steps(persist_city: bool = true) -> void:"), "First-run tutorial initialization must not write a city save before GameBootstrap restores account and preference state.")
 	var build_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
 	_check(build_manager_source.contains("func is_initial_road_required() -> bool") and build_manager_source.contains("Build and confirm your first road from the highway entrance"), "Building catalog selection must explain and enforce the first-road prerequisite.")
-	_check(build_manager_source.contains("if not allow_reserved_restore and is_initial_road_required()"), "New building placement must be blocked until the first road is committed, while save restoration remains supported.")
+	_check(build_manager_source.contains("if not _is_admin_session() and not allow_reserved_restore and is_initial_road_required()"), "New building placement must be blocked until the first road is committed, while save restoration remains supported.")
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	_check(road_source.contains("const STARTER_ACCESS_LAST_X: int = -23") and road_source.contains("_starter_access_last_x = STARTER_ACCESS_LAST_X if short_for_onboarding else 1") and FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd").contains("road_system.seed_starter_access(true)") and road_source.contains("func has_player_built_roads() -> bool:"), "A fresh city must receive exactly one short in-city starter tile beyond the permanent highway crossing.")
 	_check(tutorial_source.contains("road_system.has_player_built_roads()"), "Saved player roads must still be recognized after reducing the seeded Gateway corridor.")
@@ -9029,6 +9030,37 @@ func _test_professional_drag_preview_contract() -> void:
 	_check(building_source.contains("func set_move_preview(active: bool, valid: bool)") and building_source.contains("FootprintFill") and building_source.contains("FootprintCorner") and building_source.contains("_move_preview_tween"), "Moving existing buildings must use the same refined ground footprint and lift animation.")
 	_check(input_source.contains("ghost.call(\"set_placement_valid\", false)") and input_source.contains("BuildManager.can_place_at_world(origin)") and input_source.contains("play_placement_confirmation"), "CityInput must reject off-map green states and use the authoritative BuildManager validation before confirming placement.")
 	print("[GameplaySmokeTrace] PASS _test_professional_drag_preview_contract")
+
+
+func _test_verified_admin_gameplay_privileges() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_verified_admin_gameplay_privileges")
+	var previous_admin: bool = PlayerAccountManager.is_admin
+	var previous_simoleons: int = EconomyManager.simoleons
+	var previous_sim_cash: int = EconomyManager.sim_cash
+	var previous_keys: int = EconomyManager.golden_keys
+	var previous_storage: Dictionary = StorageManager.to_save_dict()
+	PlayerAccountManager.is_admin = true
+	_check(BuildManager.get_building_selection_blocker("residential_1").is_empty(), "Verified admin must bypass building progression, population, material and currency blockers.")
+	_check(not BuildManager.get_available_buildings().is_empty(), "Verified admin must see the full non-legacy building catalog.")
+	_check(LevelProgression.get_factory_limit_for_level(1) >= 2147483647, "Verified admin must bypass factory-count limits.")
+	_check(LevelProgression.is_feature_unlocked("admin_test_feature"), "Verified admin must bypass feature unlock levels.")
+	_check(EconomyManager.can_afford(2147483647), "Verified admin must bypass Simoleon affordability checks.")
+	_check(EconomyManager.spend_simoleons(2147483647) and EconomyManager.simoleons == previous_simoleons, "Verified admin purchases must not consume Simoleons.")
+	_check(EconomyManager.spend_sim_cash(2147483647) and EconomyManager.sim_cash == previous_sim_cash, "Verified admin purchases must not consume SimCash.")
+	_check(EconomyManager.spend_keys(2147483647) and EconomyManager.golden_keys == previous_keys, "Verified admin purchases must not consume Golden Keys.")
+	var stock_before := StorageManager.get_all_items()
+	_check(StorageManager.get_free() >= 2147483647 and StorageManager.has_items({"metal": 2147483647}), "Verified admin must bypass warehouse capacity and material requirements.")
+	_check(StorageManager.remove_items({"metal": 2147483647}) and StorageManager.get_all_items() == stock_before, "Verified admin material bypass must preserve the player's actual inventory.")
+	var all_regions_unlocked := true
+	for region in RegionManager.get_region_list():
+		all_regions_unlocked = all_regions_unlocked and bool(region.get("unlocked", false))
+	_check(all_regions_unlocked, "Verified admin must unlock every region.")
+	_check(TradeManager.is_depot_operational() and TradeManager.is_global_trade_operational() and TradeManager.is_cargo_ship_operational(), "Verified admin must bypass trade facility and population gates.")
+	_check(TradeManager.can_list_for_sale("metal", 2147483647), "Verified admin must bypass market inventory and listing-slot limits.")
+	PlayerAccountManager.is_admin = previous_admin
+	StorageManager.from_save_dict(previous_storage)
+	_check(EconomyManager.simoleons == previous_simoleons and EconomyManager.sim_cash == previous_sim_cash and EconomyManager.golden_keys == previous_keys, "Admin privilege checks must not mutate any player currency.")
+	print("[GameplaySmokeTrace] PASS _test_verified_admin_gameplay_privileges")
 
 
 func _finish(exit_code: int = 0) -> void:

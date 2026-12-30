@@ -675,7 +675,7 @@ for region_id, home_id, factory_id, material_id, level in regional_catalog:
 for contract in [
     "func get_region_build_lock_reason(type_id: String) -> String:",
     "var region_reason := get_region_build_lock_reason(type_id)",
-    'if get_region_build_lock_reason(chosen) != "":',
+    'if not _is_admin_session() and (get_region_build_lock_reason(chosen) != "" or get_population_build_lock_reason(chosen) != ""):',
     "counts_toward_factory_limit",
 ]:
     if contract not in build_manager:

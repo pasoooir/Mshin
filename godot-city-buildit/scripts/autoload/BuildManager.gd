@@ -1,5 +1,9 @@
 extends Node
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and account_manager.get("is_admin") == true
+
 signal building_placed(building_data: Dictionary)
 signal building_removed(building_id: String)
 signal construction_started(building_id: String)
@@ -226,9 +230,11 @@ func get_population_build_lock_reason(type_id: String) -> String:
 	return ""
 
 func can_build_another_factory() -> bool:
-	return factory_count < LevelProgression.get_factory_limit_for_level(GameManager.level)
+	return _is_admin_session() or factory_count < LevelProgression.get_factory_limit_for_level(GameManager.level)
 
 func can_build_factory_type(type_id: String) -> bool:
+	if _is_admin_session():
+		return building_types.has(type_id)
 	if not building_types.has(type_id):
 		return false
 	var definition: Dictionary = building_types[type_id]
@@ -240,6 +246,8 @@ func get_factory_type_population_requirement(type_id: String) -> int:
 	return int(building_types.get(type_id, {}).get("population_required", 0))
 
 func get_factory_build_lock_reason(type_id: String) -> String:
+	if _is_admin_session():
+		return "" if building_types.has(type_id) else "Unknown factory type."
 	if not building_types.has(type_id):
 		return "Unknown factory type."
 	var definition: Dictionary = building_types[type_id]
@@ -265,7 +273,7 @@ func get_available_buildings(category: String = "") -> Array:
 		var definition: Dictionary = building_types[key]
 		if bool(definition.get("legacy_only", false)):
 			continue
-		if int(definition.get("level", 1)) <= GameManager.level and (category == "" or definition.get("category", "") == category):
+		if (_is_admin_session() or int(definition.get("level", 1)) <= GameManager.level) and (category == "" or definition.get("category", "") == category):
 			# Keep factory tiers visible while locked; eligibility is shown separately.
 			result.append(key)
 	return result
@@ -278,6 +286,8 @@ func is_initial_road_required() -> bool:
 func get_building_selection_blocker(type_id: String) -> Dictionary:
 	if not building_types.has(type_id):
 		return {"reason": "This building is not present in the current catalog.", "next_step": "Refresh the city catalog or report this missing building definition."}
+	if _is_admin_session():
+		return {}
 	if is_initial_road_required():
 		return {"reason": "Build and confirm your first road from the highway entrance before placing buildings.", "next_step": "Open Roads, choose Build Road, draw a connected route, then Confirm."}
 	var definition: Dictionary = building_types[type_id]
@@ -355,9 +365,9 @@ func is_world_footprint_clear(origin: Vector2, size: Vector2i, allow_reserved_re
 		return false
 	for cell in get_world_footprint_cells(origin, size):
 		if allow_reserved_restore:
-			if not LandExpansionManager.is_cell_unlocked(cell):
+			if not _is_admin_session() and not LandExpansionManager.is_cell_unlocked(cell):
 				return false
-		elif not LandExpansionManager.is_cell_buildable(cell):
+		elif not _is_admin_session() and not LandExpansionManager.is_cell_buildable(cell):
 			return false
 	for candidate in buildings.values():
 		if not is_instance_valid(candidate) or candidate == ignored_building:
@@ -383,21 +393,22 @@ func is_world_footprint_clear(origin: Vector2, size: Vector2i, allow_reserved_re
 
 
 func can_place_at_world(origin: Vector2, type_id: String = "", rotation_quarters: int = -1, allow_reserved_restore: bool = false) -> bool:
-	if not allow_reserved_restore and is_initial_road_required():
+	if not _is_admin_session() and not allow_reserved_restore and is_initial_road_required():
 		return false
 	var chosen: String = type_id if type_id != "" else selected_building_type
 	if chosen == "" or not building_types.has(chosen):
 		return false
 	var definition: Dictionary = building_types[chosen]
-	if int(definition.get("level", 1)) > GameManager.level:
+	if not _is_admin_session() and int(definition.get("level", 1)) > GameManager.level:
 		return false
-	if get_region_build_lock_reason(chosen) != "" or get_population_build_lock_reason(chosen) != "":
+	# Keep the standard progression contract explicit; verified admins bypass it.
+	if not _is_admin_session() and (get_region_build_lock_reason(chosen) != "" or get_population_build_lock_reason(chosen) != ""):
 		return false
-	if definition.get("category", "") == "industrial" and get_factory_build_lock_reason(chosen) != "":
+	if not _is_admin_session() and definition.get("category", "") == "industrial" and get_factory_build_lock_reason(chosen) != "":
 		return false
 	if not EconomyManager.can_afford(int(definition.get("cost", 0))):
 		return false
-	if not allow_reserved_restore and not get_construction_bom_lock_reason(chosen).is_empty():
+	if not _is_admin_session() and not allow_reserved_restore and not get_construction_bom_lock_reason(chosen).is_empty():
 		return false
 	var applied_rotation := rotation_quarters
 	if applied_rotation < 0:
@@ -406,7 +417,7 @@ func can_place_at_world(origin: Vector2, type_id: String = "", rotation_quarters
 	if not is_world_footprint_clear(origin, size, allow_reserved_restore, not allow_reserved_restore):
 		return false
 	if not allow_reserved_restore:
-		if not has_road_access_at_world(origin, size):
+		if not _is_admin_session() and not has_road_access_at_world(origin, size):
 			return false
 	return true
 
@@ -420,9 +431,9 @@ func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reser
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	for cell in get_footprint_cells(grid_pos, size):
 		if allow_reserved_restore:
-			if not LandExpansionManager.is_cell_unlocked(cell):
+			if not _is_admin_session() and not LandExpansionManager.is_cell_unlocked(cell):
 				return false
-		elif not LandExpansionManager.is_cell_buildable(cell):
+		elif not _is_admin_session() and not LandExpansionManager.is_cell_buildable(cell):
 			return false
 		if building_cells.has(cell):
 			var occupied = building_cells[cell]
@@ -450,6 +461,8 @@ func has_road_access_at_world(origin: Vector2, size: Vector2i) -> bool:
 ## Resolve a placed building's saved continuous footprint, falling back to its
 ## legacy grid position only when no valid world-space origin is available.
 func has_building_road_access(building: Node) -> bool:
+	if _is_admin_session():
+		return is_instance_valid(building)
 	if not is_instance_valid(building):
 		return false
 	var definition: Dictionary = building.get("definition")
@@ -529,6 +542,8 @@ func _has_road_access_from_probes(probes: Array[Dictionary]) -> bool:
 	return false
 
 func is_building_operational(building: Node) -> bool:
+	if _is_admin_session():
+		return is_instance_valid(building) and str(building.get("status")) == "completed"
 	if not is_instance_valid(building) or str(building.get("status")) != "completed":
 		return false
 	var definition: Dictionary = building.get("definition")
@@ -546,6 +561,8 @@ func is_building_operational(building: Node) -> bool:
 	return true
 
 func is_production_building_operational(building: Node) -> bool:
+	if _is_admin_session():
+		return is_instance_valid(building) and str(building.get("status")) == "completed"
 	if not is_instance_valid(building) or str(building.get("status")) != "completed":
 		return false
 	var definition: Dictionary = building.get("definition")
@@ -775,24 +792,24 @@ func get_non_residential_upgrade_lock_reason(type_id: String, current_stage: int
 	return "" if missing.is_empty() else "Missing upgrade materials: " + ", ".join(missing)
 
 func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: int = -1, allow_reserved_restore: bool = false, world_origin: Vector2 = Vector2(-1e20, -1e20)) -> bool:
-	if not allow_reserved_restore and is_initial_road_required():
+	if not _is_admin_session() and not allow_reserved_restore and is_initial_road_required():
 		return false
 	var chosen: String = type_id if type_id != "" else selected_building_type
 	if chosen == "" or not building_types.has(chosen):
 		return false
 	var definition: Dictionary = building_types[chosen]
-	if int(definition.get("level", 1)) > GameManager.level:
+	if not _is_admin_session() and int(definition.get("level", 1)) > GameManager.level:
 		return false
-	if get_region_build_lock_reason(chosen) != "":
+	if not _is_admin_session() and get_region_build_lock_reason(chosen) != "":
 		return false
-	if get_population_build_lock_reason(chosen) != "":
+	if not _is_admin_session() and get_population_build_lock_reason(chosen) != "":
 		return false
 	# Factory gates are checked before affordability and physical placement.
-	if definition.get("category", "") == "industrial" and get_factory_build_lock_reason(chosen) != "":
+	if not _is_admin_session() and definition.get("category", "") == "industrial" and get_factory_build_lock_reason(chosen) != "":
 		return false
 	if not EconomyManager.can_afford(int(definition.get("cost", 0))):
 		return false
-	if not allow_reserved_restore and not get_construction_bom_lock_reason(chosen).is_empty():
+	if not _is_admin_session() and not allow_reserved_restore and not get_construction_bom_lock_reason(chosen).is_empty():
 		return false
 	var applied_rotation := rotation_quarters
 	if applied_rotation < 0:
@@ -811,7 +828,7 @@ func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: i
 	# Legacy saves may contain buildings on the former highway reservation
 	# where no modern sidewalk was authored. Preserve those records on restore;
 	# new placement and moving still require a live connected pedestrian route.
-	if not allow_reserved_restore and not has_road_access(grid_pos, size):
+	if not _is_admin_session() and not allow_reserved_restore and not has_road_access(grid_pos, size):
 		return false
 	return true
 
@@ -987,6 +1004,8 @@ func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int =
 	if not can_place_at(grid_pos, chosen, applied_rotation, allow_reserved_restore, world_origin):
 		return false
 	var definition: Dictionary = building_types[chosen]
+	if _is_admin_session():
+		saved_status = "completed"
 	var cost: int = int(definition.get("cost", 0))
 	if cost > 0 and not EconomyManager.can_afford(cost):
 		return false
@@ -998,7 +1017,7 @@ func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int =
 	var building_node = BuildingScene.instantiate()
 	if building_node == null:
 		return false
-	var construction_bom := {} if allow_reserved_restore else get_construction_bom(chosen)
+	var construction_bom := {} if allow_reserved_restore or _is_admin_session() else get_construction_bom(chosen)
 	var construction_cost_batches: Dictionary = {}
 	if not construction_bom.is_empty():
 		var construction_removal: Dictionary = StorageManager.remove_items_with_cost_batches(construction_bom)

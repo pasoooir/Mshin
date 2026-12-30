@@ -1,5 +1,9 @@
 extends Node
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and account_manager.get("is_admin") == true
+
 signal storage_changed
 signal capacity_changed(new_capacity: int)
 signal storage_upgraded(new_capacity: int, previous_capacity: int)
@@ -68,6 +72,8 @@ func get_used_slots() -> int:
 	return get_used()
 
 func get_free() -> int:
+	if _is_admin_session():
+		return 2147483647
 	return maxi(0, capacity - get_used())
 
 func get_free_space() -> int:
@@ -91,6 +97,8 @@ func add_item_with_cost(item_id: String, amount: int, total_cost: int, cost_know
 	return true
 
 func remove_item(item_id: String, amount: int = 1) -> bool:
+	if _is_admin_session():
+		return amount > 0
 	if amount <= 0 or get_count(item_id) < amount:
 		return false
 	_consume_cost_batches({item_id: amount})
@@ -103,9 +111,11 @@ func remove_item(item_id: String, amount: int = 1) -> bool:
 	return true
 
 func has_item(item_id: String, amount: int = 1) -> bool:
-	return amount >= 0 and get_count(item_id) >= amount
+	return _is_admin_session() or (amount >= 0 and get_count(item_id) >= amount)
 
 func has_items(requirements: Dictionary) -> bool:
+	if _is_admin_session():
+		return true
 	for item_id in requirements:
 		var amount := int(requirements[item_id])
 		if str(item_id).is_empty() or amount <= 0 or get_count(str(item_id)) < amount:
@@ -113,6 +123,8 @@ func has_items(requirements: Dictionary) -> bool:
 	return true
 
 func remove_items(requirements: Dictionary) -> bool:
+	if _is_admin_session():
+		return not requirements.is_empty()
 	# Validate the complete transaction before mutating any inventory row.
 	if requirements.is_empty() or not has_items(requirements):
 		return false
@@ -128,6 +140,8 @@ func remove_items(requirements: Dictionary) -> bool:
 	return true
 
 func remove_items_with_cost_batches(requirements: Dictionary) -> Dictionary:
+	if _is_admin_session():
+		return {"success": not requirements.is_empty(), "cost_batches": {}}
 	if requirements.is_empty() or not has_items(requirements):
 		return {"success": false, "reason": "insufficient_inventory"}
 	var normalized: Dictionary = {}
@@ -266,6 +280,8 @@ func get_next_storage_upgrade_requirement() -> int:
 	return mini(required, 25)
 
 func can_upgrade_storage_with_items() -> bool:
+	if _is_admin_session():
+		return capacity < 2147483647
 	if GameManager.level < STORAGE_UNLOCK_LEVEL or capacity >= STORAGE_MAX_CAPACITY:
 		return false
 	var required := get_next_storage_upgrade_requirement()
@@ -275,7 +291,7 @@ func can_upgrade_storage_with_items() -> bool:
 	return true
 
 func upgrade_storage_with_items() -> Dictionary:
-	if GameManager.level < STORAGE_UNLOCK_LEVEL:
+	if not _is_admin_session() and GameManager.level < STORAGE_UNLOCK_LEVEL:
 		return {"success": false, "reason": "storage_upgrade_locked", "unlock_level": STORAGE_UNLOCK_LEVEL}
 	if capacity >= STORAGE_MAX_CAPACITY:
 		return {"success": false, "reason": "storage_capacity_maximum"}

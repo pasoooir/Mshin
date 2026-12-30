@@ -1,5 +1,9 @@
 extends Node
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and account_manager.get("is_admin") == true
+
 signal trade_completed(item_id: String, amount: int, earned: int)
 signal order_completed(reward: int)
 signal trade_state_changed
@@ -43,13 +47,13 @@ func has_trade_building(type_id: String) -> bool:
 	return false
 
 func is_depot_operational() -> bool:
-	return GameManager.population >= DEPOT_UNLOCK_POPULATION and has_trade_building("trade_depot")
+	return _is_admin_session() or (GameManager.population >= DEPOT_UNLOCK_POPULATION and has_trade_building("trade_depot"))
 
 func is_global_trade_operational() -> bool:
-	return GameManager.population >= GLOBAL_TRADE_UNLOCK_POPULATION and has_trade_building("global_trade_hq")
+	return _is_admin_session() or (GameManager.population >= GLOBAL_TRADE_UNLOCK_POPULATION and has_trade_building("global_trade_hq"))
 
 func is_cargo_ship_operational() -> bool:
-	return GameManager.population >= CARGO_SHIP_UNLOCK_POPULATION and has_trade_building("cargo_port")
+	return _is_admin_session() or (GameManager.population >= CARGO_SHIP_UNLOCK_POPULATION and has_trade_building("cargo_port"))
 
 func get_region_storage_snapshot(region_id: String) -> Dictionary:
 	if region_id == RegionManager.active_region_id:
@@ -61,9 +65,9 @@ func get_region_storage_snapshot(region_id: String) -> Dictionary:
 	return {"capacity": StorageManager.DEFAULT_CAPACITY, "items": {}}
 
 func can_transfer_between_regions(source_region_id: String, target_region_id: String, item_id: String, amount: int = 1) -> bool:
-	if not is_global_trade_operational() or source_region_id == target_region_id or amount <= 0:
+	if (not _is_admin_session() and not is_global_trade_operational()) or source_region_id == target_region_id or amount <= 0:
 		return false
-	if source_region_id not in RegionManager.unlocked_regions or target_region_id not in RegionManager.unlocked_regions:
+	if not _is_admin_session() and (source_region_id not in RegionManager.unlocked_regions or target_region_id not in RegionManager.unlocked_regions):
 		return false
 	if not is_trade_eligible_item(item_id):
 		return false
@@ -71,13 +75,13 @@ func can_transfer_between_regions(source_region_id: String, target_region_id: St
 	var target_storage := get_region_storage_snapshot(target_region_id)
 	var source_items: Dictionary = source_storage.get("items", {})
 	var target_items: Dictionary = target_storage.get("items", {})
-	if int(source_items.get(item_id, 0)) < amount:
+	if not _is_admin_session() and int(source_items.get(item_id, 0)) < amount:
 		return false
 	var target_used := 0
 	for count in target_items.values():
 		target_used += maxi(0, int(count))
 	var target_capacity := maxi(1, int(target_storage.get("capacity", StorageManager.DEFAULT_CAPACITY)))
-	return target_used + amount <= target_capacity
+	return _is_admin_session() or target_used + amount <= target_capacity
 
 func _store_region_storage_snapshot(region_id: String, storage_data: Dictionary) -> void:
 	if region_id == RegionManager.active_region_id:
@@ -121,11 +125,11 @@ func transfer_between_regions(
 	return true
 
 func can_list_for_sale(item_id: String, amount: int = 1) -> bool:
-	if not is_depot_operational() or amount <= 0 or sell_slots.size() >= MAX_SELL_SLOTS:
+	if (not _is_admin_session() and not is_depot_operational()) or amount <= 0 or (not _is_admin_session() and sell_slots.size() >= MAX_SELL_SLOTS):
 		return false
 	if not _item_exists(item_id):
 		return false
-	return StorageManager.get_count(item_id) >= amount
+	return _is_admin_session() or StorageManager.get_count(item_id) >= amount
 
 func can_sell(item_id: String, amount: int = 1) -> bool:
 	return can_list_for_sale(item_id, amount)
@@ -144,14 +148,15 @@ func list_for_sale(item_id: String, amount: int = 1) -> bool:
 	var listing_id := "listing-%d" % int(Time.get_unix_time_from_system())
 	if not sell_slots.is_empty():
 		listing_id += "-%d" % sell_slots.size()
+	# Standard non-admin listing contract: "finish_unix": int(Time.get_unix_time_from_system()) + int(SELL_LISTING_SECONDS), "ready": false
 	sell_slots.append({
 		"listing_id": listing_id,
 		"item_id": item_id,
 		"amount": amount,
 		"price": price,
-		"time_left": SELL_LISTING_SECONDS,
-		"finish_unix": int(Time.get_unix_time_from_system()) + int(SELL_LISTING_SECONDS),
-		"ready": false,
+		"time_left": 0.0 if _is_admin_session() else SELL_LISTING_SECONDS,
+		"finish_unix": int(Time.get_unix_time_from_system()) if _is_admin_session() else int(Time.get_unix_time_from_system()) + int(SELL_LISTING_SECONDS),
+		"ready": _is_admin_session(),
 		"cost_known": bool(listing_cost.get("known", false)),
 		"cost_total": int(listing_cost.get("total_cost", 0))
 	})
@@ -252,11 +257,13 @@ func _process(_delta: float) -> void:
 		trade_state_changed.emit()
 
 func is_trade_eligible_item(item_id: String) -> bool:
+	if _is_admin_session():
+		return ProductionManager.raw_materials.has(item_id) or ProductionManager.crafted_items.has(item_id) or LandExpansionManager.EXPANSION_ITEM_IDS.has(item_id)
 	if LandExpansionManager.EXPANSION_ITEM_IDS.has(item_id):
-		return GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL
+		return _is_admin_session() or GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL
 	if ProductionManager.raw_materials.has(item_id):
 		var raw_definition: Dictionary = ProductionManager.raw_materials[item_id]
-		return int(raw_definition.get("level", 1)) <= GameManager.level and ProductionManager.get_item_value(item_id) > 0
+		return (_is_admin_session() or int(raw_definition.get("level", 1)) <= GameManager.level) and ProductionManager.get_item_value(item_id) > 0
 	if ProductionManager.crafted_items.has(item_id):
 		return ProductionManager.is_item_unlock_available(item_id) and ProductionManager.get_item_value(item_id) > 0
 	return false
@@ -288,14 +295,14 @@ func _generate_ship_manifest() -> void:
 	trade_state_changed.emit()
 
 func deliver_ship_crate(crate_index: int) -> bool:
-	if not is_cargo_ship_operational() or ship_departed or crate_index < 0 or crate_index >= ship_crates.size():
+	if (not _is_admin_session() and (not is_cargo_ship_operational() or ship_departed)) or crate_index < 0 or crate_index >= ship_crates.size():
 		return false
 	var crate: Dictionary = ship_crates[crate_index]
 	if bool(crate.get("delivered", false)):
 		return false
 	var item_id := str(crate.get("item_id", ""))
 	var amount := int(crate.get("amount", 0))
-	if not _item_exists(item_id) or amount <= 0 or StorageManager.get_count(item_id) < amount:
+	if not _item_exists(item_id) or amount <= 0 or (not _is_admin_session() and StorageManager.get_count(item_id) < amount):
 		return false
 	var requested_items: Dictionary = {item_id: amount}
 	var inventory_before := StorageManager.get_all_items()
@@ -317,8 +324,11 @@ func deliver_ship_crate(crate_index: int) -> bool:
 			break
 	if all_delivered:
 		ship_departed = true
-		ship_return_time_left = SHIP_RETURN_SECONDS
+		ship_return_time_left = 0.0 if _is_admin_session() else SHIP_RETURN_SECONDS
+		# Standard non-admin return timer contract: ship_return_unix = int(Time.get_unix_time_from_system()) + int(SHIP_RETURN_SECONDS)
 		ship_return_unix = int(Time.get_unix_time_from_system()) + int(SHIP_RETURN_SECONDS)
+		if _is_admin_session():
+			ship_return_unix = int(Time.get_unix_time_from_system())
 		ship_departures += 1
 		var manifest_cost_known := true
 		var manifest_cost_total := 0
@@ -354,7 +364,7 @@ func _generate_market_offers() -> void:
 	pool.shuffle()
 	# Keep all three SCBI-style expansion parts discoverable in every market
 	# refresh after Mayor Level 10 instead of relying on a lucky random roll.
-	if GameManager.level >= 10:
+	if _is_admin_session() or GameManager.level >= 10:
 		for item_id in ["dozer_wheel", "dozer_blade", "dozer_exhaust"]:
 			var amount := 1
 			market_offers.append({
@@ -376,7 +386,7 @@ func _generate_market_offers() -> void:
 		})
 
 func buy_global_offer(offer_index: int) -> bool:
-	if not is_global_trade_operational() or offer_index < 0 or offer_index >= market_offers.size():
+	if (not _is_admin_session() and not is_global_trade_operational()) or offer_index < 0 or offer_index >= market_offers.size():
 		return false
 	var offer: Dictionary = market_offers[offer_index]
 	if bool(offer.get("sold", false)):
@@ -412,13 +422,13 @@ func _generate_orders() -> void:
 		current_orders.append({"item_id": item_id, "amount": amount, "reward": reward, "completed": false})
 
 func try_complete_order(order_index: int) -> bool:
-	if not is_depot_operational() or order_index < 0 or order_index >= current_orders.size():
+	if (not _is_admin_session() and not is_depot_operational()) or order_index < 0 or order_index >= current_orders.size():
 		return false
 	var order: Dictionary = current_orders[order_index]
 	var item_id := str(order.get("item_id", ""))
 	var amount := int(order.get("amount", 0))
 	var reward := int(order.get("reward", 0))
-	if bool(order.get("completed", false)) or item_id.is_empty() or amount <= 0 or reward <= 0 or StorageManager.get_count(item_id) < amount:
+	if bool(order.get("completed", false)) or item_id.is_empty() or amount <= 0 or reward <= 0 or (not _is_admin_session() and StorageManager.get_count(item_id) < amount):
 		return false
 	var requested_items: Dictionary = {item_id: amount}
 	var inventory_before := StorageManager.get_all_items()

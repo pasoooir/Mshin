@@ -1,5 +1,9 @@
 extends Node
 
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and account_manager.get("is_admin") == true
+
 signal item_produced(item_id: String, amount: int)
 ## Emitted only after a production slot is collected into storage; identifies its owning factory/store.
 signal item_collected(item_id: String, amount: int, supplier_id: String)
@@ -700,7 +704,7 @@ func get_automatic_chain_status() -> Dictionary:
 func get_available_raw() -> Array:
 	var result: Array = []
 	for item_id in raw_materials:
-		if int(raw_materials[item_id].level) <= GameManager.level:
+		if _is_admin_session() or int(raw_materials[item_id].level) <= GameManager.level:
 			result.append(item_id)
 	return result
 
@@ -750,12 +754,16 @@ func _get_item_effective_unlock_level(item_id: String, ancestry: Dictionary) -> 
 
 
 func is_item_unlock_available(item_id: String, level_override: int = -1) -> bool:
+	if _is_admin_session():
+		return get_item_definition(item_id).size() > 0
 	var required_level := get_item_effective_unlock_level(item_id)
 	var effective_level := GameManager.level if level_override < 0 else level_override
 	return required_level > 0 and required_level < 2147483647 and effective_level >= required_level
 
 
 func are_recipe_inputs_unlocked(recipe: Dictionary) -> bool:
+	if _is_admin_session():
+		return true
 	for input_id in recipe.get("inputs", {}):
 		var id := str(input_id)
 		if (raw_materials.has(id) or crafted_items.has(id)) and not is_item_unlock_available(id):
@@ -763,6 +771,8 @@ func are_recipe_inputs_unlocked(recipe: Dictionary) -> bool:
 	return true
 
 func can_craft(item_id: String) -> bool:
+	if _is_admin_session():
+		return not get_recipe(item_id).is_empty()
 	var recipe := get_recipe(item_id)
 	return not recipe.is_empty() and get_recipe_lock_reason(item_id).is_empty() and are_recipe_inputs_unlocked(recipe) and StorageManager.has_items(recipe.get("inputs", {}))
 
@@ -781,6 +791,8 @@ func get_recipe_lock_reason(item_id: String, store_star_level: int = 0) -> Strin
 	var source_text := str(recipe.get("source", "")).to_lower()
 	if source_text.contains("conflict") or source_text.contains("variant") or source_text.contains("verify"):
 		return "Recipe data unresolved — production disabled until verified"
+	if _is_admin_session():
+		return ""
 	var recipe_unlock_level := get_item_effective_unlock_level(item_id)
 	if not is_item_unlock_available(item_id):
 		if not bool(recipe.get("unlock_level_verified", true)):
@@ -1707,6 +1719,8 @@ func get_residential_upgrade_rewards(from_stage: int, current_population: int) -
 	}
 
 func can_afford_upgrade(from_stage: int, building_type: String = "residential_villa") -> bool:
+	if _is_admin_session():
+		return from_stage >= 1
 	var aggregate: Dictionary = {}
 	for requirement in get_upgrade_requirements(from_stage, building_type):
 		var item_id := str(requirement.get("item", ""))
@@ -1717,6 +1731,8 @@ func can_afford_upgrade(from_stage: int, building_type: String = "residential_vi
 	return not aggregate.is_empty() and StorageManager.has_items(aggregate)
 
 func consume_upgrade_materials(from_stage: int, building_type: String = "residential_villa") -> bool:
+	if _is_admin_session():
+		return from_stage >= 1
 	var requirements := get_upgrade_requirements(from_stage, building_type)
 	if requirements.is_empty() or not can_afford_upgrade(from_stage, building_type):
 		return false
