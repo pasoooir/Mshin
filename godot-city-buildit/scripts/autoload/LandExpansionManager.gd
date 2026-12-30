@@ -224,7 +224,7 @@ func get_tile_error(tile: Vector2i) -> String:
 		return "This land is already part of your city."
 	if not _is_adjacent_to_owned(tile):
 		return "Expand adjacent land first. New plots must connect to your current city limits."
-	if GameManager.level < MIN_EXPANSION_LEVEL:
+	if not PlayerAccountManager.is_admin and GameManager.level < MIN_EXPANSION_LEVEL:
 		return "Reach Mayor Level %d to expand your city." % MIN_EXPANSION_LEVEL
 	var cost := get_tile_cost(tile)
 	if not StorageManager.has_items(cost):
