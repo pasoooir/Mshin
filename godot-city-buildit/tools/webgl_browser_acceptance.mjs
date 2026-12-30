@@ -182,7 +182,7 @@ const realPlayerConsoleDiagnostics = [];
 let realPlayerStageCaptureQueue = Promise.resolve();
 let realPlayerStageCaptureError = null;
 const REAL_PLAYER_TRACE_STAGES = new Set([
-  'engine.autoloads', 'world.environment', 'game.account_bootstrap',
+  'engine.autoloads', 'world.environment', 'game.account_bootstrap', 'blackworld.after_startup_intro',
   'auth.private_profile_apply', 'save.json_parse', 'save.restore_land_expansion',
   'save.restore_roads', 'save.restore_buildings', 'save.restore_region_world',
   'game.save_restore', 'world.environment', 'world.terrain_meshes',
@@ -244,7 +244,7 @@ page.on('console', message => {
               weather_state: frame.contentWindow?.__mshinWeatherState || null };
           });
           const record = { ...identity, stage: stageInfo.stage, duration_ms: stageInfo.duration_ms ?? null,
-            since_boot_ms: stageInfo.since_boot_ms ?? null, pixels };
+            since_boot_ms: stageInfo.since_boot_ms ?? null, details: stageInfo.details || {}, pixels };
           realPlayerStageDiagnostics.push(record);
           console.log('[RealPlayerCityStageTrace] ' + JSON.stringify(record));
         }).catch(error => {
