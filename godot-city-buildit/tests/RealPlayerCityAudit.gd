@@ -52,15 +52,18 @@ func _run() -> void:
 	if is_instance_valid(SaveManager._save_debounce_timer):
 		SaveManager._save_debounce_timer.stop()
 
-	var files := DirAccess.get_files_at(players_dir)
-	files = files.filter(func(name: String) -> bool: return name.ends_with(".json"))
-	files.sort()
-	if files.is_empty():
+	var files: PackedStringArray = DirAccess.get_files_at(players_dir)
+	var json_files: Array[String] = []
+	for candidate in files:
+		if candidate.ends_with(".json"):
+			json_files.append(candidate)
+	json_files.sort()
+	if json_files.is_empty():
 		_failures.append("No player JSON files were found in the private repository.")
 		_finish()
 		return
 
-	for file_name in files:
+	for file_name in json_files:
 		var player_path := players_dir.path_join(file_name)
 		var raw := FileAccess.get_file_as_string(player_path)
 		var parsed: Variant = JSON.parse_string(raw)
@@ -92,11 +95,11 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 
 		var road_system := main_scene.get_node_or_null("World/RoadSystem")
-		var actual_roads := road_system.roads.size() if is_instance_valid(road_system) else -1
-		var actual_buildings := BuildManager.buildings.size()
-		var expected_roads := _active_saved_roads(game_state).size()
-		var expected_buildings := _active_saved_buildings(game_state).size()
-		var mismatch := actual_roads != expected_roads or actual_buildings != expected_buildings
+		var actual_roads: int = int(road_system.roads.size()) if is_instance_valid(road_system) else -1
+		var actual_buildings: int = int(BuildManager.buildings.size())
+		var expected_roads: int = _active_saved_roads(game_state).size()
+		var expected_buildings: int = _active_saved_buildings(game_state).size()
+		var mismatch: bool = actual_roads != expected_roads or actual_buildings != expected_buildings
 		if mismatch:
 			_failures.append("%s: restored geometry mismatch (roads %d/%d, buildings %d/%d)." % [
 				file_name, actual_roads, expected_roads, actual_buildings, expected_buildings
