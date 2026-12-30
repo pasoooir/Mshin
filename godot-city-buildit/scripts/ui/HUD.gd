@@ -346,6 +346,8 @@ func _ready() -> void:
 	land_expansion_panel.advisor_requested.connect(_on_land_expansion_advisor_requested)
 	add_child(land_expansion_panel)
 	_build_service_warning_banner()
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_hide_all_ui') === '1'")):
+		visible = false
 	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_hide_service_alerts') === '1'")):
 		_audit_hide_service_alerts = true
 		_service_warning_dismissed = true
