@@ -37,6 +37,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 	_panel.hide()
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_hide_all_ui') === '1")):
+		visible = false
 	PlayerAccountManager.session_changed.connect(_on_session_changed)
 	PlayerAccountManager.authentication_feedback.connect(_on_authentication_feedback)
 	PlayerAccountManager.city_name_onboarding_required.connect(_show_city_name_dialog)
