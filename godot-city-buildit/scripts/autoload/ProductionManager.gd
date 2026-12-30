@@ -700,7 +700,7 @@ func get_automatic_chain_status() -> Dictionary:
 func get_available_raw() -> Array:
 	var result: Array = []
 	for item_id in raw_materials:
-		if int(raw_materials[item_id].level) <= GameManager.level:
+		if PlayerAccountManager.is_admin or int(raw_materials[item_id].level) <= GameManager.level:
 			result.append(item_id)
 	return result
 
