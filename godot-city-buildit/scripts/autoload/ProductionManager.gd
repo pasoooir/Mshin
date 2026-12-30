@@ -791,6 +791,8 @@ func get_recipe_lock_reason(item_id: String, store_star_level: int = 0) -> Strin
 	var source_text := str(recipe.get("source", "")).to_lower()
 	if source_text.contains("conflict") or source_text.contains("variant") or source_text.contains("verify"):
 		return "Recipe data unresolved — production disabled until verified"
+	if _is_admin_session():
+		return ""
 	var recipe_unlock_level := get_item_effective_unlock_level(item_id)
 	if not is_item_unlock_available(item_id):
 		if not bool(recipe.get("unlock_level_verified", true)):
@@ -1717,6 +1719,8 @@ func get_residential_upgrade_rewards(from_stage: int, current_population: int) -
 	}
 
 func can_afford_upgrade(from_stage: int, building_type: String = "residential_villa") -> bool:
+	if _is_admin_session():
+		return from_stage >= 1
 	var aggregate: Dictionary = {}
 	for requirement in get_upgrade_requirements(from_stage, building_type):
 		var item_id := str(requirement.get("item", ""))
@@ -1727,6 +1731,8 @@ func can_afford_upgrade(from_stage: int, building_type: String = "residential_vi
 	return not aggregate.is_empty() and StorageManager.has_items(aggregate)
 
 func consume_upgrade_materials(from_stage: int, building_type: String = "residential_villa") -> bool:
+	if _is_admin_session():
+		return from_stage >= 1
 	var requirements := get_upgrade_requirements(from_stage, building_type)
 	if requirements.is_empty() or not can_afford_upgrade(from_stage, building_type):
 		return false
