@@ -163,16 +163,62 @@ func _log_black_world_runtime_state(stage_name: String) -> void:
 	var key_light := world.get_node_or_null("DirectionalLight3D") as DirectionalLight3D if is_instance_valid(world) else null
 	var mesh_count := 0
 	var visible_mesh_count := 0
-	if is_instance_valid(presentation):
-		var pending: Array[Node] = [presentation]
-		while not pending.is_empty():
-			var node: Node = pending.pop_back()
-			for child in node.get_children():
-				pending.append(child)
-			if node is GeometryInstance3D:
-				mesh_count += 1
-				if node.visible and node.is_visible_in_tree():
-					visible_mesh_count += 1
+	var mesh_inventory: Array[Dictionary] = []
+	var scene_mesh_count := 0
+	var scene_visible_mesh_count := 0
+	var pending: Array[Node] = [get_tree().current_scene] if is_instance_valid(get_tree().current_scene) else []
+	while not pending.is_empty():
+		var node: Node = pending.pop_back()
+		for child in node.get_children():
+			pending.append(child)
+		if node is GeometryInstance3D:
+			scene_mesh_count += 1
+			if node.visible and node.is_visible_in_tree():
+				scene_visible_mesh_count += 1
+			if node is MeshInstance3D and mesh_inventory.size() < 80:
+				var mesh_node := node as MeshInstance3D
+				var bounds := mesh_node.get_aabb()
+				var center := mesh_node.global_transform * bounds.get_center()
+				var material := mesh_node.material_override
+				if material == null and is_instance_valid(mesh_node.mesh) and mesh_node.mesh.get_surface_count() > 0:
+					material = mesh_node.get_active_material(0)
+				var material_info: Dictionary = {"class": material.get_class() if is_instance_valid(material) else "none"}
+				if material is StandardMaterial3D:
+					material_info["albedo"] = material.albedo_color
+					material_info["shading_mode"] = material.shading_mode
+					material_info["transparency"] = material.transparency
+					material_info["emission_enabled"] = material.emission_enabled
+					material_info["emission"] = material.emission
+				elif material is ShaderMaterial and is_instance_valid(material.shader):
+					var uniforms: Array = material.shader.get_shader_uniform_list()
+					var params: Dictionary = {}
+					for uniform in uniforms:
+						var uniform_name := str(uniform.get("name", ""))
+						if uniform_name.to_lower().contains("color") or uniform_name.to_lower().contains("albedo") or uniform_name.to_lower().contains("snow") or uniform_name.to_lower().contains("alpha") or uniform_name.to_lower().contains("bright"):
+							params[uniform_name] = material.get_shader_parameter(uniform_name)
+				material_info["shader_params"] = params
+				mesh_inventory.append({
+					"name": str(mesh_node.get_path()),
+					"visible": mesh_node.visible and mesh_node.is_visible_in_tree(),
+					"layers": mesh_node.layers,
+					"surface_count": mesh_node.mesh.get_surface_count() if is_instance_valid(mesh_node.mesh) else 0,
+					"world_center": center,
+					"bounds_size": bounds.size,
+					"in_camera_frustum": camera.is_position_in_frustum(center) if is_instance_valid(camera) else false,
+					"material": material_info
+				})
+			if node == presentation:
+				mesh_count = 0
+				visible_mesh_count = 0
+				var presentation_pending: Array[Node] = [presentation]
+				while not presentation_pending.is_empty():
+					var presentation_node: Node = presentation_pending.pop_back()
+					for child in presentation_node.get_children():
+						presentation_pending.append(child)
+					if presentation_node is GeometryInstance3D:
+						mesh_count += 1
+						if presentation_node.visible and presentation_node.is_visible_in_tree():
+							visible_mesh_count += 1
 	var state := {
 		"stage": stage_name,
 		"camera": {
@@ -183,8 +229,12 @@ func _log_black_world_runtime_state(stage_name: String) -> void:
 			"forward": -camera.global_transform.basis.z if is_instance_valid(camera) else Vector3.ZERO,
 			"fov": camera.fov if is_instance_valid(camera) else 0.0,
 			"near": camera.near if is_instance_valid(camera) else 0.0,
-			"far": camera.far if is_instance_valid(camera) else 0.0
+			"far": camera.far if is_instance_valid(camera) else 0.0,
+			"cull_mask": camera.cull_mask if is_instance_valid(camera) else 0,
+			"viewport_size": get_viewport().get_visible_rect().size,
+			"world_matches_viewport": camera.get_world_3d() == get_viewport().world_3d if is_instance_valid(camera) else false
 		},
+		"scene_meshes": {"count": scene_mesh_count, "visible_count": scene_visible_mesh_count, "inventory": mesh_inventory},
 		"presentation": {
 			"valid": is_instance_valid(presentation),
 			"visible": presentation.is_visible_in_tree() if is_instance_valid(presentation) else false,
