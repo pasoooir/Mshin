@@ -111,7 +111,7 @@ func upgrade_store_star() -> bool:
 	if is_factory:
 		return false
 	var offer := ProductionManager.get_store_star_offer(shop_id, store_star_level)
-	if offer.is_empty() or GameManager.level < int(offer.get("level", 999)):
+	if offer.is_empty() or (not PlayerAccountManager.is_admin and GameManager.level < int(offer.get("level", 999))):
 		return false
 	var cost := int(offer.get("cost", 0))
 	if not EconomyManager.spend_simoleons(cost):
