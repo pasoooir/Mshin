@@ -7,6 +7,7 @@ let stage5StressProfileEnabled = false;
 let activeRealPlayerProfile = null;
 let activeRealPlayerProfileIndex = 0;
 let activeRealPlayerProfileReady = false;
+let activeRealPlayerTraceDone = false;
 const realPlayerProfiles = [];
 const privatePlayerDataDir = process.env.MSHIN_PLAYER_DATA_DIR || '';
 const requestedRealPlayerIds = (process.env.MSHIN_PLAYER_IDS || '').split(',').map(value => value.trim()).filter(Boolean);
@@ -181,6 +182,7 @@ const realPlayerConsoleDiagnostics = [];
 let realPlayerStageCaptureQueue = Promise.resolve();
 let realPlayerStageCaptureError = null;
 const REAL_PLAYER_TRACE_STAGES = new Set([
+  'engine.autoloads', 'world.environment', 'game.account_bootstrap',
   'auth.private_profile_apply', 'save.json_parse', 'save.restore_land_expansion',
   'save.restore_roads', 'save.restore_buildings', 'save.restore_region_world',
   'game.save_restore', 'world.environment', 'world.terrain_meshes',
@@ -198,7 +200,7 @@ page.on('close', () => console.log('[desktop diagnostics] page closed'));
 page.on('console', message => {
   const line = message.text();
   console.log('[desktop console:' + message.type() + '] ' + line);
-  if (activeRealPlayerProfile && (message.type() === 'warning' || message.type() === 'error' || /(?:^|\b)(?:WARNING|ERROR):/.test(line))) {
+  if (activeRealPlayerProfile && !activeRealPlayerTraceDone && (message.type() === 'warning' || message.type() === 'error' || /(?:^|\b)(?:WARNING|ERROR):/.test(line)) && !line.includes('GL Driver Message')) {
     realPlayerConsoleDiagnostics.push({ user_id: Number(activeRealPlayerProfile.user_id), player_index: activeRealPlayerProfileIndex, type: message.type(), message: line });
   }
   if (message.type() === 'error' && /SyntaxError:/.test(line)) godotJavaScriptSyntaxErrors.push(line);
@@ -207,14 +209,15 @@ page.on('console', message => {
   if (line.includes('[CameraController][ZoomAcceptance]')) cameraZoomDiagnostics.push(line);
   if (line.includes('[TunnelVisualAcceptanceCamera]')) tunnelCameraDiagnostics.push(line);
   const stageMarker = '[StartupProfiler] stage ';
-  if (activeRealPlayerProfile && line.includes(stageMarker)) {
+  if (activeRealPlayerProfile && !activeRealPlayerTraceDone && line.includes(stageMarker)) {
     try {
       const stageInfo = JSON.parse(line.slice(line.indexOf(stageMarker) + stageMarker.length));
       if (stageInfo.stage === 'auth.private_profile_apply'
           && Number(stageInfo.details?.player_id) === Number(activeRealPlayerProfile.user_id)) activeRealPlayerProfileReady = true;
-      if (activeRealPlayerProfileReady && (REAL_PLAYER_TRACE_STAGES.has(stageInfo.stage)
-          || String(stageInfo.stage).startsWith('save.restore_building.'))) {
-        const identity = { user_id: Number(activeRealPlayerProfile.user_id), player_index: activeRealPlayerProfileIndex };
+      if (stageInfo.stage === 'world.ship_and_lighting') activeRealPlayerTraceDone = true;
+      if (REAL_PLAYER_TRACE_STAGES.has(stageInfo.stage)
+          || String(stageInfo.stage).startsWith('save.restore_building.')) {
+        const identity = { user_id: Number(activeRealPlayerProfile.user_id), player_index: activeRealPlayerProfileIndex, profile_applied: activeRealPlayerProfileReady };
         realPlayerStageCaptureQueue = realPlayerStageCaptureQueue.then(async () => {
           await gameFrame.evaluate(frame => new Promise(resolve => frame.contentWindow.requestAnimationFrame(() => frame.contentWindow.requestAnimationFrame(resolve))));
           const pixels = await gameFrame.evaluate(frame => {
@@ -920,6 +923,7 @@ if (realPlayerProfiles.length > 0) {
     activeRealPlayerProfile = realPlayerProfiles[index];
     activeRealPlayerProfileIndex = index + 1;
     activeRealPlayerProfileReady = false;
+    activeRealPlayerTraceDone = false;
     const authRequestsBefore = realPlayerAuthRequestCount;
     const profileRequestsBefore = realPlayerProfileRequestCount;
     const cityUrl = new URL('http://127.0.0.1:4173/');
