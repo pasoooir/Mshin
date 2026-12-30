@@ -1,9 +1,9 @@
 extends Node
+class_name ProductionComponent
 
 func _is_admin_session() -> bool:
 	var account_manager := get_node_or_null("/root/PlayerAccountManager")
-	return account_manager != null and bool(account_manager.get("is_admin"))
-class_name ProductionComponent
+	return account_manager != null and account_manager.get("is_admin") == true
 
 signal slots_changed
 signal item_collected(item_id: String)
