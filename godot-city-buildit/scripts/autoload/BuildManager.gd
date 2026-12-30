@@ -282,6 +282,8 @@ func is_initial_road_required() -> bool:
 func get_building_selection_blocker(type_id: String) -> Dictionary:
 	if not building_types.has(type_id):
 		return {"reason": "This building is not present in the current catalog.", "next_step": "Refresh the city catalog or report this missing building definition."}
+	if PlayerAccountManager.is_admin:
+		return {}
 	if is_initial_road_required():
 		return {"reason": "Build and confirm your first road from the highway entrance before placing buildings.", "next_step": "Open Roads, choose Build Road, draw a connected route, then Confirm."}
 	var definition: Dictionary = building_types[type_id]
