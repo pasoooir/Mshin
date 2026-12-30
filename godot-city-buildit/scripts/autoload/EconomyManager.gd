@@ -1,4 +1,8 @@
 extends Node
+
+func _is_admin_session() -> bool:
+	var account_manager := get_node_or_null("/root/PlayerAccountManager")
+	return account_manager != null and bool(account_manager.get("is_admin"))
 signal simoleons_changed(new_amount: int)
 signal sim_cash_changed(new_amount: int)
 signal keys_changed(new_amount: int)
@@ -31,7 +35,7 @@ func add_simoleons(amount: int) -> bool:
 	record_transaction("simoleons_gain", "simoleons", amount, before, simoleons, {}, {}, {"source": "economy"})
 	return true
 func spend_simoleons(amount: int, metadata: Dictionary = {}) -> bool:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return amount > 0
 	if amount <= 0 or simoleons < amount: return false
 	var before := simoleons
@@ -50,7 +54,7 @@ func add_sim_cash(amount: int) -> bool:
 	record_transaction("simcash_gain", "simcash", amount, before, sim_cash, {}, {}, {"source": "economy"})
 	return true
 func spend_sim_cash(amount: int) -> bool:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return amount > 0
 	if amount <= 0 or sim_cash < amount: return false
 	var before := sim_cash
@@ -76,7 +80,7 @@ func convert_sim_cash_to_simoleons(simcash_amount: int) -> Dictionary:
 	return {"success": true, "simcash_spent": simcash_amount, "simoleons_granted": granted}
 func can_afford(amount: int) -> bool:
 	# The server-verified administrator bypasses all currency checks.
-	return PlayerAccountManager.is_admin or simoleons >= amount
+	return _is_admin_session() or simoleons >= amount
 func add_keys(amount: int) -> void:
 	if amount <= 0: return
 	var before := golden_keys
@@ -84,7 +88,7 @@ func add_keys(amount: int) -> void:
 	keys_changed.emit(golden_keys)
 	record_transaction("golden_keys_gain", "golden_keys", amount, before, golden_keys, {}, {}, {"source": "economy"})
 func spend_keys(amount: int) -> bool:
-	if PlayerAccountManager.is_admin:
+	if _is_admin_session():
 		return amount > 0
 	if amount <= 0 or golden_keys < amount: return false
 	var before := golden_keys
@@ -97,7 +101,7 @@ func set_tax_income(amount: int) -> void:
 func buy_special_item_with_simcash(item_id: String, unit_cost: int, unlock_level: int) -> Dictionary:
 	if item_id.is_empty() or unit_cost <= 0 or unlock_level < 1:
 		return {"success": false, "reason": "invalid_offer"}
-	if not PlayerAccountManager.is_admin and GameManager.level < unlock_level:
+	if not _is_admin_session() and GameManager.level < unlock_level:
 		return {"success": false, "reason": "item_locked", "unlock_level": unlock_level}
 	if not StorageManager.item_definitions.has(item_id):
 		return {"success": false, "reason": "unknown_special_item"}
