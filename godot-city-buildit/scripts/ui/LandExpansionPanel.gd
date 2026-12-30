@@ -252,7 +252,7 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 		check.add_theme_font_size_override("font_size", 23 if _last_layout_compact else 27)
 		check.add_theme_color_override("font_color", Color("#66B83F") if owned >= required else Color("#D59A2A"))
 		group.add_child(check)
-		if owned < required and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL:
+		if owned < required and not _is_admin_session() and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL:
 			var buy_one := Button.new()
 			buy_one.name = "BuyMissing_%s" % str(item_id)
 			buy_one.text = "+ 24"
@@ -262,7 +262,7 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 			buy_one.pressed.connect(_buy_missing_part.bind(str(item_id)))
 			group.add_child(buy_one)
 		requirements_row.add_child(group)
-		all_items_ready = all_items_ready and owned >= required
+		all_items_ready = _is_admin_session() or (all_items_ready and owned >= required)
 	var error := LandExpansionManager.get_tile_error(tile)
 	if error.is_empty():
 		status_label.text = "All parts ready. You can expand this land."
@@ -272,7 +272,7 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 		status_label.text = "Get missing parts with SimCash or through Global Trade."
 	if notify_advisor and error.begins_with("Reach Mayor Level"):
 		advisor_requested.emit("Land plot (%d, %d)" % [tile.x, tile.y], error, "Earn XP to reach Mayor Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL)
-	wallet_button.visible = not all_items_ready and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL and EconomyManager.sim_cash < SIMCASH_ITEM_PRICE
+	wallet_button.visible = not _is_admin_session() and not all_items_ready and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL and EconomyManager.sim_cash < SIMCASH_ITEM_PRICE
 	status_label.visible = not wallet_button.visible
 	wallet_button.text = "ADD SIMCASH  ·  BALANCE %d" % EconomyManager.sim_cash
 	confirm_button.disabled = selected_tile == Vector2i(999, 999)
@@ -280,7 +280,7 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 	_set_world_expansion_preview(true)
 
 func _buy_missing_part(item_id: String) -> void:
-	if selected_tile == NO_TILE or GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
+	if selected_tile == NO_TILE or (not _is_admin_session() and GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL):
 		return
 	var cost: Dictionary = LandExpansionManager.get_tile_cost(selected_tile)
 	var required := int(cost.get(item_id, 0))
