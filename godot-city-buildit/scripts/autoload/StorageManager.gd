@@ -276,6 +276,8 @@ func get_next_storage_upgrade_requirement() -> int:
 	return mini(required, 25)
 
 func can_upgrade_storage_with_items() -> bool:
+	if PlayerAccountManager.is_admin:
+		return capacity < 2147483647
 	if GameManager.level < STORAGE_UNLOCK_LEVEL or capacity >= STORAGE_MAX_CAPACITY:
 		return false
 	var required := get_next_storage_upgrade_requirement()
