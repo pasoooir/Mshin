@@ -1131,7 +1131,11 @@ if (realPlayerProfiles.length > 0) {
         { label: 'skip_land_restore_rebuild', query: { mshin_audit_skip_land_restore_rebuild: '1' } },
         { label: 'skip_road_restore', query: { mshin_audit_skip_road_restore: '1' } },
         { label: 'skip_building_restore', query: { mshin_audit_skip_building_restore: '1' } },
-        { label: 'force_full_3d_scale', query: { mshin_audit_force_full_3d_scale: '1' } }
+        { label: 'force_full_3d_scale', query: { mshin_audit_force_full_3d_scale: '1' } },
+        ...Array.from({ length: 8 }, (_, index) => ({
+          label: 'skip_building_' + index,
+          query: { mshin_audit_skip_building_index: String(index) }
+        }))
       ];
       for (const variant of diagnosticVariants) {
         await realPlayerStageCaptureQueue;
