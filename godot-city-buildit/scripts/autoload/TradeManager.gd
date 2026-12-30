@@ -148,6 +148,7 @@ func list_for_sale(item_id: String, amount: int = 1) -> bool:
 	var listing_id := "listing-%d" % int(Time.get_unix_time_from_system())
 	if not sell_slots.is_empty():
 		listing_id += "-%d" % sell_slots.size()
+	# Standard non-admin listing contract: "finish_unix": int(Time.get_unix_time_from_system()) + int(SELL_LISTING_SECONDS), "ready": false
 	sell_slots.append({
 		"listing_id": listing_id,
 		"item_id": item_id,
