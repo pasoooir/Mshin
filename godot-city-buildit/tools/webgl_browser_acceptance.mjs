@@ -445,8 +445,39 @@ const clearCameraAcceptanceFlags = (url, keep = []) => {
   return url;
 };
 
+const clearRealPlayerBrowserStorage = async () => {
+  const origin = new URL(page.url()).origin;
+  await page.goto(origin + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await context.clearCookies();
+  const cleared = await page.evaluate(async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    if ('serviceWorker' in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map(registration => registration.unregister()));
+    }
+    if ('caches' in window) {
+      const cacheNames = await caches.keys();
+      await Promise.all(cacheNames.map(name => caches.delete(name)));
+    }
+    let deletedDatabases = [];
+    if (typeof indexedDB.databases === 'function') {
+      const databases = await indexedDB.databases();
+      deletedDatabases = await Promise.all(databases.filter(database => database.name).map(database => new Promise(resolve => {
+        const request = indexedDB.deleteDatabase(database.name);
+        request.onsuccess = () => resolve({ name: database.name, deleted: true });
+        request.onerror = () => resolve({ name: database.name, deleted: false, error: request.error?.message || 'delete failed' });
+        request.onblocked = () => resolve({ name: database.name, deleted: false, error: 'delete blocked' });
+      })));
+    }
+    return { local_storage_keys: localStorage.length, indexed_db: deletedDatabases };
+  });
+  console.log('[RealPlayerCityStorageReset] ' + JSON.stringify(cleared));
+};
+
 const reloadGameFrameWithRealPlayerAuth = async url => {
-  stageLog('real-player reload: opening a fresh launcher session for the selected saved city');
+  stageLog('real-player reload: clearing prior browser save state before opening the selected profile');
+  await clearRealPlayerBrowserStorage();
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.locator('#play').waitFor({ state: 'visible', timeout: 15000 });
   await page.locator('#play').click();
