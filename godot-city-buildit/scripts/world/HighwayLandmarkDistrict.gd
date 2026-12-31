@@ -289,6 +289,33 @@ func _build_airport() -> void:
 		_box(self, "AirportServiceVan", Vector3(2.2, 1.25, 1.15), AIRPORT_CENTER + Vector3(-35 + i * 7, 0.95, 10), white)
 		_box(self, "VanWindow", Vector3(1.2, 0.55, 0.05), AIRPORT_CENTER + Vector3(-35 + i * 7, 1.2, 9.4), glass)
 
+
+	# Premium terminal detailing: recessed glazing, structural portal frames,
+	# roof plant, apron guidance and low-cost static lighting fixtures.
+	var frame := _mat(Color("#65747D"), 0.38, 0.68)
+	var roof_light := _mat(Color("#DDE8E8"), 0.34, 0.22, Color("#B8D7E8"))
+	for i in range(7):
+		var x := -40.0 + float(i) * 5.4
+		_box(self, "AirportTerminalFacadePier", Vector3(0.24, 4.9, 0.34), AIRPORT_CENTER + Vector3(x, 2.85, 24.55), frame)
+		_box(self, "AirportTerminalGlazingBay", Vector3(4.7, 2.75, 0.055), AIRPORT_CENTER + Vector3(x + 2.55, 3.0, 24.82), glass)
+	for i in range(9):
+		var x := -43.0 + float(i) * 5.0
+		_box(self, "AirportRoofRafter", Vector3(0.16, 0.18, 8.6), AIRPORT_CENTER + Vector3(x, 5.82, 28.0), frame, Vector3(0.0, 0.0, 0.025))
+	for i in range(4):
+		_box(self, "AirportTerminalRooftopPlant", Vector3(2.4, 0.72, 1.65), AIRPORT_CENTER + Vector3(-37.0 + i * 8.5, 6.1, 28.0), dark)
+	for i in range(5):
+		_box(self, "AirportApronGuidanceStripe", Vector3(0.13, 0.025, 5.8), AIRPORT_CENTER + Vector3(-39.0 + i * 8.0, 0.255, 17.2), yellow)
+	for x in [-48.0, -4.0, 39.0]:
+		_cylinder(self, "AirportApronLightMast", 0.09, 5.0, AIRPORT_CENTER + Vector3(x, 2.6, 8.0), frame, 8)
+		_box(self, "AirportApronLightHead", Vector3(0.9, 0.18, 0.55), AIRPORT_CENTER + Vector3(x, 5.15, 8.0), roof_light)
+	for i in range(4):
+		_box(self, "AirportTaxiwaySign", Vector3(1.35, 0.72, 0.12), AIRPORT_CENTER + Vector3(-47.0 + i * 29.0, 1.15, -4.0), _mat(Color("#315B45"), 0.65))
+	# Control-cab framing gives the tower a readable aviation silhouette.
+	for x in [-2.7, 2.7]:
+		_box(self, "AirportTowerCabFrame", Vector3(0.16, 2.35, 6.35), AIRPORT_CENTER + Vector3(27.0 + x, 13.4, 24.0), frame)
+	for z in [21.0, 27.0]:
+		_box(self, "AirportTowerCabBand", Vector3(6.3, 0.14, 0.14), AIRPORT_CENTER + Vector3(27.0, 13.4, z), frame)
+
 func _make_airliner(label: String, start: Vector3, direction: float, phase: float) -> void:
 	var aircraft := Node3D.new()
 	aircraft.name = label
@@ -454,6 +481,41 @@ func _build_space_center() -> void:
 	_cylinder(self, "NASAInsigniaDisc", 1.65, 0.14, SPACE_CENTER + Vector3(22.0, 10.5, -20.2), _mat(Color("#174B86")), 24).rotation.x = PI * 0.5
 	_box(self, "NASAInsigniaOrbit", Vector3(0.1, 0.12, 2.6), SPACE_CENTER + Vector3(22.0, 10.5, -20.3), white, Vector3(0, 0, 0.6))
 
+
+	# Aerospace campus: roof plant, mission telemetry, tracking antennas and
+	# service infrastructure. All details remain inside the existing footprint.
+	var nasa_steel := _mat(Color("#53636D"), 0.42, 0.72)
+	var nasa_white := _mat(Color("#E2E5E1"), 0.62)
+	var nasa_glass := _mat(Color("#3D718C"), 0.2, 0.28)
+	for i in range(5):
+		_box(self, "NASARoofMechanicalUnit", Vector3(2.2, 1.0, 1.7), SPACE_CENTER + Vector3(4.0 + i * 3.2, 18.0, -12.0), nasa_steel)
+	for i in range(4):
+		_box(self, "NASAHangarServiceDoorRib", Vector3(0.16, 12.2, 0.18), SPACE_CENTER + Vector3(2.4, 7.3, -15.0 + i * 1.8), nasa_steel)
+	_box(self, "NASAMissionOperationsWing", Vector3(12.0, 6.5, 9.0), SPACE_CENTER + Vector3(-7.0, 3.45, -14.0), concrete)
+	_box(self, "NASAMissionControlGlazing", Vector3(11.5, 2.7, 0.12), SPACE_CENTER + Vector3(-7.0, 4.0, -9.42), nasa_glass)
+	for i in range(5):
+		_box(self, "NASAMissionControlMullion", Vector3(0.12, 2.6, 0.15), SPACE_CENTER + Vector3(-11.4 + i * 2.2, 4.0, -9.5), nasa_steel)
+	# Satellite tracking dishes: tilted shallow bowls, pedestals and feed arms.
+	for dish in range(2):
+		var dx := -19.0 + float(dish) * 9.0
+		var dz := -12.0 + float(dish) * 7.0
+		_cylinder(self, "NASATrackingDishPedestal", 0.32, 2.1, SPACE_CENTER + Vector3(dx, 1.35, dz), nasa_steel, 12)
+		var bowl := _sphere(self, "NASATrackingDishReflector", 2.15, SPACE_CENTER + Vector3(dx, 3.0, dz), nasa_white, Vector3(1.0, 0.22, 1.0))
+		bowl.rotation.x = -0.42
+		_cylinder(self, "NASATrackingDishFeed", 0.075, 2.5, SPACE_CENTER + Vector3(dx, 4.0, dz - 0.55), nasa_steel, 8)
+		_sphere(self, "NASATrackingDishReceiver", 0.22, SPACE_CENTER + Vector3(dx, 5.15, dz - 1.0), orange)
+	# Compact radome and instrument masts on the visitor/operations side.
+	_cylinder(self, "NASARadomeBase", 1.8, 0.45, SPACE_CENTER + Vector3(23.0, 0.45, 5.0), nasa_steel, 20)
+	_sphere(self, "NASARadome", 1.65, SPACE_CENTER + Vector3(23.0, 2.0, 5.0), nasa_white, Vector3(1.0, 0.95, 1.0))
+	for x in [20.0, 26.0]:
+		_cylinder(self, "NASATelemetryMast", 0.075, 5.0, SPACE_CENTER + Vector3(x, 2.7, 10.0), nasa_steel, 8)
+		_sphere(self, "NASATelemetryBeacon", 0.16, SPACE_CENTER + Vector3(x, 5.25, 10.0), _mat(Color("#E7B85A"), 0.3, 0.0, Color("#E7B85A")))
+	# Rooftop service pipes and loading-bay frames add scale to the high-bay.
+	for i in range(3):
+		_box(self, "NASARoofServicePipe", Vector3(0.18, 0.18, 12.0), SPACE_CENTER + Vector3(5.0 + i * 5.0, 18.0, -11.0), nasa_steel)
+	for x in [-5.0, 5.0]:
+		_box(self, "NASALoadingBayColumn", Vector3(0.32, 8.0, 0.32), SPACE_CENTER + Vector3(x, 4.2, -3.0), nasa_steel)
+
 func _build_military_base() -> void:
 	var sand := _mat(Color("#958D76"), 0.95)
 	var concrete := _mat(Color("#777F7A"), 0.9)
@@ -509,16 +571,42 @@ func _build_military_base() -> void:
 		for z in range(-16, 17, 8):
 			_cylinder(self, "ParadeGroundLamp", 0.12, 3.5, BASE_CENTER + Vector3(side * 22, 1.9, float(z)), brass, 8)
 
+
+	# Military installation detailing: command wing, vehicle hangar, gate
+	# inspection booth, wall piers and restrained service-yard markings.
+	var military_steel := _mat(Color("#465247"), 0.52, 0.42)
+	var military_glass := _mat(Color("#667F7C"), 0.28, 0.18)
+	_box(self, "MilitaryCommandBuilding", Vector3(13.0, 5.2, 7.0), BASE_CENTER + Vector3(-17.0, 2.7, -22.0), khaki)
+	_box(self, "MilitaryCommandRoof", Vector3(13.6, 0.45, 7.6), BASE_CENTER + Vector3(-17.0, 5.5, -22.0), olive)
+	for i in range(4):
+		_box(self, "MilitaryCommandWindow", Vector3(1.8, 1.35, 0.1), BASE_CENTER + Vector3(-21.5 + i * 3.0, 3.2, -18.42), military_glass)
+	_box(self, "MilitaryVehicleHangar", Vector3(10.0, 5.4, 8.0), BASE_CENTER + Vector3(13.0, 2.8, -29.0), sand)
+	_box(self, "MilitaryHangarRoof", Vector3(10.8, 0.45, 8.8), BASE_CENTER + Vector3(13.0, 5.65, -29.0), military_steel)
+	_box(self, "MilitaryHangarDoor", Vector3(0.12, 4.2, 6.8), BASE_CENTER + Vector3(7.92, 2.5, -29.0), military_steel)
+	for x in [-8.0, 8.0]:
+		_box(self, "MilitaryGateInspectionBooth", Vector3(3.0, 3.2, 3.0), BASE_CENTER + Vector3(x, 1.7, -20.0), khaki)
+		_box(self, "MilitaryGateBoothWindow", Vector3(2.3, 1.2, 0.08), BASE_CENTER + Vector3(x, 2.0, -18.43), military_glass)
+	for side in [-1.0, 1.0]:
+		for z in [-18.0, -6.0, 6.0, 18.0]:
+			_box(self, "MilitaryPerimeterWallPier", Vector3(0.95, 1.65, 1.0), BASE_CENTER + Vector3(side * 26.0, 0.85, z), sand)
+	for i in range(4):
+		_box(self, "MilitaryServiceYardMarking", Vector3(5.2, 0.025, 0.12), BASE_CENTER + Vector3(12.0, 0.29, -12.0 + i * 2.0), white)
+	# Flagpole hardware: halyard, cleat and reinforced cloth attachment edge.
+	_cylinder(self, "FlagpoleHalyard", 0.035, 14.0, BASE_CENTER + Vector3(0.28, 9.0, 0.0), military_steel, 6)
+	_box(self, "FlagpoleHalyardCleat", Vector3(0.12, 0.48, 0.12), BASE_CENTER + Vector3(0.26, 2.0, 0.0), brass)
+
 func _make_flag_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows := 8
-	var cols := 14
+	var rows := 20
+	var cols := 32
 	for y in range(rows + 1):
 		for x in range(cols + 1):
 			var u := float(x) / float(cols)
 			var v := float(y) / float(rows)
 			st.set_uv(Vector2(u, v))
+			# Dense, evenly spaced cloth grid gives the wind shader enough vertices
+			# for smooth folds without a high draw-call or texture-memory cost.
 			st.add_vertex(Vector3(u * 5.0, -v * 2.8, 0.0))
 	for y in range(rows):
 		for x in range(cols):
@@ -533,17 +621,31 @@ func _make_flag_material() -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = """
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, depth_draw_opaque, diffuse_burley, specular_schlick_ggx;
 uniform vec4 flag_tint : source_color = vec4(0.09, 0.29, 0.47, 1.0);
+uniform float wind_speed = 1.0;
+uniform float wind_strength = 1.0;
 void vertex() {
-	float primary_wave = sin(UV.x * 6.28318 - TIME * 2.1 + UV.y * 0.35);
-	float secondary_wave = sin(UV.x * 12.56636 - TIME * 1.35);
-	VERTEX.z += (primary_wave * 0.19 + secondary_wave * 0.045) * UV.x;
-	VERTEX.y += cos(UV.x * 7.0 - TIME * 1.7) * UV.x * 0.025;
+	float x = UV.x;
+	float y = UV.y;
+	float phase = TIME * wind_speed;
+	float envelope = x * x;
+	float broad_fold = sin(x * 7.2 - phase * 1.55 + y * 1.15);
+	float fine_fold = sin(x * 18.0 - phase * 2.05 + y * 2.4);
+	float gust = 0.78 + 0.22 * sin(phase * 0.31 + 0.7);
+	VERTEX.z += (broad_fold * 0.22 + fine_fold * 0.045) * envelope * gust * wind_strength;
+	VERTEX.y += (sin(x * 5.4 - phase * 1.2 + y * 0.8) * 0.055
+		+ cos(x * 12.0 - phase * 1.8) * 0.012) * envelope * wind_strength;
 }
 void fragment() {
-	ALBEDO = flag_tint.rgb;
-	ROUGHNESS = 0.84;
+	float weave_a = sin(UV.x * 620.0) * sin(UV.y * 420.0);
+	float weave_b = sin(UV.x * 310.0 + UV.y * 9.0);
+	float fabric = 0.975 + weave_a * 0.008 + weave_b * 0.006;
+	float edge_fade = smoothstep(0.0, 0.018, UV.x) * (1.0 - smoothstep(0.985, 1.0, UV.x));
+	ALBEDO = flag_tint.rgb * fabric * (0.985 + 0.015 * edge_fade);
+	ROUGHNESS = 0.92;
+	METALLIC = 0.0;
+	SPECULAR = 0.18;
 }
 """
 	var material := ShaderMaterial.new()
