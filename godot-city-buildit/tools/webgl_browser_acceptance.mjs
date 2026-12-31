@@ -1273,13 +1273,13 @@ const inspectSkyPixels = async () => mobileCanvas.evaluate(async canvas => {
 });
 const capture = async path => {
   stageLog('capturing ' + path);
-  const dataUrl = await mobileCanvas.evaluate(canvas => canvas.toDataURL('image/png'));
-  if (!dataUrl.startsWith('data:image/png;base64,')) {
-    throw new Error('WebGL canvas did not return a PNG data URL');
-  }
-  const png = Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
+  // WebGL exports use preserveDrawingBuffer=false. canvas.toDataURL() reads
+  // the transient drawing buffer and can save an all-black PNG even when the
+  // compositor displays the correct frame. Playwright's element screenshot
+  // captures the actual presented canvas, matching the user's visible output.
+  const png = await mobileCanvas.screenshot({ animations: 'disabled' });
   if (png.length < 4096 || png.readUInt32BE(16) < 320 || png.readUInt32BE(20) < 180) {
-    throw new Error('WebGL canvas capture is empty or below the mobile acceptance resolution');
+    throw new Error('Presented WebGL canvas capture is empty or below the mobile acceptance resolution');
   }
   await writeFile(path, png);
   captures.push(path.split('/').pop());
