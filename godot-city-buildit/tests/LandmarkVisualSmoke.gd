@@ -64,6 +64,16 @@ func _run() -> void:
 			_fail("%s detail escapes campus footprint: %s (%s)" % [owner, mesh_node.name, rect])
 			return
 		added_geometry += 1
+	for identity in [
+		["AirportTerminalIdentity", "INTERNATIONAL AIRPORT"],
+		["NASASpaceCenterIdentity", "NASA"],
+		["NASASpaceCenterSubtitle", "SPACE CENTER"],
+		["MilitaryCommandIdentity", "MILITARY COMMAND"]
+	]:
+		var sign := district.get_node_or_null(str(identity[0])) as Label3D
+		if sign == null or sign.text != str(identity[1]):
+			_fail("Missing visible landmark identity sign: " + str(identity[0]))
+			return
 	var flag := district.get_node_or_null("CeremonialFlagCloth") as MeshInstance3D
 	if flag == null or flag.mesh == null:
 		_fail("Ceremonial flag mesh is missing")
