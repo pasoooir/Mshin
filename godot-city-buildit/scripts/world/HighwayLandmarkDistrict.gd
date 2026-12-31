@@ -259,7 +259,9 @@ func _add_pixel_sign(parent: Node3D, sign_name: String, value: String, pos: Vect
 	var letters := MeshInstance3D.new()
 	letters.name = "PixelTextMesh"
 	letters.mesh = _pixel_text_mesh(value, cell)
-	letters.material_override = _mat(text_color, 0.42, 0.0, text_color * 0.12)
+	var text_material := _mat(text_color, 0.42, 0.0, text_color * 0.12)
+	text_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	letters.material_override = text_material
 	letters.position.z = 0.105
 	sign_root.add_child(letters)
 	return sign_root
