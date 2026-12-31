@@ -13,7 +13,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	var world := Node3D.new()
-	root.add_child(world)
+	get_tree().root.add_child(world)
 	var district = DistrictScript.build(world)
 	await get_tree().process_frame
 	var required := {
@@ -86,7 +86,7 @@ func _run() -> void:
 		return
 	print("[LandmarkVisualSmoke] PASS — airport, NASA and military detail geometry present and bounded; flag mesh=%d vertices; checked=%d new meshes." % [vertices.size(), added_geometry])
 	world.queue_free()
-	await process_frame
+	await get_tree().process_frame
 	get_tree().quit(0)
 
 func _fail(message: String) -> void:
