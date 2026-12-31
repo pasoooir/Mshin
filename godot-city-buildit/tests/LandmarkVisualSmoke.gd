@@ -66,9 +66,13 @@ func _run() -> void:
 		added_geometry += 1
 	for identity in [
 		["AirportTerminalIdentity", "INTERNATIONAL AIRPORT"],
+		["AirportTerminalIdentityRear", "INTERNATIONAL AIRPORT"],
 		["NASASpaceCenterIdentity", "NASA"],
+		["NASASpaceCenterIdentityRear", "NASA"],
 		["NASASpaceCenterSubtitle", "SPACE CENTER"],
-		["MilitaryCommandIdentity", "MILITARY COMMAND"]
+		["NASASpaceCenterSubtitleRear", "SPACE CENTER"],
+		["MilitaryCommandIdentity", "MILITARY COMMAND"],
+		["MilitaryCommandIdentityRear", "MILITARY COMMAND"]
 	]:
 		var sign := district.get_node_or_null(str(identity[0])) as Label3D
 		if sign == null or sign.text != str(identity[1]):
