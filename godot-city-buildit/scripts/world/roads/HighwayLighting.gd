@@ -17,14 +17,15 @@ const LIGHT_Z_POSITIONS: Array[float] = [
 ]
 const NIGHT_LIGHT_ENERGY := 28.0
 const NIGHT_FIXTURE_EMISSION := 0.9
-const ROAD_POOL_EMISSION := 0.85
-const ROAD_POOL_ALPHA := 0.42
+const ROAD_POOL_EMISSION := 1.15
+const ROAD_POOL_VISIBLE_THRESHOLD := 0.02
 const ROAD_POOL_SPACING := 48.0
 const ROAD_POOL_LENGTH := 46.0
 
 var _pole_material: StandardMaterial3D
 var _fixture_material: StandardMaterial3D
 var _road_pool_material: StandardMaterial3D
+var _road_pool_batches: Array[MultiMeshInstance3D] = []
 var _lights: Array[OmniLight3D] = []
 var _last_web_daylight_sample := -1.0
 
@@ -53,8 +54,10 @@ func build() -> void:
 	# as illuminated on WebGL/mobile without adding shadow-casting lights.
 	_road_pool_material = StandardMaterial3D.new()
 	_road_pool_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_road_pool_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_road_pool_material.albedo_color = Color(1.0, 0.78, 0.48, 0.0)
+	# Transparent emissive MultiMeshes intermittently disappear in the WebGL
+	# Compatibility renderer after a day/night scene reload. Use an opaque,
+	# unshaded overlay below the lane markings and toggle the batches at dusk.
+	_road_pool_material.albedo_color = Color("#302316")
 	_road_pool_material.emission_enabled = true
 	_road_pool_material.emission = Color("#FFD79A")
 	_road_pool_material.emission_energy_multiplier = 0.0
@@ -124,7 +127,9 @@ func build() -> void:
 
 func _build_road_light_pools() -> void:
 	var pool_mesh := BoxMesh.new()
-	pool_mesh.size = Vector3(14.6, 0.016, ROAD_POOL_LENGTH)
+	# Sit just above asphalt but below the lane-marking geometry (Y=0.174),
+	# so an opaque overlay never hides the white dashed/edge lines.
+	pool_mesh.size = Vector3(14.6, 0.004, ROAD_POOL_LENGTH)
 	for side in [-1.0, 1.0]:
 		var side_sign := float(side)
 		var batch := MultiMeshInstance3D.new()
@@ -137,11 +142,13 @@ func _build_road_light_pools() -> void:
 		for index in range(pool_count):
 			var z := -HighwaySystemScript.HIGHWAY_LENGTH * 0.5 + ROAD_POOL_SPACING * 0.5 + float(index) * ROAD_POOL_SPACING
 			var x := HighwaySystemScript.HIGHWAY_CENTER_X + side_sign * HighwaySystemScript.CARRIAGEWAY_OFFSET
-			multi.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(x, HighwaySystemScript.ASPHALT_Y + 0.018, z)))
+			multi.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(x, HighwaySystemScript.ASPHALT_Y + 0.003, z)))
 		batch.multimesh = multi
 		batch.material_override = _road_pool_material
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch.visible = false
 		add_child(batch)
+		_road_pool_batches.append(batch)
 
 
 func _create_pole_mesh() -> ArrayMesh:
@@ -184,8 +191,11 @@ func set_daylight(daylight: float) -> void:
 	if is_instance_valid(_fixture_material):
 		_fixture_material.emission_energy_multiplier = fixture_energy
 	if is_instance_valid(_road_pool_material):
-		_road_pool_material.albedo_color = Color(1.0, 0.78, 0.48, ROAD_POOL_ALPHA * night_factor)
 		_road_pool_material.emission_energy_multiplier = ROAD_POOL_EMISSION * night_factor
+	var pools_visible := night_factor > ROAD_POOL_VISIBLE_THRESHOLD
+	for pool_batch in _road_pool_batches:
+		if is_instance_valid(pool_batch):
+			pool_batch.visible = pools_visible
 	var maximum_light_energy := 0.0
 	var active_light_count := 0
 	for light in _lights:
