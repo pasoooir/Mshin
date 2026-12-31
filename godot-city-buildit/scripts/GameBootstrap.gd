@@ -84,6 +84,10 @@ func _restore_city() -> void:
 		# successful Google sign-in.
 		DayNightWeatherManager.call_deferred("initialize_optional_celestial_visuals")
 	if tunnel_visual_acceptance and is_instance_valid(world_presentation):
+		# Tunnel views need the same completed background world as the highway
+		# capture, plus restored-city-aware nature and celestial visuals.
+		world_presentation.call_deferred("build_authored_nature_after_restore")
+		DayNightWeatherManager.call_deferred("initialize_optional_celestial_visuals")
 		var start_acceptance_fleet := Callable(HighwayTrafficManager, "start_initial_fleet")
 		if world_presentation.has_signal("highway_ready"):
 			if not world_presentation.is_connected("highway_ready", start_acceptance_fleet):
