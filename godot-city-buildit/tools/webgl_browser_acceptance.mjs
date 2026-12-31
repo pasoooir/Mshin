@@ -1136,25 +1136,34 @@ const changedSurfaceCellRatio = (baseline, current) => {
   for (let i = 0; i < baseline.length; i++) if (Math.abs(baseline[i] - current[i]) >= 7.0) changed++;
   return changed / baseline.length;
 };
-const inspectWorldPixels = async () => mobileCanvas.evaluate(canvas => {
-  const sample = document.createElement('canvas');
-  sample.width = canvas.width; sample.height = canvas.height;
-  const context = sample.getContext('2d', { willReadFrequently: true });
-  context.drawImage(canvas, 0, 0);
-  const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
-  const x0 = Math.floor(sample.width * 0.12), x1 = Math.floor(sample.width * 0.88);
-  const y0 = Math.floor(sample.height * 0.22), y1 = Math.floor(sample.height * 0.82);
-  let count = 0, nearBlack = 0, totalLuma = 0;
-  for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
-    const i = (y * sample.width + x) * 4;
-    const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
-    totalLuma += 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    if (Math.max(r, g, b) <= 14) nearBlack++;
-    count++;
-  }
-  return { sampledPixels: count, meanLuminance: count ? totalLuma / count : 0,
-    nearBlackRatio: count ? nearBlack / count : 1 };
-});
+const inspectWorldPixels = async () => {
+  // Read the compositor-presented frame. drawImage(WebGL canvas) can observe
+  // a cleared drawing buffer when preserveDrawingBuffer=false.
+  const screenshot = await mobileCanvas.screenshot();
+  return page.evaluate(async encoded => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + encoded;
+    await image.decode();
+    const sample = document.createElement('canvas');
+    sample.width = image.naturalWidth;
+    sample.height = image.naturalHeight;
+    const context = sample.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
+    const x0 = Math.floor(sample.width * 0.12), x1 = Math.floor(sample.width * 0.88);
+    const y0 = Math.floor(sample.height * 0.22), y1 = Math.floor(sample.height * 0.82);
+    let count = 0, nearBlack = 0, totalLuma = 0;
+    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+      const i = (y * sample.width + x) * 4;
+      const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+      totalLuma += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      if (Math.max(r, g, b) <= 14) nearBlack++;
+      count++;
+    }
+    return { sampledPixels: count, meanLuminance: count ? totalLuma / count : 0,
+      nearBlackRatio: count ? nearBlack / count : 1 };
+  }, screenshot.toString('base64'));
+};
 const readWebGLDeviceDiagnostics = async () => mobileCanvas.evaluate(canvas => {
   const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
   if (!gl) return { contextAvailable: false };
