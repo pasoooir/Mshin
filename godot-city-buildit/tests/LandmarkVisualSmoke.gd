@@ -80,9 +80,14 @@ func _run() -> void:
 		["MilitaryCommandIdentityLeft", "MILITARY COMMAND"],
 		["MilitaryCommandIdentityRight", "MILITARY COMMAND"]
 	]:
-		var sign := district.get_node_or_null(str(identity[0])) as Label3D
-		if sign == null or sign.text != str(identity[1]):
+		var sign := district.get_node_or_null(str(identity[0])) as Node3D
+		if sign == null or not sign.has_meta("sign_text") or str(sign.get_meta("sign_text")) != str(identity[1]):
 			_fail("Missing visible landmark identity sign: " + str(identity[0]))
+			return
+		var sign_mesh := sign.get_node_or_null("PixelTextMesh") as MeshInstance3D
+		var sign_panel := sign.get_node_or_null("SignPanel") as MeshInstance3D
+		if sign_mesh == null or sign_mesh.mesh == null or sign_panel == null:
+			_fail("Landmark sign is missing its pixel geometry or backing panel: " + str(identity[0]))
 			return
 	var flag := district.get_node_or_null("CeremonialFlagCloth") as MeshInstance3D
 	if flag == null or flag.mesh == null:
