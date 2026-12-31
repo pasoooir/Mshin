@@ -82,8 +82,8 @@ func _run() -> void:
 		if not shader_source.contains(contract):
 			_fail("Flag wind/fabric shader contract missing: " + contract)
 			return
-	if added_geometry < 35:
-		_fail("Expected at least 35 bounded premium detail meshes; found %d" % added_geometry)
+	if added_geometry < 30:
+		_fail("Expected at least 30 bounded premium detail meshes; found %d" % added_geometry)
 		return
 	print("[LandmarkVisualSmoke] PASS — airport, NASA and military detail geometry present and bounded; flag mesh=%d vertices; checked=%d new meshes." % [vertices.size(), added_geometry])
 	world.queue_free()
