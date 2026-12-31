@@ -67,12 +67,18 @@ func _run() -> void:
 	for identity in [
 		["AirportTerminalIdentity", "INTERNATIONAL AIRPORT"],
 		["AirportTerminalIdentityRear", "INTERNATIONAL AIRPORT"],
+		["AirportTerminalIdentityLeft", "INTERNATIONAL AIRPORT"],
+		["AirportTerminalIdentityRight", "INTERNATIONAL AIRPORT"],
 		["NASASpaceCenterIdentity", "NASA"],
 		["NASASpaceCenterIdentityRear", "NASA"],
+		["NASASpaceCenterIdentityLeft", "NASA"],
+		["NASASpaceCenterIdentityRight", "NASA"],
 		["NASASpaceCenterSubtitle", "SPACE CENTER"],
 		["NASASpaceCenterSubtitleRear", "SPACE CENTER"],
 		["MilitaryCommandIdentity", "MILITARY COMMAND"],
-		["MilitaryCommandIdentityRear", "MILITARY COMMAND"]
+		["MilitaryCommandIdentityRear", "MILITARY COMMAND"],
+		["MilitaryCommandIdentityLeft", "MILITARY COMMAND"],
+		["MilitaryCommandIdentityRight", "MILITARY COMMAND"]
 	]:
 		var sign := district.get_node_or_null(str(identity[0])) as Label3D
 		if sign == null or sign.text != str(identity[1]):
