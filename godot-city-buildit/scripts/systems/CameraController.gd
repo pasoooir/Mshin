@@ -165,18 +165,18 @@ func focus_locked_land_foliage_acceptance(target_position: Vector3, target_zoom:
 
 
 func _focus_highway_acceptance() -> void:
-	# CI-only deterministic motorway framing. Use a world-space look_at rather
-	# than relying on the nested orbit rig's Euler composition. The camera is
-	# deliberately offset along both X and Z so the highway is visible in depth
-	# and the camera cannot end up looking through a perimeter ridge.
+	# CI-only deterministic motorway framing. Reuse the same proven orbit-rig
+	# transform used by RoadVisualSmoke's rendered facility overview; a direct
+	# Camera3D look_at from a high WebGL vantage produced a valid frustum but
+	# failed to show the ground geometry in SwiftShader.
 	_cancel_focus_transition(true)
 	var target := Vector3(-85.0, 0.0, 0.0)
 	global_position = target
 	focus_target = target
-	current_zoom = 150.0
-	camera_pitch_degrees = 48.0
-	orbit_pivot.rotation_degrees.y = 0.0
-	_orbit_target_degrees = 0.0
+	current_zoom = 105.0
+	camera_pitch_degrees = 42.0
+	orbit_pivot.rotation_degrees.y = -32.0
+	_orbit_target_degrees = -32.0
 	_tilt_target_degrees = camera_pitch_degrees
 	focus_zoom_target = -1.0
 	pan_velocity = Vector2.ZERO
@@ -196,12 +196,10 @@ func _focus_highway_acceptance() -> void:
 		camera.environment = null
 		push_warning("[HighwayAcceptanceCamera] WorldEnvironment unavailable during camera setup")
 
-	# Aim down the highway's actual Z axis from a raised south-east vantage.
-	# CameraRig remains at the road centre; only the Camera3D pose is overridden
-	# for this CI-only view and production camera controls are untouched.
-	var camera_offset := Vector3(105.0, 150.0, 165.0)
-	camera.global_position = target + camera_offset
-	camera.look_at(target + Vector3(0.0, 0.0, -20.0), Vector3.UP)
+	# Apply the rig transform before making it current. This pose matches the
+	# validated oblique overview composition and keeps the motorway centre in
+	# the lower-middle viewport without an extreme aerial angle.
+	_update_camera_transform()
 	camera.make_current()
 	_refresh_processing()
 	print("[HighwayAcceptanceCamera] settled target=", target,
