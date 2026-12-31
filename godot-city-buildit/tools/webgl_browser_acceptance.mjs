@@ -458,7 +458,12 @@ const reloadGameFrameWithSyntheticAuth = async url => {
   // Camera acceptance views must not capture the black/empty frame between
   // core geometry readiness and the completed highway, landmark and shoreline
   // build. Wait for WorldPresentation's explicit final-ready signal.
-  if (activeCameraFlags.length > 0) {
+  const requiresFullWorldPresentation = activeCameraFlags.some(flag =>
+    flag === 'highway_acceptance'
+    || flag === 'tunnel_north_acceptance'
+    || flag === 'tunnel_south_acceptance'
+  );
+  if (requiresFullWorldPresentation) {
     await page.waitForFunction(() => {
       const frame = document.getElementById('game-frame');
       return frame?.contentWindow?.__mshinWorldPresentationReady === true;
