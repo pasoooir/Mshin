@@ -453,6 +453,21 @@ const reloadGameFrameWithSyntheticAuth = async url => {
       && !frame?.contentDocument?.getElementById('status');
   }, null, { timeout: 30000, polling: 100 });
   stageLog('reload: authenticated city splash removed');
+  // Synthetic auth only opens the launcher gate; unlike the production
+  // PlayerAccountManager callback it does not await optional city presentation.
+  // Camera acceptance views must not capture the black/empty frame between
+  // core geometry readiness and the completed highway, landmark and shoreline
+  // build. Wait for WorldPresentation's explicit final-ready signal.
+  if (activeCameraFlags.length > 0) {
+    await page.waitForFunction(() => {
+      const frame = document.getElementById('game-frame');
+      return frame?.contentWindow?.__mshinWorldPresentationReady === true;
+    }, null, { timeout: 90000, polling: 100 });
+    await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    }));
+    stageLog('reload: full WorldPresentation ready; optional landmarks, highway and shoreline are rendered');
+  }
 };
 await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 // The player must explicitly press Play before the game iframe is revealed.
