@@ -752,20 +752,20 @@ void vertex() {
 	float y = UV.y;
 	float phase = TIME * wind_speed;
 	float envelope = x * x;
-	float broad_fold = sin(x * 7.2 - phase * 1.55 + y * 1.15);
-	float fine_fold = sin(x * 18.0 - phase * 2.05 + y * 2.4);
+	float broad_fold = sin(x * 5.8 - phase * 1.1 + y * 1.3) + 0.18 * sin(x * 2.7 + phase * 0.4);
+	float fine_fold = sin(x * 12.0 - phase * 1.8 + y * 2.4);
 	float gust = 0.78 + 0.22 * sin(phase * 0.31 + 0.7);
-	VERTEX.z += (broad_fold * 0.34 + fine_fold * 0.075) * envelope * gust * wind_strength;
-	VERTEX.y += (sin(x * 5.4 - phase * 1.2 + y * 0.8) * 0.085
-		+ cos(x * 12.0 - phase * 1.8) * 0.012) * envelope * wind_strength;
+	VERTEX.z += (broad_fold * 0.58 + fine_fold * 0.12) * envelope * gust * wind_strength;
+	VERTEX.y += (sin(x * 5.4 - phase * 1.2 + y * 0.8) * 0.16
+		+ cos(x * 12.0 - phase * 1.8) * 0.025) * envelope * wind_strength;
 }
 void fragment() {
 	float weave_a = sin(UV.x * 620.0) * sin(UV.y * 420.0);
 	float weave_b = sin(UV.x * 310.0 + UV.y * 9.0);
 	float fabric = 0.975 + weave_a * 0.008 + weave_b * 0.006;
 	float edge_fade = smoothstep(0.0, 0.018, UV.x) * (1.0 - smoothstep(0.985, 1.0, UV.x));
-	float hem = max(max(1.0 - smoothstep(0.0, 0.014, UV.x), smoothstep(0.986, 1.0, UV.x)),
-		max(1.0 - smoothstep(0.0, 0.012, UV.y), smoothstep(0.988, 1.0, UV.y)));
+	float hem = max(max(1.0 - smoothstep(0.0, 0.03, UV.x), smoothstep(0.97, 1.0, UV.x)),
+		max(1.0 - smoothstep(0.0, 0.03, UV.y), smoothstep(0.97, 1.0, UV.y)));
 	vec3 hem_color = vec3(0.72, 0.60, 0.34);
 	ALBEDO = mix(flag_tint.rgb * fabric * (0.985 + 0.015 * edge_fade), hem_color, hem * 0.82);
 	ROUGHNESS = 0.92;
