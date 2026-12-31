@@ -180,6 +180,22 @@ func _mat(color: Color, roughness: float = 0.8, metallic: float = 0.0, emission:
 	_surface_material_cache[cache_key] = m
 	return m
 
+
+func _label3d(parent: Node3D, label_name: String, value: String, pos: Vector3, color: Color, font_size: int = 64, pixel_size: float = 0.01, yaw: float = 0.0) -> Label3D:
+	var label := Label3D.new()
+	label.name = label_name
+	label.text = value
+	label.position = pos
+	label.rotation.y = yaw
+	label.modulate = color
+	label.font_size = font_size
+	label.pixel_size = pixel_size
+	label.outline_size = 8
+	label.outline_modulate = Color("#14212B")
+	label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	parent.add_child(label)
+	return label
+
 func _box(parent: Node3D, name: String, size: Vector3, pos: Vector3, material: Material, rotation: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
 	n.name = name
@@ -310,6 +326,14 @@ func _build_airport() -> void:
 		_box(self, "AirportApronLightHead", Vector3(0.9, 0.18, 0.55), AIRPORT_CENTER + Vector3(x, 5.15, 8.0), roof_light)
 	for i in range(4):
 		_box(self, "AirportTaxiwaySign", Vector3(1.35, 0.72, 0.12), AIRPORT_CENTER + Vector3(-47.0 + i * 29.0, 1.15, -4.0), _mat(Color("#315B45"), 0.65))
+	# High-contrast terminal identity is legible from the normal gameplay camera.
+	_label3d(self, "AirportTerminalIdentity", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-23.0, 4.15, 19.68), Color("#F7FAFC"), 52, 0.012, 0.0)
+	# End-wall glazing keeps the terminal architectural from oblique camera angles.
+	for side in [-1.0, 1.0]:
+		for i in range(3):
+			_box(self, "AirportTerminalEndWindow", Vector3(0.06, 1.55, 1.65), AIRPORT_CENTER + Vector3(-23.0 + side * 19.42, 3.1, 21.5 + i * 2.0), glass)
+	_box(self, "AirportTowerRoofWarningBand", Vector3(7.05, 0.22, 7.05), AIRPORT_CENTER + Vector3(27.0, 14.72, 24.0), yellow)
+
 	# Control-cab framing gives the tower a readable aviation silhouette.
 	for x in [-2.7, 2.7]:
 		_box(self, "AirportTowerCabFrame", Vector3(0.16, 2.35, 6.35), AIRPORT_CENTER + Vector3(27.0 + x, 13.4, 24.0), frame)
@@ -482,6 +506,14 @@ func _build_space_center() -> void:
 	_box(self, "NASAInsigniaOrbit", Vector3(0.1, 0.12, 2.6), SPACE_CENTER + Vector3(22.0, 10.5, -20.3), white, Vector3(0, 0, 0.6))
 
 
+
+	# Primary NASA identity on the visible high-bay elevation, with a larger
+	# insignia disc and a separate title line for distant camera readability.
+	_cylinder(self, "NASAPrimaryInsigniaDisc", 2.05, 0.16, SPACE_CENTER + Vector3(12.0, 10.4, -20.32), _mat(Color("#174B86"), 0.42), 32).rotation.x = PI * 0.5
+	_box(self, "NASAPrimaryInsigniaOrbit", Vector3(0.12, 0.14, 3.3), SPACE_CENTER + Vector3(12.0, 10.4, -20.43), white, Vector3(0.0, 0.0, 0.55))
+	_label3d(self, "NASASpaceCenterIdentity", "NASA", SPACE_CENTER + Vector3(12.0, 14.2, -20.48), Color("#FFFFFF"), 88, 0.014, 0.0)
+	_label3d(self, "NASASpaceCenterSubtitle", "SPACE CENTER", SPACE_CENTER + Vector3(12.0, 7.1, -20.48), Color("#EAF2F6"), 42, 0.01, 0.0)
+
 	# Aerospace campus: roof plant, mission telemetry, tracking antennas and
 	# service infrastructure. All details remain inside the existing footprint.
 	var nasa_steel := _mat(Color("#53636D"), 0.42, 0.72)
@@ -576,10 +608,10 @@ func _build_military_base() -> void:
 	# inspection booth, wall piers and restrained service-yard markings.
 	var military_steel := _mat(Color("#465247"), 0.52, 0.42)
 	var military_glass := _mat(Color("#667F7C"), 0.28, 0.18)
-	_box(self, "MilitaryCommandBuilding", Vector3(13.0, 5.2, 7.0), BASE_CENTER + Vector3(-17.0, 2.7, -22.0), khaki)
-	_box(self, "MilitaryCommandRoof", Vector3(13.6, 0.45, 7.6), BASE_CENTER + Vector3(-17.0, 5.5, -22.0), olive)
+	_box(self, "MilitaryCommandBuilding", Vector3(13.0, 5.2, 7.0), BASE_CENTER + Vector3(-17.0, 2.7, 18.0), khaki)
+	_box(self, "MilitaryCommandRoof", Vector3(13.6, 0.45, 7.6), BASE_CENTER + Vector3(-17.0, 5.5, 18.0), olive)
 	for i in range(4):
-		_box(self, "MilitaryCommandWindow", Vector3(1.8, 1.35, 0.1), BASE_CENTER + Vector3(-21.5 + i * 3.0, 3.2, -18.42), military_glass)
+		_box(self, "MilitaryCommandWindow", Vector3(1.8, 1.35, 0.1), BASE_CENTER + Vector3(-21.5 + i * 3.0, 3.2, 21.58), military_glass)
 	_box(self, "MilitaryVehicleHangar", Vector3(10.0, 5.4, 8.0), BASE_CENTER + Vector3(13.0, 2.8, -24.0), sand)
 	_box(self, "MilitaryHangarRoof", Vector3(10.8, 0.45, 8.8), BASE_CENTER + Vector3(13.0, 5.65, -23.0), military_steel)
 	_box(self, "MilitaryHangarDoor", Vector3(0.12, 4.2, 6.8), BASE_CENTER + Vector3(7.92, 2.5, -24.0), military_steel)
@@ -591,6 +623,10 @@ func _build_military_base() -> void:
 			_box(self, "MilitaryPerimeterWallPier", Vector3(0.95, 1.65, 1.0), BASE_CENTER + Vector3(side * 26.0, 0.85, z), sand)
 	for i in range(4):
 		_box(self, "MilitaryServiceYardMarking", Vector3(5.2, 0.025, 0.12), BASE_CENTER + Vector3(12.0, 0.29, -12.0 + i * 2.0), white)
+	# Command building is placed on the forward campus edge so its entrance,
+	# windows and identification are visible from the parade-ground camera.
+	_label3d(self, "MilitaryCommandIdentity", "MILITARY COMMAND", BASE_CENTER + Vector3(-17.0, 4.15, 21.62), Color("#F5F0DC"), 48, 0.011, PI)
+
 	# Flagpole hardware: halyard, cleat and reinforced cloth attachment edge.
 	_cylinder(self, "FlagpoleHalyard", 0.035, 14.0, BASE_CENTER + Vector3(0.28, 9.0, 0.0), military_steel, 6)
 	_box(self, "FlagpoleHalyardCleat", Vector3(0.12, 0.48, 0.12), BASE_CENTER + Vector3(0.26, 2.0, 0.0), brass)
