@@ -580,9 +580,9 @@ func _build_military_base() -> void:
 	_box(self, "MilitaryCommandRoof", Vector3(13.6, 0.45, 7.6), BASE_CENTER + Vector3(-17.0, 5.5, -22.0), olive)
 	for i in range(4):
 		_box(self, "MilitaryCommandWindow", Vector3(1.8, 1.35, 0.1), BASE_CENTER + Vector3(-21.5 + i * 3.0, 3.2, -18.42), military_glass)
-	_box(self, "MilitaryVehicleHangar", Vector3(10.0, 5.4, 8.0), BASE_CENTER + Vector3(13.0, 2.8, -29.0), sand)
-	_box(self, "MilitaryHangarRoof", Vector3(10.8, 0.45, 8.8), BASE_CENTER + Vector3(13.0, 5.65, -29.0), military_steel)
-	_box(self, "MilitaryHangarDoor", Vector3(0.12, 4.2, 6.8), BASE_CENTER + Vector3(7.92, 2.5, -29.0), military_steel)
+	_box(self, "MilitaryVehicleHangar", Vector3(10.0, 5.4, 8.0), BASE_CENTER + Vector3(13.0, 2.8, -24.0), sand)
+	_box(self, "MilitaryHangarRoof", Vector3(10.8, 0.45, 8.8), BASE_CENTER + Vector3(13.0, 5.65, -24.0), military_steel)
+	_box(self, "MilitaryHangarDoor", Vector3(0.12, 4.2, 6.8), BASE_CENTER + Vector3(7.92, 2.5, -24.0), military_steel)
 	for x in [-8.0, 8.0]:
 		_box(self, "MilitaryGateInspectionBooth", Vector3(3.0, 3.2, 3.0), BASE_CENTER + Vector3(x, 1.7, -20.0), khaki)
 		_box(self, "MilitaryGateBoothWindow", Vector3(2.3, 1.2, 0.08), BASE_CENTER + Vector3(x, 2.0, -18.43), military_glass)
