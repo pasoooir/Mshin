@@ -787,12 +787,18 @@ try {
 // the game may own fullscreen after the Play button is pressed.
 const mobileCanvas = page.frameLocator('#game-frame').locator('canvas');
 const readRoadPixelMetrics = async () => {
-  // WebGL canvases commonly use preserveDrawingBuffer=false. drawImage(canvas)
-  // can therefore read a cleared buffer even while the user sees the rendered
-  // frame. Sample a real Playwright PNG screenshot instead of the transient
-  // WebGL drawing buffer so this assertion measures the visible output.
+  // Project actual lane-center points through the active Godot camera. Fixed
+  // screen strips drift off the road when viewport aspect/zoom changes and can
+  // silently measure the median or empty ground instead of the asphalt.
+  const cameraState = await mobileCanvas.evaluate(canvas => {
+    const state = canvas.ownerDocument.defaultView.__mshinHighwayCameraState;
+    return state || null;
+  });
+  if (!cameraState?.ready || !cameraState.camera_current) {
+    throw new Error('Highway acceptance camera has not published a settled active pose: ' + JSON.stringify(cameraState));
+  }
   const screenshot = await mobileCanvas.screenshot();
-  return page.evaluate(async encoded => {
+  return page.evaluate(async ({ encoded, state }) => {
     const image = new Image();
     image.src = 'data:image/png;base64,' + encoded;
     await image.decode();
@@ -801,22 +807,37 @@ const readRoadPixelMetrics = async () => {
     scratch.height = image.naturalHeight;
     const context = scratch.getContext('2d', { willReadFrequently: true });
     context.drawImage(image, 0, 0);
-    const sample = (x0, x1) => {
-      const left = Math.max(0, Math.floor(x0 * scratch.width / 844));
-      const right = Math.min(scratch.width, Math.ceil(x1 * scratch.width / 844));
-      const top = Math.floor(55 * scratch.height / 390);
-      const bottom = Math.min(scratch.height, Math.ceil(340 * scratch.height / 390));
-      const pixels = context.getImageData(left, top, right - left, bottom - top).data;
+    const sample = points => {
       let luminance = 0;
       let count = 0;
-      for (let i = 0; i < pixels.length; i += 4) {
-        luminance += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
-        count++;
+      let visiblePoints = 0;
+      for (const point of points) {
+        if (point.behind) continue;
+        const centerX = Math.round(point.x * scratch.width / state.viewport.width);
+        const centerY = Math.round(point.y * scratch.height / state.viewport.height);
+        if (centerX < 5 || centerY < 5 || centerX >= scratch.width - 5 || centerY >= scratch.height - 5) continue;
+        visiblePoints++;
+        const pixels = context.getImageData(centerX - 4, centerY - 4, 9, 9).data;
+        for (let i = 0; i < pixels.length; i += 4) {
+          luminance += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+          count++;
+        }
       }
-      return count ? luminance / count : 0;
+      return { mean_luma: count ? luminance / count : 0, visible_points: visiblePoints, sampled_pixels: count };
     };
-    return { west_carriageway_mean_luma: sample(397, 420), east_carriageway_mean_luma: sample(422, 445) };
-  }, screenshot.toString('base64'));
+    const west = sample(state.west_samples || []);
+    const east = sample(state.east_samples || []);
+    return {
+      west_carriageway_mean_luma: west.mean_luma,
+      east_carriageway_mean_luma: east.mean_luma,
+      west_visible_sample_points: west.visible_points,
+      east_visible_sample_points: east.visible_points,
+      west_sampled_pixels: west.sampled_pixels,
+      east_sampled_pixels: east.sampled_pixels,
+      camera_position: state.camera_position,
+      camera_basis_z: state.camera_basis_z
+    };
+  }, { encoded: screenshot.toString('base64'), state: cameraState });
 };
 
 await page.waitForFunction(() => {
@@ -2025,15 +2046,23 @@ for (const lightingCase of highwayLightingCases) {
     const canvas = frame?.contentDocument?.querySelector('canvas');
     const history = childWindow?.__mshinLoadingHistory || [];
     const params = new URLSearchParams(childWindow?.location?.search || '');
-    const state = childWindow?.__mshinHighwayLightingState;
+    const lighting = childWindow?.__mshinHighwayLightingState;
+    const camera = childWindow?.__mshinHighwayCameraState;
     return Number(params.get('mshin_time')) === hours
       && params.get('highway_acceptance') === '1'
       && canvas && canvas.width >= 320 && canvas.height >= 180
       && history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100)
-      && state && state.light_count === 12 && state.pole_count === 20
-      && (hours === 12 ? state.maximum_light_energy <= 0.02 : state.maximum_light_energy >= 27.5);
+      && childWindow.__mshinWorldPresentationReady === true
+      && lighting && lighting.light_count === 12 && lighting.pole_count === 20
+      && (hours === 12 ? lighting.maximum_light_energy <= 0.02 : lighting.maximum_light_energy >= 27.5)
+      && camera?.ready === true && camera.camera_current === true
+      && (camera.west_samples || []).filter(point => !point.behind).length >= 8
+      && (camera.east_samples || []).filter(point => !point.behind).length >= 8;
   }, lightingCase.hours, { timeout: 90000, polling: 100 });
-  await page.waitForTimeout(1200);
+  await mobileCanvas.evaluate(canvas => new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
+  }));
+  await page.waitForTimeout(300);
   const lightingState = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => {
     const frame = canvas.ownerDocument.defaultView;
     return {
