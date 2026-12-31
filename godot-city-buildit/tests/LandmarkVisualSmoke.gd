@@ -35,7 +35,8 @@ func _run() -> void:
 				break
 		if owner.is_empty():
 			continue
-		if not (mesh_node is MeshInstance3D) or mesh_node.mesh == null:
+		var mesh_instance := mesh_node as MeshInstance3D
+		if mesh_instance == null or mesh_instance.mesh == null:
 			continue
 		if not (str(mesh_node.name).begins_with("AirportTerminalFacadePier")
 			or str(mesh_node.name).begins_with("AirportRoofRafter")
@@ -56,7 +57,7 @@ func _run() -> void:
 			or str(mesh_node.name).begins_with("MilitaryPerimeterWallPier")
 			or str(mesh_node.name).begins_with("MilitaryServiceYard")):
 			continue
-		var world_bounds: AABB = district._transform_mesh_aabb(mesh_node.mesh.get_aabb(), mesh_node.global_transform)
+		var world_bounds: AABB = district._transform_mesh_aabb(mesh_instance.mesh.get_aabb(), mesh_instance.global_transform)
 		var campus_bounds: Rect2 = CAMPUS_BOUNDS[owner]
 		var rect := Rect2(world_bounds.position.x, world_bounds.position.z, world_bounds.size.x, world_bounds.size.z)
 		if rect.position.x < campus_bounds.position.x - 0.05 or rect.position.y < campus_bounds.position.y - 0.05 or rect.end.x > campus_bounds.end.x + 0.05 or rect.end.y > campus_bounds.end.y + 0.05:
