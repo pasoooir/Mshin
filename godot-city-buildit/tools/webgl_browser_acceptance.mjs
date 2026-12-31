@@ -827,6 +827,17 @@ const readRoadPixelMetrics = async () => {
     scratch.height = image.naturalHeight;
     const context = scratch.getContext('2d', { willReadFrequently: true });
     context.drawImage(image, 0, 0);
+    let fullFrameLuma = 0;
+    let fullFrameNonBlack = 0;
+    let fullFrameMaxLuma = 0;
+    const framePixels = context.getImageData(0, 0, scratch.width, scratch.height).data;
+    const framePixelCount = framePixels.length / 4;
+    for (let i = 0; i < framePixels.length; i += 4) {
+      const luma = 0.2126 * framePixels[i] + 0.7152 * framePixels[i + 1] + 0.0722 * framePixels[i + 2];
+      fullFrameLuma += luma;
+      if (luma > 8) fullFrameNonBlack++;
+      if (luma > fullFrameMaxLuma) fullFrameMaxLuma = luma;
+    }
     const sample = points => {
       let luminance = 0;
       let count = 0;
@@ -854,6 +865,11 @@ const readRoadPixelMetrics = async () => {
       east_visible_sample_points: east.visible_points,
       west_sampled_pixels: west.sampled_pixels,
       east_sampled_pixels: east.sampled_pixels,
+      frame_mean_luma: framePixelCount ? fullFrameLuma / framePixelCount : 0,
+      frame_non_black_ratio: framePixelCount ? fullFrameNonBlack / framePixelCount : 0,
+      frame_max_luma: fullFrameMaxLuma,
+      frame_width: scratch.width,
+      frame_height: scratch.height,
       camera_position: state.camera_position,
       camera_basis_z: state.camera_basis_z
     };
