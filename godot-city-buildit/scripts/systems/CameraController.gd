@@ -259,6 +259,16 @@ func _publish_highway_acceptance_camera_state() -> void:
 		environment_state = {"present": false}
 	var key_light := get_tree().root.find_child("DirectionalLight3D", true, false) as DirectionalLight3D
 	var fill_light := get_tree().root.find_child("FillLight", true, false) as DirectionalLight3D
+	var world_root := get_tree().root.get_node_or_null("Main/World") as Node3D
+	var presentation_root := get_tree().root.get_node_or_null("Main/World/WorldPresentation") as Node3D
+	var highway_root := get_tree().root.find_child("CoastalHighway", true, false) as Node3D
+	var visible_mesh_count := 0
+	var total_mesh_count := 0
+	if is_instance_valid(world_root):
+		for node in world_root.find_children("*", "VisualInstance3D", true, false):
+			total_mesh_count += 1
+			if (node as VisualInstance3D).is_visible_in_tree():
+				visible_mesh_count += 1
 	var state := {
 		"ready": true,
 		"render_ready": true,
@@ -274,6 +284,14 @@ func _publish_highway_acceptance_camera_state() -> void:
 		"environment": environment_state,
 		"key_light_energy": key_light.light_energy if is_instance_valid(key_light) else -1.0,
 		"fill_light_energy": fill_light.light_energy if is_instance_valid(fill_light) else -1.0,
+		"world_visible": world_root.visible if is_instance_valid(world_root) else false,
+		"world_visible_in_tree": world_root.is_visible_in_tree() if is_instance_valid(world_root) else false,
+		"presentation_visible": presentation_root.visible if is_instance_valid(presentation_root) else false,
+		"presentation_visible_in_tree": presentation_root.is_visible_in_tree() if is_instance_valid(presentation_root) else false,
+		"highway_visible": highway_root.visible if is_instance_valid(highway_root) else false,
+		"highway_visible_in_tree": highway_root.is_visible_in_tree() if is_instance_valid(highway_root) else false,
+		"world_mesh_count": total_mesh_count,
+		"world_visible_mesh_count": visible_mesh_count,
 		"viewport": {"width": viewport_size.x, "height": viewport_size.y},
 		"west_samples": west_samples,
 		"east_samples": east_samples
