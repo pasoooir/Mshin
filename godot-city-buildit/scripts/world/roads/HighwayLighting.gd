@@ -206,7 +206,6 @@ func set_daylight(daylight: float) -> void:
 				active_light_count += 1
 	if OS.has_feature("web") and ( _last_web_daylight_sample < 0.0 or absf(normalized_daylight - _last_web_daylight_sample) >= 0.01 ):
 		_last_web_daylight_sample = normalized_daylight
-		var pools_visible := night_factor > ROAD_POOL_VISIBLE_THRESHOLD
 		var state := {
 			"daylight": normalized_daylight,
 			"night_factor": night_factor,
