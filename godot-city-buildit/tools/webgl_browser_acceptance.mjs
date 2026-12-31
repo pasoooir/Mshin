@@ -1180,13 +1180,16 @@ const readWebGLDeviceDiagnostics = async () => mobileCanvas.evaluate(canvas => {
     userAgent: canvas.ownerDocument.defaultView.navigator.userAgent
   };
 });
-const inspectSkyPixels = async () => mobileCanvas.evaluate(async canvas => {
-  const image = new Image();
-  image.src = canvas.toDataURL('image/png');
-  await image.decode();
+const inspectSkyPixels = async () => {
+  const screenshot = await mobileCanvas.screenshot();
+  return page.evaluate(async encoded => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + encoded;
+    await image.decode();
+  // Pixels come from the compositor-presented frame, not WebGL's transient buffer.
   const sample = document.createElement('canvas');
-  sample.width = image.width;
-  sample.height = image.height;
+  sample.width = image.naturalWidth;
+  sample.height = image.naturalHeight;
   const context = sample.getContext('2d', { willReadFrequently: true });
   context.drawImage(image, 0, 0);
   const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
@@ -1279,7 +1282,8 @@ const inspectSkyPixels = async () => mobileCanvas.evaluate(async canvas => {
     if (clusterSize >= 2) starClusters++;
   }
   return { blueRatio: blue / count, darkBlueRatio: darkBlue / count, whiteRatio: white / count, warmHorizonRatio: warmHorizon / horizonCount, starPixels, starClusters, sample: { windows: sampleWindows, y0, y1, horizonY0, horizonY1 } };
-});
+  }, screenshot.toString('base64'));
+};
 const capture = async path => {
   stageLog('capturing ' + path);
   // WebGL exports use preserveDrawingBuffer=false. canvas.toDataURL() reads
