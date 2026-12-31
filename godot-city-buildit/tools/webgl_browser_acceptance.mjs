@@ -786,29 +786,38 @@ try {
 // The page stays in its actual mobile landscape viewport from launch;
 // the game may own fullscreen after the Play button is pressed.
 const mobileCanvas = page.frameLocator('#game-frame').locator('canvas');
-const readRoadPixelMetrics = async () => mobileCanvas.evaluate(canvas => {
-  const scratch = document.createElement('canvas');
-  scratch.width = canvas.width;
-  scratch.height = canvas.height;
-  const context = scratch.getContext('2d', { willReadFrequently: true });
-  context.drawImage(canvas, 0, 0);
-  const sample = (x0, x1) => {
-    const left = Math.max(0, Math.floor(x0 * canvas.width / 844));
-    const right = Math.min(canvas.width, Math.ceil(x1 * canvas.width / 844));
-    const top = Math.floor(55 * canvas.height / 390);
-    const bottom = Math.min(canvas.height, Math.ceil(340 * canvas.height / 390));
-    const pixels = context.getImageData(left, top, right - left, bottom - top).data;
-    let luminance = 0;
-    let count = 0;
-    for (let i = 0; i < pixels.length; i += 4) {
-      luminance += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
-      count++;
-    }
-    return count ? luminance / count : 0;
-  };
-  // Sample asphalt only; exclude grass and shoulders from the metric.
-  return { west_carriageway_mean_luma: sample(397, 420), east_carriageway_mean_luma: sample(422, 445) };
-});
+const readRoadPixelMetrics = async () => {
+  // WebGL canvases commonly use preserveDrawingBuffer=false. drawImage(canvas)
+  // can therefore read a cleared buffer even while the user sees the rendered
+  // frame. Sample a real Playwright PNG screenshot instead of the transient
+  // WebGL drawing buffer so this assertion measures the visible output.
+  const screenshot = await mobileCanvas.screenshot();
+  return page.evaluate(async encoded => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + encoded;
+    await image.decode();
+    const scratch = document.createElement('canvas');
+    scratch.width = image.naturalWidth;
+    scratch.height = image.naturalHeight;
+    const context = scratch.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    const sample = (x0, x1) => {
+      const left = Math.max(0, Math.floor(x0 * scratch.width / 844));
+      const right = Math.min(scratch.width, Math.ceil(x1 * scratch.width / 844));
+      const top = Math.floor(55 * scratch.height / 390);
+      const bottom = Math.min(scratch.height, Math.ceil(340 * scratch.height / 390));
+      const pixels = context.getImageData(left, top, right - left, bottom - top).data;
+      let luminance = 0;
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        luminance += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+        count++;
+      }
+      return count ? luminance / count : 0;
+    };
+    return { west_carriageway_mean_luma: sample(397, 420), east_carriageway_mean_luma: sample(422, 445) };
+  }, screenshot.toString('base64'));
+};
 
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
