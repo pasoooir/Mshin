@@ -178,8 +178,8 @@ func _focus_highway_acceptance() -> void:
 	# frustum projection but a black 3D capture in Compatibility/WebGL.
 	current_zoom = 145.0
 	camera_pitch_degrees = 42.0
-	orbit_pivot.rotation_degrees.y = -45.0
-	_orbit_target_degrees = -45.0
+	orbit_pivot.rotation_degrees.y = 45.0
+	_orbit_target_degrees = 45.0
 	_tilt_target_degrees = camera_pitch_degrees
 	focus_zoom_target = -1.0
 	pan_velocity = Vector2.ZERO
