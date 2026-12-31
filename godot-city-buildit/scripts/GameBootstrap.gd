@@ -92,17 +92,18 @@ func _restore_city() -> void:
 		else:
 			HighwayTrafficManager.call_deferred("start_initial_fleet")
 	elif highway_visual_acceptance and is_instance_valid(world_presentation):
-		# Camera-only acceptance reloads do not perform a real Google sign-in.
-		# Start the same optional highway stage explicitly after the core city
-		# readiness boundary, and only start traffic after its road geometry
-		# exists. Calling the idempotent entry point now avoids a deferred call
-		# being lost while the bootstrap scene is completing.
+		# Reproduce the same post-authentication world handoff used in production.
+		# The browser fixture completes the launcher gate, not Godot's account
+		# session, so this acceptance-only branch must initialize authored nature
+		# and celestial visuals as the real auth callback does.
+		world_presentation.call_deferred("build_authored_nature_after_restore")
+		DayNightWeatherManager.call_deferred("initialize_optional_celestial_visuals")
 		var start_acceptance_fleet := Callable(HighwayTrafficManager, "start_initial_fleet")
 		if world_presentation.has_signal("highway_ready"):
 			if not world_presentation.is_connected("highway_ready", start_acceptance_fleet):
 				world_presentation.connect("highway_ready", start_acceptance_fleet, CONNECT_ONE_SHOT)
 		world_presentation.start_background_presentation()
-		print("[GameBootstrap] Highway visual acceptance requested; geometry_ready=%s optional_started=%s" % [
+		print("[GameBootstrap] Highway visual acceptance requested; geometry_ready=%s optional_started=%s authored_nature=scheduled" % [
 			world_presentation.get("is_world_geometry_ready"),
 			world_presentation.get("_optional_world_build_started")
 		])
