@@ -1,4 +1,4 @@
-extends SceneTree
+extends Node
 
 const DistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 
@@ -8,14 +8,14 @@ const CAMPUS_BOUNDS := {
 	"Military": Rect2(-177.0, -113.0, 54.0, 51.0)
 }
 
-func _initialize() -> void:
+func _ready() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	var district = DistrictScript.build(world)
-	await process_frame
+	await get_tree().process_frame
 	var required := {
 		"Airport": ["AirportTerminalFacadePier", "AirportRoofRafter", "AirportApronLightMast", "AirportTowerCabFrame"],
 		"NASA": ["NASAMissionOperationsWing", "NASATrackingDishReflector", "NASARadome", "NASATelemetryMast"],
@@ -87,8 +87,8 @@ func _run() -> void:
 	print("[LandmarkVisualSmoke] PASS — airport, NASA and military detail geometry present and bounded; flag mesh=%d vertices; checked=%d new meshes." % [vertices.size(), added_geometry])
 	world.queue_free()
 	await process_frame
-	quit(0)
+	get_tree().quit(0)
 
 func _fail(message: String) -> void:
 	push_error("[LandmarkVisualSmoke] " + message)
-	quit(1)
+	get_tree().quit(1)
