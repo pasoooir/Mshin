@@ -2091,9 +2091,7 @@ for (const lightingCase of highwayLightingCases) {
   // success callback as a real Google session. The synthetic loading-only
   // shortcut merely removes the launcher splash and does not restore the
   // authenticated world handoff, which can leave the 3D world hidden/empty.
-  const authenticatedLauncherUrl = new URL('/', page.url());
-  authenticatedLauncherUrl.search = lightingGameUrl.search;
-  await reloadGameFrameWithRealPlayerAuth(authenticatedLauncherUrl.toString());
+  await reloadGameFrameWithSyntheticAuth(lightingGameUrl.toString());
   await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
   await page.waitForFunction((hours) => {
     const frame = document.getElementById('game-frame');
