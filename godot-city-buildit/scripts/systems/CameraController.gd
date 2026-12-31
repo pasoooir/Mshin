@@ -165,13 +165,13 @@ func focus_locked_land_foliage_acceptance(target_position: Vector3, target_zoom:
 
 
 func _focus_highway_acceptance() -> void:
-	# CI-only deterministic motorway framing. Reuse the same proven orbit-rig
-	# transform used by RoadVisualSmoke's rendered facility overview; a direct
-	# Camera3D look_at from a high WebGL vantage produced a valid frustum but
-	# failed to show the ground geometry in SwiftShader.
+	# CI-only motorway framing. Start from the known-good RoadVisualSmoke
+	# overview camera position, then aim at the actual highway centre. This
+	# keeps the camera on the established city-side vantage rather than moving
+	# the rig origin onto the perimeter motorway and looking through the map.
 	_cancel_focus_transition(true)
 	var target := Vector3(-85.0, 0.0, 0.0)
-	global_position = target
+	global_position = Vector3(25.0, 0.0, 0.0)
 	focus_target = target
 	current_zoom = 105.0
 	camera_pitch_degrees = 42.0
@@ -196,10 +196,10 @@ func _focus_highway_acceptance() -> void:
 		camera.environment = null
 		push_warning("[HighwayAcceptanceCamera] WorldEnvironment unavailable during camera setup")
 
-	# Apply the rig transform before making it current. This pose matches the
-	# validated oblique overview composition and keeps the motorway centre in
-	# the lower-middle viewport without an extreme aerial angle.
-	_update_camera_transform()
+	# Keep the proven overview's world-space camera position, but point it at
+	# the highway. The default rig composition itself remains unchanged.
+	camera.global_position = Vector3(-16.0, 70.0, 66.0)
+	camera.look_at(target, Vector3.UP)
 	camera.make_current()
 	_refresh_processing()
 	print("[HighwayAcceptanceCamera] settled target=", target,
