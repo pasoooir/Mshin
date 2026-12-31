@@ -49,9 +49,9 @@ func build() -> void:
 	_fixture_material.emission_energy_multiplier = 0.02
 
 	# Compatibility renderer does not reliably produce useful diffuse bounce
-	# from a small number of high-mounted OmniLights. Add subtle, transparent
-	# emissive pools directly over each carriageway so the asphalt itself reads
-	# as illuminated on WebGL/mobile without adding shadow-casting lights.
+	# from a small number of high-mounted OmniLights. Add low-profile, opaque
+	# unshaded emissive pools over each carriageway; hide them in daylight so
+	# they remain a dedicated night-only visual layer on WebGL/mobile.
 	_road_pool_material = StandardMaterial3D.new()
 	_road_pool_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	# Transparent emissive MultiMeshes intermittently disappear in the WebGL
@@ -206,12 +206,16 @@ func set_daylight(daylight: float) -> void:
 				active_light_count += 1
 	if OS.has_feature("web") and ( _last_web_daylight_sample < 0.0 or absf(normalized_daylight - _last_web_daylight_sample) >= 0.01 ):
 		_last_web_daylight_sample = normalized_daylight
+		var pools_visible := night_factor > ROAD_POOL_VISIBLE_THRESHOLD
 		var state := {
 			"daylight": normalized_daylight,
 			"night_factor": night_factor,
 			"pole_count": POLE_Z_POSITIONS.size() * 2,
 			"light_count": _lights.size(),
 			"active_light_count": active_light_count,
-			"maximum_light_energy": maximum_light_energy
+			"maximum_light_energy": maximum_light_energy,
+			"road_pool_batch_count": _road_pool_batches.size(),
+			"road_pool_visible": pools_visible,
+			"road_pool_emission": _road_pool_material.emission_energy_multiplier if is_instance_valid(_road_pool_material) else 0.0
 		}
 		JavaScriptBridge.eval("window.__mshinHighwayLightingState = " + JSON.stringify(state) + ";", true)
