@@ -86,7 +86,7 @@ func _run() -> void:
 			return
 		var sign_mesh := sign.get_node_or_null("PixelTextMesh") as MeshInstance3D
 		var sign_panel := sign.get_node_or_null("SignPanel") as MeshInstance3D
-		if sign_mesh == null or sign_mesh.mesh == null or sign_panel == null:
+		if sign_mesh == null or sign_mesh.mesh == null or sign_panel == null or sign_mesh.mesh.get_surface_count() < 1:
 			_fail("Landmark sign is missing its pixel geometry or backing panel: " + str(identity[0]))
 			return
 	var flag := district.get_node_or_null("CeremonialFlagCloth") as MeshInstance3D
