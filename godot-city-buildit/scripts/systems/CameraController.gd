@@ -165,13 +165,69 @@ func focus_locked_land_foliage_acceptance(target_position: Vector3, target_zoom:
 
 
 func _focus_highway_acceptance() -> void:
-	# CI-only deterministic view: align the camera with the motorway axis.
-	# This runs after city restoration so the regular startup intro cannot
-	# replace the acceptance pose. Production camera controls are unchanged.
-	var target := _clamp_world_target(Vector3(-85.0, global_position.y, 0.0))
+	# CI-only deterministic motorway framing. Do not tween this pose: WebGL
+	# can suspend the first-frame camera tween while the authenticated scene is
+	# being revealed, leaving the renderer pointed at the previous city view.
+	# The pose uses the normal orbit rig; production controls are unchanged.
+	_cancel_focus_transition(true)
+	var target := _clamp_world_target(Vector3(-85.0, 0.0, 0.0))
+	global_position = target
 	focus_target = target
-	print("[HighwayAcceptanceCamera] enabled=true target=", target, " zoom_before=", current_zoom)
-	_start_focus_tween(target, 68.0, 0.0, 65.0, 0.8)
+	current_zoom = 189.0
+	camera_pitch_degrees = rad_to_deg(atan2(115.0, 150.0))
+	orbit_pivot.rotation_degrees.y = 0.0
+	_orbit_target_degrees = 0.0
+	_tilt_target_degrees = camera_pitch_degrees
+	focus_zoom_target = -1.0
+	pan_velocity = Vector2.ZERO
+	is_focus_animating = false
+	camera.fov = 62.0
+	_update_camera_transform()
+	camera.make_current()
+	call_deferred("_publish_highway_acceptance_camera_state")
+	_refresh_processing()
+	print("[HighwayAcceptanceCamera] settled target=", target,
+		" camera=", camera.global_position,
+		" yaw=", orbit_pivot.rotation_degrees.y,
+		" pitch=", camera_pitch_degrees,
+		" zoom=", current_zoom,
+		" active=", camera.current)
+
+
+func _publish_highway_acceptance_camera_state() -> void:
+	if not is_inside_tree() or not is_instance_valid(camera):
+		return
+	var west_samples: Array[Dictionary] = []
+	var east_samples: Array[Dictionary] = []
+	var lane_offsets := [-5.55, -1.85, 1.85, 5.55]
+	var road_z_samples := [-80.0, -40.0, 0.0, 40.0, 80.0]
+	for z in road_z_samples:
+		for lane_offset in lane_offsets:
+			var west_world := Vector3(-85.0 - 7.8 + lane_offset, 0.18, z)
+			var east_world := Vector3(-85.0 + 7.8 + lane_offset, 0.18, z)
+			var west_screen := camera.unproject_position(west_world)
+			var east_screen := camera.unproject_position(east_world)
+			west_samples.append({
+				"x": west_screen.x, "y": west_screen.y,
+				"behind": camera.is_position_behind(west_world)
+			})
+			east_samples.append({
+				"x": east_screen.x, "y": east_screen.y,
+				"behind": camera.is_position_behind(east_world)
+			})
+	var viewport_size := get_viewport().get_visible_rect().size
+	var state := {
+		"ready": true,
+		"camera_current": camera.current,
+		"camera_position": [camera.global_position.x, camera.global_position.y, camera.global_position.z],
+		"camera_basis_z": [camera.global_basis.z.x, camera.global_basis.z.y, camera.global_basis.z.z],
+		"viewport": {"width": viewport_size.x, "height": viewport_size.y},
+		"west_samples": west_samples,
+		"east_samples": east_samples
+	}
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__mshinHighwayCameraState = " + JSON.stringify(state) + ";", true)
+	print("[HighwayAcceptanceCamera][SettledState] ", JSON.stringify(state))
 
 func _apply_tunnel_acceptance_after_startup(direction: float) -> void:
 	# Called only after GameBootstrap reports City ready. CI tunnel framing is
