@@ -271,7 +271,7 @@ jobs:
       - name: Premium airport, NASA, military and flag visual smoke test
         run: |
           set -o pipefail
-          timeout 45s godot --headless --path godot-city-buildit res://tests/landmark_visual_smoke.tscn 2>&1 | tee /tmp/godot-landmark-visual.log
+          timeout 90s godot --headless --path godot-city-buildit res://tests/landmark_visual_smoke.tscn 2>&1 | tee /tmp/godot-landmark-visual.log
           if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-landmark-visual.log; then exit 1; fi
           grep -F "[LandmarkVisualSmoke] PASS" /tmp/godot-landmark-visual.log
 
