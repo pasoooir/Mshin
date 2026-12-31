@@ -173,10 +173,13 @@ func _focus_highway_acceptance() -> void:
 	var target := _clamp_world_target(Vector3(-85.0, 0.0, 0.0))
 	global_position = target
 	focus_target = target
-	current_zoom = 189.0
-	camera_pitch_degrees = rad_to_deg(atan2(115.0, 150.0))
-	orbit_pivot.rotation_degrees.y = 0.0
-	_orbit_target_degrees = 0.0
+	# Use the game's proven oblique presentation angle rather than looking
+	# straight down the motorway axis. The near-axial view produced a valid
+	# frustum projection but a black 3D capture in Compatibility/WebGL.
+	current_zoom = 145.0
+	camera_pitch_degrees = 42.0
+	orbit_pivot.rotation_degrees.y = -45.0
+	_orbit_target_degrees = -45.0
 	_tilt_target_degrees = camera_pitch_degrees
 	focus_zoom_target = -1.0
 	pan_velocity = Vector2.ZERO
@@ -216,9 +219,12 @@ func _publish_highway_acceptance_camera_state() -> void:
 				"behind": camera.is_position_behind(east_world)
 			})
 	var viewport_size := get_viewport().get_visible_rect().size
+	var active_camera := get_viewport().get_camera_3d()
 	var state := {
 		"ready": true,
 		"camera_current": camera.current,
+		"active_camera_path": str(active_camera.get_path()) if is_instance_valid(active_camera) else "",
+		"cull_mask": camera.cull_mask,
 		"camera_position": [camera.global_position.x, camera.global_position.y, camera.global_position.z],
 		"camera_basis_z": [camera.global_basis.z.x, camera.global_basis.z.y, camera.global_basis.z.z],
 		"viewport": {"width": viewport_size.x, "height": viewport_size.y},
