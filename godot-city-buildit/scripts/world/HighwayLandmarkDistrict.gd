@@ -333,8 +333,8 @@ func _build_airport() -> void:
 
 	# Identity panels on the terminal end elevations remain readable when the
 	# city camera approaches from either side of the runway.
-	_label3d(self, "AirportTerminalIdentityLeft", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-42.28, 4.15, 29.0), Color("#F7FAFC"), 84, 0.018, PI * 0.5)
-	_label3d(self, "AirportTerminalIdentityRight", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-3.72, 4.15, 29.0), Color("#F7FAFC"), 84, 0.018, -PI * 0.5)
+	_label3d(self, "AirportTerminalIdentityLeft", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-42.72, 4.15, 29.0), Color("#F7FAFC"), 84, 0.018, PI * 0.5)
+	_label3d(self, "AirportTerminalIdentityRight", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-3.28, 4.15, 29.0), Color("#F7FAFC"), 84, 0.018, -PI * 0.5)
 	# End-wall glazing keeps the terminal architectural from oblique camera angles.
 	for side in [-1.0, 1.0]:
 		for i in range(3):
@@ -525,8 +525,8 @@ func _build_space_center() -> void:
 
 
 	# Side-elevation identity plates cover the oblique high-bay camera approach.
-	_label3d(self, "NASASpaceCenterIdentityLeft", "NASA", SPACE_CENTER + Vector3(3.15, 14.2, -12.0), Color("#FFFFFF"), 120, 0.02, PI * 0.5)
-	_label3d(self, "NASASpaceCenterIdentityRight", "NASA", SPACE_CENTER + Vector3(20.85, 14.2, -12.0), Color("#FFFFFF"), 120, 0.02, -PI * 0.5)
+	_label3d(self, "NASASpaceCenterIdentityLeft", "NASA", SPACE_CENTER + Vector3(2.72, 14.2, -12.0), Color("#FFFFFF"), 120, 0.02, PI * 0.5)
+	_label3d(self, "NASASpaceCenterIdentityRight", "NASA", SPACE_CENTER + Vector3(21.28, 14.2, -12.0), Color("#FFFFFF"), 120, 0.02, -PI * 0.5)
 	# Aerospace campus: roof plant, mission telemetry, tracking antennas and
 	# service infrastructure. All details remain inside the existing footprint.
 	var nasa_steel := _mat(Color("#53636D"), 0.42, 0.72)
@@ -642,8 +642,8 @@ func _build_military_base() -> void:
 	_label3d(self, "MilitaryCommandIdentityRear", "MILITARY COMMAND", BASE_CENTER + Vector3(-17.0, 4.15, 14.38), Color("#F5F0DC"), 48, 0.011, 0.0)
 
 
-	_label3d(self, "MilitaryCommandIdentityLeft", "MILITARY COMMAND", BASE_CENTER + Vector3(-23.28, 4.15, 18.0), Color("#F5F0DC"), 76, 0.018, PI * 0.5)
-	_label3d(self, "MilitaryCommandIdentityRight", "MILITARY COMMAND", BASE_CENTER + Vector3(-10.72, 4.15, 18.0), Color("#F5F0DC"), 76, 0.018, -PI * 0.5)
+	_label3d(self, "MilitaryCommandIdentityLeft", "MILITARY COMMAND", BASE_CENTER + Vector3(-23.72, 4.15, 18.0), Color("#F5F0DC"), 76, 0.018, PI * 0.5)
+	_label3d(self, "MilitaryCommandIdentityRight", "MILITARY COMMAND", BASE_CENTER + Vector3(-10.28, 4.15, 18.0), Color("#F5F0DC"), 76, 0.018, -PI * 0.5)
 	# Flagpole hardware: halyard, cleat and reinforced cloth attachment edge.
 	_cylinder(self, "FlagpoleHalyard", 0.035, 14.0, BASE_CENTER + Vector3(0.28, 9.0, 0.0), military_steel, 6)
 	_box(self, "FlagpoleHalyardCleat", Vector3(0.12, 0.48, 0.12), BASE_CENTER + Vector3(0.26, 2.0, 0.0), brass)
