@@ -327,7 +327,8 @@ func _build_airport() -> void:
 	for i in range(4):
 		_box(self, "AirportTaxiwaySign", Vector3(1.35, 0.72, 0.12), AIRPORT_CENTER + Vector3(-47.0 + i * 29.0, 1.15, -4.0), _mat(Color("#315B45"), 0.65))
 	# High-contrast terminal identity is legible from the normal gameplay camera.
-	_label3d(self, "AirportTerminalIdentity", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-23.0, 4.15, 19.68), Color("#F7FAFC"), 52, 0.012, 0.0)
+	_label3d(self, "AirportTerminalIdentity", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-23.0, 4.15, 24.68), Color("#F7FAFC"), 52, 0.012, 0.0)
+	_label3d(self, "AirportTerminalIdentityRear", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-23.0, 4.15, 33.25), Color("#F7FAFC"), 52, 0.012, PI)
 	# End-wall glazing keeps the terminal architectural from oblique camera angles.
 	for side in [-1.0, 1.0]:
 		for i in range(3):
@@ -513,6 +514,8 @@ func _build_space_center() -> void:
 	_box(self, "NASAPrimaryInsigniaOrbit", Vector3(0.12, 0.14, 3.3), SPACE_CENTER + Vector3(12.0, 10.4, -20.43), white, Vector3(0.0, 0.0, 0.55))
 	_label3d(self, "NASASpaceCenterIdentity", "NASA", SPACE_CENTER + Vector3(12.0, 14.2, -20.48), Color("#FFFFFF"), 88, 0.014, 0.0)
 	_label3d(self, "NASASpaceCenterSubtitle", "SPACE CENTER", SPACE_CENTER + Vector3(12.0, 7.1, -20.48), Color("#EAF2F6"), 42, 0.01, 0.0)
+	_label3d(self, "NASASpaceCenterIdentityRear", "NASA", SPACE_CENTER + Vector3(12.0, 14.2, -3.55), Color("#FFFFFF"), 88, 0.014, PI)
+	_label3d(self, "NASASpaceCenterSubtitleRear", "SPACE CENTER", SPACE_CENTER + Vector3(12.0, 7.1, -3.55), Color("#EAF2F6"), 42, 0.01, PI)
 
 	# Aerospace campus: roof plant, mission telemetry, tracking antennas and
 	# service infrastructure. All details remain inside the existing footprint.
@@ -626,6 +629,7 @@ func _build_military_base() -> void:
 	# Command building is placed on the forward campus edge so its entrance,
 	# windows and identification are visible from the parade-ground camera.
 	_label3d(self, "MilitaryCommandIdentity", "MILITARY COMMAND", BASE_CENTER + Vector3(-17.0, 4.15, 21.62), Color("#F5F0DC"), 48, 0.011, PI)
+	_label3d(self, "MilitaryCommandIdentityRear", "MILITARY COMMAND", BASE_CENTER + Vector3(-17.0, 4.15, 14.38), Color("#F5F0DC"), 48, 0.011, 0.0)
 
 	# Flagpole hardware: halyard, cleat and reinforced cloth attachment edge.
 	_cylinder(self, "FlagpoleHalyard", 0.035, 14.0, BASE_CENTER + Vector3(0.28, 9.0, 0.0), military_steel, 6)
@@ -669,8 +673,8 @@ void vertex() {
 	float broad_fold = sin(x * 7.2 - phase * 1.55 + y * 1.15);
 	float fine_fold = sin(x * 18.0 - phase * 2.05 + y * 2.4);
 	float gust = 0.78 + 0.22 * sin(phase * 0.31 + 0.7);
-	VERTEX.z += (broad_fold * 0.22 + fine_fold * 0.045) * envelope * gust * wind_strength;
-	VERTEX.y += (sin(x * 5.4 - phase * 1.2 + y * 0.8) * 0.055
+	VERTEX.z += (broad_fold * 0.34 + fine_fold * 0.075) * envelope * gust * wind_strength;
+	VERTEX.y += (sin(x * 5.4 - phase * 1.2 + y * 0.8) * 0.085
 		+ cos(x * 12.0 - phase * 1.8) * 0.012) * envelope * wind_strength;
 }
 void fragment() {
@@ -678,7 +682,10 @@ void fragment() {
 	float weave_b = sin(UV.x * 310.0 + UV.y * 9.0);
 	float fabric = 0.975 + weave_a * 0.008 + weave_b * 0.006;
 	float edge_fade = smoothstep(0.0, 0.018, UV.x) * (1.0 - smoothstep(0.985, 1.0, UV.x));
-	ALBEDO = flag_tint.rgb * fabric * (0.985 + 0.015 * edge_fade);
+	float hem = max(max(1.0 - smoothstep(0.0, 0.014, UV.x), smoothstep(0.986, 1.0, UV.x)),
+		max(1.0 - smoothstep(0.0, 0.012, UV.y), smoothstep(0.988, 1.0, UV.y)));
+	vec3 hem_color = vec3(0.72, 0.60, 0.34);
+	ALBEDO = mix(flag_tint.rgb * fabric * (0.985 + 0.015 * edge_fade), hem_color, hem * 0.82);
 	ROUGHNESS = 0.92;
 	METALLIC = 0.0;
 	SPECULAR = 0.18;
