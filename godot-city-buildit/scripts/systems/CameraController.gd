@@ -176,10 +176,10 @@ func _focus_highway_acceptance() -> void:
 	# Use the game's proven oblique presentation angle rather than looking
 	# straight down the motorway axis. The near-axial view produced a valid
 	# frustum projection but a black 3D capture in Compatibility/WebGL.
-	current_zoom = 145.0
-	camera_pitch_degrees = 42.0
-	orbit_pivot.rotation_degrees.y = 45.0
-	_orbit_target_degrees = 45.0
+	current_zoom = 150.0
+	camera_pitch_degrees = 48.0
+	orbit_pivot.rotation_degrees.y = 90.0
+	_orbit_target_degrees = 90.0
 	_tilt_target_degrees = camera_pitch_degrees
 	focus_zoom_target = -1.0
 	pan_velocity = Vector2.ZERO
