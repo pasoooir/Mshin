@@ -2087,7 +2087,11 @@ for (const lightingCase of highwayLightingCases) {
   }
   lightingGameUrl.searchParams.set('highway_acceptance', '1');
   lightingGameUrl.searchParams.set('mshin_time', String(lightingCase.hours));
-  await reloadGameFrameWithSyntheticAuth(lightingGameUrl.toString());
+  // Highway acceptance must traverse the same PlayerAccountManager
+  // success callback as a real Google session. The synthetic loading-only
+  // shortcut merely removes the launcher splash and does not restore the
+  // authenticated world handoff, which can leave the 3D world hidden/empty.
+  await reloadGameFrameWithRealPlayerAuth(lightingGameUrl.toString());
   await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
   await page.waitForFunction((hours) => {
     const frame = document.getElementById('game-frame');
