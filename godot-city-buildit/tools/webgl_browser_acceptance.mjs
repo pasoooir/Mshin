@@ -2054,7 +2054,10 @@ for (const lightingCase of highwayLightingCases) {
       && history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100)
       && childWindow.__mshinWorldPresentationReady === true
       && lighting && lighting.light_count === 12 && lighting.pole_count === 20
-      && (hours === 12 ? lighting.maximum_light_energy <= 0.02 : lighting.maximum_light_energy >= 27.5)
+      && lighting.road_pool_batch_count === 2
+      && (hours === 12
+        ? lighting.maximum_light_energy <= 0.02 && lighting.road_pool_visible === false
+        : lighting.maximum_light_energy >= 27.5 && lighting.road_pool_visible === true && lighting.road_pool_emission >= 1.1)
       && camera?.ready === true && camera.camera_current === true
       && (camera.west_samples || []).filter(point => !point.behind).length >= 8
       && (camera.east_samples || []).filter(point => !point.behind).length >= 8;
@@ -2075,7 +2078,10 @@ for (const lightingCase of highwayLightingCases) {
     || lightingState.runtime?.light_count !== 12
     || lightingState.runtime?.pole_count !== 20
     || lightingState.runtime?.maximum_light_energy < lightingCase.minimumEnergy
-    || lightingState.runtime?.maximum_light_energy > lightingCase.maximumEnergy) {
+    || lightingState.runtime?.maximum_light_energy > lightingCase.maximumEnergy
+    || lightingState.runtime?.road_pool_batch_count !== 2
+    || lightingState.runtime?.road_pool_visible !== (lightingCase.label === 'night')
+    || (lightingCase.label === 'night' && lightingState.runtime?.road_pool_emission < 1.1)) {
     throw new Error('Highway LED runtime state does not match the requested solar time: ' + JSON.stringify(lightingState));
   }
   // Runtime light energy changes before the GPU has necessarily drawn
@@ -2092,7 +2098,12 @@ for (const lightingCase of highwayLightingCases) {
     }
     if (roadPixelMetrics.west_carriageway_mean_luma < 55
       || roadPixelMetrics.east_carriageway_mean_luma < 55) {
-      throw new Error('Nighttime asphalt did not reach the required rendered luminance after 10 seconds: ' + JSON.stringify(roadPixelMetrics));
+      await capture('artifacts/visual-acceptance/highway-night-failure.png');
+      throw new Error('Nighttime asphalt did not reach the required rendered luminance after 10 seconds: ' + JSON.stringify({
+        lighting: lightingState.runtime,
+        camera: await mobileCanvas.evaluate(canvas => canvas.ownerDocument.defaultView.__mshinHighwayCameraState),
+        pixels: roadPixelMetrics
+      }));
     }
   }
   await capture('artifacts/visual-acceptance/highway-' + lightingCase.label + '.png');
