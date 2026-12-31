@@ -2091,7 +2091,11 @@ for (const lightingCase of highwayLightingCases) {
       && (hours === 12
         ? lighting.maximum_light_energy <= 0.02 && lighting.road_pool_visible === false
         : lighting.maximum_light_energy >= 27.5 && lighting.road_pool_visible === true && lighting.road_pool_emission >= 1.1)
-      && camera?.ready === true && camera.camera_current === true
+      && camera?.ready === true && camera.render_ready === true && camera.camera_current === true
+      && camera.cull_mask > 0 && camera.camera_far >= 1000
+      && camera.environment?.present === true
+      && camera.environment.ambient_energy > 0.2
+      && camera.key_light_energy >= 0
       && (camera.west_samples || []).filter(point => !point.behind).length >= 8
       && (camera.east_samples || []).filter(point => !point.behind).length >= 8;
   }, lightingCase.hours, { timeout: 90000, polling: 100 });
@@ -2135,6 +2139,15 @@ for (const lightingCase of highwayLightingCases) {
       throw new Error('Nighttime asphalt did not reach the required rendered luminance after 10 seconds: ' + JSON.stringify({
         lighting: lightingState.runtime,
         camera: await mobileCanvas.evaluate(canvas => canvas.ownerDocument.defaultView.__mshinHighwayCameraState),
+        webgl: await mobileCanvas.evaluate(canvas => {
+          const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+          return gl ? {
+            drawingBufferWidth: gl.drawingBufferWidth,
+            drawingBufferHeight: gl.drawingBufferHeight,
+            contextLost: gl.isContextLost(),
+            error: gl.getError()
+          } : { contextAvailable: false };
+        }),
         pixels: roadPixelMetrics
       }));
     }
