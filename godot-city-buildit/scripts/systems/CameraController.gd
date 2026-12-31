@@ -165,41 +165,65 @@ func focus_locked_land_foliage_acceptance(target_position: Vector3, target_zoom:
 
 
 func _focus_highway_acceptance() -> void:
-	# CI-only deterministic motorway framing. Do not tween this pose: WebGL
-	# can suspend the first-frame camera tween while the authenticated scene is
-	# being revealed, leaving the renderer pointed at the previous city view.
-	# The pose uses the normal orbit rig; production controls are unchanged.
+	# CI-only deterministic motorway framing. Use a world-space look_at rather
+	# than relying on the nested orbit rig's Euler composition. The camera is
+	# deliberately offset along both X and Z so the highway is visible in depth
+	# and the camera cannot end up looking through a perimeter ridge.
 	_cancel_focus_transition(true)
-	var target := _clamp_world_target(Vector3(-85.0, 0.0, 0.0))
+	var target := Vector3(-85.0, 0.0, 0.0)
 	global_position = target
 	focus_target = target
-	# Use the game's proven oblique presentation angle rather than looking
-	# straight down the motorway axis. The near-axial view produced a valid
-	# frustum projection but a black 3D capture in Compatibility/WebGL.
 	current_zoom = 150.0
 	camera_pitch_degrees = 48.0
-	orbit_pivot.rotation_degrees.y = 90.0
-	_orbit_target_degrees = 90.0
+	orbit_pivot.rotation_degrees.y = 0.0
+	_orbit_target_degrees = 0.0
 	_tilt_target_degrees = camera_pitch_degrees
 	focus_zoom_target = -1.0
 	pan_velocity = Vector2.ZERO
 	is_focus_animating = false
 	camera.fov = 62.0
-	_update_camera_transform()
+	camera.near = 0.1
+	camera.far = 4000.0
+	camera.cull_mask = 0xFFFFF
+
+	# Explicitly bind the same live WorldEnvironment used by the city. This is
+	# normally inherited from World3D, but an explicit reference removes any
+	# ambiguity while the WebGL acceptance scene is being reloaded.
+	var world_environment := get_tree().root.find_child("WorldEnvironment", true, false) as WorldEnvironment
+	if is_instance_valid(world_environment) and world_environment.environment != null:
+		camera.environment = world_environment.environment
+	else:
+		camera.environment = null
+		push_warning("[HighwayAcceptanceCamera] WorldEnvironment unavailable during camera setup")
+
+	# Aim down the highway's actual Z axis from a raised south-east vantage.
+	# CameraRig remains at the road centre; only the Camera3D pose is overridden
+	# for this CI-only view and production camera controls are untouched.
+	var camera_offset := Vector3(105.0, 150.0, 165.0)
+	camera.global_position = target + camera_offset
+	camera.look_at(target + Vector3(0.0, 0.0, -20.0), Vector3.UP)
 	camera.make_current()
-	call_deferred("_publish_highway_acceptance_camera_state")
 	_refresh_processing()
 	print("[HighwayAcceptanceCamera] settled target=", target,
 		" camera=", camera.global_position,
-		" yaw=", orbit_pivot.rotation_degrees.y,
-		" pitch=", camera_pitch_degrees,
-		" zoom=", current_zoom,
+		" basis_z=", camera.global_basis.z,
+		" fov=", camera.fov,
+		" near=", camera.near,
+		" far=", camera.far,
 		" active=", camera.current)
+	call_deferred("_publish_highway_acceptance_camera_state")
 
 
 func _publish_highway_acceptance_camera_state() -> void:
 	if not is_inside_tree() or not is_instance_valid(camera):
 		return
+	# A browser animation frame is not a RenderingServer completion fence.
+	# Wait for two actual Godot draw completions after activating the camera.
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+
 	var west_samples: Array[Dictionary] = []
 	var east_samples: Array[Dictionary] = []
 	var lane_offsets := [-5.55, -1.85, 1.85, 5.55]
@@ -218,15 +242,40 @@ func _publish_highway_acceptance_camera_state() -> void:
 				"x": east_screen.x, "y": east_screen.y,
 				"behind": camera.is_position_behind(east_world)
 			})
+
 	var viewport_size := get_viewport().get_visible_rect().size
 	var active_camera := get_viewport().get_camera_3d()
+	var world_environment := get_tree().root.find_child("WorldEnvironment", true, false) as WorldEnvironment
+	var environment_state := {}
+	if is_instance_valid(world_environment) and world_environment.environment != null:
+		var environment := world_environment.environment
+		environment_state = {
+			"present": true,
+			"background_mode": environment.background_mode,
+			"ambient_source": environment.ambient_light_source,
+			"ambient_energy": environment.ambient_light_energy,
+			"tonemap_mode": environment.tonemap_mode,
+			"tonemap_exposure": environment.tonemap_exposure
+		}
+	else:
+		environment_state = {"present": false}
+	var key_light := get_tree().root.find_child("DirectionalLight3D", true, false) as DirectionalLight3D
+	var fill_light := get_tree().root.find_child("FillLight", true, false) as DirectionalLight3D
 	var state := {
 		"ready": true,
+		"render_ready": true,
 		"camera_current": camera.current,
 		"active_camera_path": str(active_camera.get_path()) if is_instance_valid(active_camera) else "",
 		"cull_mask": camera.cull_mask,
 		"camera_position": [camera.global_position.x, camera.global_position.y, camera.global_position.z],
 		"camera_basis_z": [camera.global_basis.z.x, camera.global_basis.z.y, camera.global_basis.z.z],
+		"camera_fov": camera.fov,
+		"camera_near": camera.near,
+		"camera_far": camera.far,
+		"camera_environment_override": is_instance_valid(camera.environment),
+		"environment": environment_state,
+		"key_light_energy": key_light.light_energy if is_instance_valid(key_light) else -1.0,
+		"fill_light_energy": fill_light.light_energy if is_instance_valid(fill_light) else -1.0,
 		"viewport": {"width": viewport_size.x, "height": viewport_size.y},
 		"west_samples": west_samples,
 		"east_samples": east_samples
@@ -234,6 +283,7 @@ func _publish_highway_acceptance_camera_state() -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.__mshinHighwayCameraState = " + JSON.stringify(state) + ";", true)
 	print("[HighwayAcceptanceCamera][SettledState] ", JSON.stringify(state))
+
 
 func _apply_tunnel_acceptance_after_startup(direction: float) -> void:
 	# Called only after GameBootstrap reports City ready. CI tunnel framing is
