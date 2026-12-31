@@ -1,7 +1,7 @@
 extends Node3D
+class_name HighwayLandmarkDistrict
 
 var _pixel_text_mesh_cache: Dictionary = {}
-class_name HighwayLandmarkDistrict
 
 ## Compact, fully procedural transport, spaceflight and ceremonial campuses.
 ## All geometry is generated from native Godot meshes; no external tower asset.
