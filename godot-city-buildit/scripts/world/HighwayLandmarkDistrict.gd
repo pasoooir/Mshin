@@ -400,8 +400,8 @@ func _build_airport() -> void:
 
 	# Identity panels on the terminal end elevations remain readable when the
 	# city camera approaches from either side of the runway.
-	_add_pixel_sign(self, "AirportTerminalIdentityLeft", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-42.72, 4.15, 29.0), -PI * 0.5, 0.16, Color("#243E50"), Color("#F7FAFC"))
-	_add_pixel_sign(self, "AirportTerminalIdentityRight", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-3.28, 4.15, 29.0), PI * 0.5, 0.16, Color("#243E50"), Color("#F7FAFC"))
+	_add_pixel_sign(self, "AirportTerminalIdentityLeft", "AIRPORT", AIRPORT_CENTER + Vector3(-42.72, 4.15, 29.0), -PI * 0.5, 0.16, Color("#243E50"), Color("#F7FAFC"))
+	_add_pixel_sign(self, "AirportTerminalIdentityRight", "AIRPORT", AIRPORT_CENTER + Vector3(-3.28, 4.15, 29.0), PI * 0.5, 0.16, Color("#243E50"), Color("#F7FAFC"))
 	# End-wall glazing keeps the terminal architectural from oblique camera angles.
 	for side in [-1.0, 1.0]:
 		for i in range(3):
@@ -709,8 +709,8 @@ func _build_military_base() -> void:
 	_add_pixel_sign(self, "MilitaryCommandIdentityRear", "MILITARY COMMAND", BASE_CENTER + Vector3(-17.0, 4.15, 14.38), PI, 0.12, Color("#354534"), Color("#F5F0DC"))
 
 
-	_add_pixel_sign(self, "MilitaryCommandIdentityLeft", "MILITARY COMMAND", BASE_CENTER + Vector3(-23.72, 4.15, 18.0), -PI * 0.5, 0.12, Color("#354534"), Color("#F5F0DC"))
-	_add_pixel_sign(self, "MilitaryCommandIdentityRight", "MILITARY COMMAND", BASE_CENTER + Vector3(-10.28, 4.15, 18.0), PI * 0.5, 0.12, Color("#354534"), Color("#F5F0DC"))
+	_add_pixel_sign(self, "MilitaryCommandIdentityLeft", "COMMAND", BASE_CENTER + Vector3(-23.72, 4.15, 18.0), -PI * 0.5, 0.12, Color("#354534"), Color("#F5F0DC"))
+	_add_pixel_sign(self, "MilitaryCommandIdentityRight", "COMMAND", BASE_CENTER + Vector3(-10.28, 4.15, 18.0), PI * 0.5, 0.12, Color("#354534"), Color("#F5F0DC"))
 	# Flagpole hardware: halyard, cleat and reinforced cloth attachment edge.
 	_cylinder(self, "FlagpoleHalyard", 0.035, 14.0, BASE_CENTER + Vector3(0.28, 9.0, 0.0), military_steel, 6)
 	_box(self, "FlagpoleHalyardCleat", Vector3(0.12, 0.48, 0.12), BASE_CENTER + Vector3(0.26, 2.0, 0.0), brass)
