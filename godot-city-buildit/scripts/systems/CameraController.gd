@@ -165,19 +165,30 @@ func focus_locked_land_foliage_acceptance(target_position: Vector3, target_zoom:
 
 
 func _focus_highway_acceptance() -> void:
-	# CI-only motorway framing. Start from the known-good RoadVisualSmoke
-	# overview camera position, then aim at the actual highway centre. This
-	# keeps the camera on the established city-side vantage rather than moving
-	# the rig origin onto the perimeter motorway and looking through the map.
+	# CI-only motorway framing. Keep CameraRig, OrbitPivot, TiltPivot and
+	# Camera3D transforms coherent; a direct Camera3D global pose can be
+	# overwritten by the next camera-rig update and point away from the road.
 	_cancel_focus_transition(true)
+	var highway_root := get_tree().root.find_child("CoastalHighway", true, false) as Node3D
 	var target := Vector3(-85.0, 0.0, 0.0)
-	global_position = Vector3(25.0, 0.0, 0.0)
+	if is_instance_valid(highway_root):
+		target = highway_root.to_global(Vector3(-85.0, 0.0, 0.0))
+	var desired_camera_position := Vector3(-16.0, 70.0, 66.0)
+	var desired_pitch := 36.0
+	var desired_yaw := 46.0
+	var horizontal_distance := 105.0 * cos(deg_to_rad(desired_pitch))
+	var camera_mount_offset := Vector3(
+		sin(deg_to_rad(desired_yaw)) * horizontal_distance,
+		105.0 * sin(deg_to_rad(desired_pitch)),
+		cos(deg_to_rad(desired_yaw)) * horizontal_distance
+	)
+	global_position = desired_camera_position - camera_mount_offset
 	focus_target = target
 	current_zoom = 105.0
-	camera_pitch_degrees = 42.0
-	orbit_pivot.rotation_degrees.y = -32.0
-	_orbit_target_degrees = -32.0
-	_tilt_target_degrees = camera_pitch_degrees
+	camera_pitch_degrees = desired_pitch
+	orbit_pivot.rotation_degrees.y = desired_yaw
+	_orbit_target_degrees = desired_yaw
+	_tilt_target_degrees = desired_pitch
 	focus_zoom_target = -1.0
 	pan_velocity = Vector2.ZERO
 	is_focus_animating = false
@@ -185,10 +196,9 @@ func _focus_highway_acceptance() -> void:
 	camera.near = 0.1
 	camera.far = 4000.0
 	camera.cull_mask = 0xFFFFF
+	_update_camera_transform()
 
-	# Explicitly bind the same live WorldEnvironment used by the city. This is
-	# normally inherited from World3D, but an explicit reference removes any
-	# ambiguity while the WebGL acceptance scene is being reloaded.
+	# Explicitly bind the same live WorldEnvironment used by the city.
 	var world_environment := get_tree().root.find_child("WorldEnvironment", true, false) as WorldEnvironment
 	if is_instance_valid(world_environment) and world_environment.environment != null:
 		camera.environment = world_environment.environment
@@ -196,21 +206,18 @@ func _focus_highway_acceptance() -> void:
 		camera.environment = null
 		push_warning("[HighwayAcceptanceCamera] WorldEnvironment unavailable during camera setup")
 
-	# Keep the proven overview's world-space camera position, but point it at
-	# the highway. The default rig composition itself remains unchanged.
-	camera.global_position = Vector3(-16.0, 70.0, 66.0)
-	camera.look_at(target, Vector3.UP)
 	camera.make_current()
 	_refresh_processing()
-	print("[HighwayAcceptanceCamera] settled target=", target,
+	print("[HighwayAcceptanceCamera] rig-settled target=", target,
+		" rig=", global_position,
 		" camera=", camera.global_position,
 		" basis_z=", camera.global_basis.z,
+		" target_dot=", (-camera.global_basis.z).normalized().dot((target - camera.global_position).normalized()),
 		" fov=", camera.fov,
 		" near=", camera.near,
 		" far=", camera.far,
 		" active=", camera.current)
 	call_deferred("_publish_highway_acceptance_camera_state")
-
 
 func _publish_highway_acceptance_camera_state() -> void:
 	if not is_inside_tree() or not is_instance_valid(camera):
