@@ -1,4 +1,6 @@
 extends Node3D
+
+var _pixel_text_mesh_cache: Dictionary = {}
 class_name HighwayLandmarkDistrict
 
 ## Compact, fully procedural transport, spaceflight and ceremonial campuses.
@@ -181,21 +183,86 @@ func _mat(color: Color, roughness: float = 0.8, metallic: float = 0.0, emission:
 	return m
 
 
-func _label3d(parent: Node3D, label_name: String, value: String, pos: Vector3, color: Color, font_size: int = 64, pixel_size: float = 0.01, yaw: float = 0.0) -> Label3D:
-	var label := Label3D.new()
-	label.name = label_name
-	label.text = value
-	label.position = pos
-	label.rotation.y = yaw
-	label.modulate = color
-	label.font_size = font_size
-	label.pixel_size = pixel_size
-	label.outline_size = 8
-	label.outline_modulate = Color("#14212B")
-	label.double_sided = true
-	label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	parent.add_child(label)
-	return label
+
+func _pixel_text_mesh(value: String, cell: float) -> ArrayMesh:
+	var cache_key := "%s|%.3f" % [value, cell]
+	if _pixel_text_mesh_cache.has(cache_key):
+		return _pixel_text_mesh_cache[cache_key] as ArrayMesh
+	var glyphs := {
+		"A": ["01110","10001","10001","11111","10001","10001","10001"],
+		"B": ["11110","10001","10001","11110","10001","10001","11110"],
+		"C": ["01111","10000","10000","10000","10000","10000","01111"],
+		"D": ["11110","10001","10001","10001","10001","10001","11110"],
+		"E": ["11111","10000","10000","11110","10000","10000","11111"],
+		"F": ["11111","10000","10000","11110","10000","10000","10000"],
+		"G": ["01111","10000","10000","10111","10001","10001","01111"],
+		"H": ["10001","10001","10001","11111","10001","10001","10001"],
+		"I": ["11111","00100","00100","00100","00100","00100","11111"],
+		"J": ["00111","00010","00010","00010","10010","10010","01100"],
+		"K": ["10001","10010","10100","11000","10100","10010","10001"],
+		"L": ["10000","10000","10000","10000","10000","10000","11111"],
+		"M": ["10001","11011","10101","10101","10001","10001","10001"],
+		"N": ["10001","11001","10101","10011","10001","10001","10001"],
+		"O": ["01110","10001","10001","10001","10001","10001","01110"],
+		"P": ["11110","10001","10001","11110","10000","10000","10000"],
+		"Q": ["01110","10001","10001","10001","10101","10010","01101"],
+		"R": ["11110","10001","10001","11110","10100","10010","10001"],
+		"S": ["01111","10000","10000","01110","00001","00001","11110"],
+		"T": ["11111","00100","00100","00100","00100","00100","00100"],
+		"U": ["10001","10001","10001","10001","10001","10001","01110"],
+		"V": ["10001","10001","10001","10001","10001","01010","00100"],
+		"W": ["10001","10001","10001","10101","10101","10101","01010"],
+		"X": ["10001","10001","01010","00100","01010","10001","10001"],
+		"Y": ["10001","10001","01010","00100","00100","00100","00100"],
+		"Z": ["11111","00001","00010","00100","01000","10000","11111"],
+		" ": ["00000","00000","00000","00000","00000","00000","00000"]
+	}
+	var text_width := (float(value.length() * 6 - 1)) * cell
+	var start_x := -text_width * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for char_index in range(value.length()):
+		var character := value.substr(char_index, 1).to_upper()
+		var rows: Array = glyphs.get(character, glyphs[" "])
+		for row_index in range(7):
+			var pattern := str(rows[row_index])
+			for column in range(5):
+				if pattern.substr(column, 1) != "1":
+					continue
+				var x := start_x + float(char_index * 6 + column) * cell
+				var y := (3.0 - float(row_index)) * cell
+				var a := Vector3(x, y, 0.0)
+				var b := Vector3(x + cell, y, 0.0)
+				var c := Vector3(x + cell, y + cell, 0.0)
+				var d := Vector3(x, y + cell, 0.0)
+				st.set_normal(Vector3(0.0, 0.0, 1.0))
+				st.add_vertex(a)
+				st.add_vertex(b)
+				st.add_vertex(c)
+				st.add_vertex(a)
+				st.add_vertex(c)
+				st.add_vertex(d)
+	var mesh := st.commit() as ArrayMesh
+	_pixel_text_mesh_cache[cache_key] = mesh
+	return mesh
+
+func _add_pixel_sign(parent: Node3D, sign_name: String, value: String, pos: Vector3, yaw: float, cell: float, panel_color: Color, text_color: Color) -> Node3D:
+	var text_width := (float(value.length() * 6 - 1)) * cell
+	var panel_size := Vector3(text_width + 0.62, cell * 7.0 + 0.38, 0.16)
+	var sign_root := Node3D.new()
+	sign_root.name = sign_name
+	sign_root.position = pos
+	sign_root.rotation.y = yaw
+	sign_root.set_meta("sign_text", value)
+	parent.add_child(sign_root)
+	_box(sign_root, "SignPanel", panel_size, Vector3.ZERO, _mat(panel_color, 0.58, 0.12))
+	var letters := MeshInstance3D.new()
+	letters.name = "PixelTextMesh"
+	letters.mesh = _pixel_text_mesh(value, cell)
+	letters.material_override = _mat(text_color, 0.42, 0.0, text_color * 0.12)
+	letters.position.z = 0.105
+	sign_root.add_child(letters)
+	return sign_root
 
 func _box(parent: Node3D, name: String, size: Vector3, pos: Vector3, material: Material, rotation: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
@@ -328,13 +395,13 @@ func _build_airport() -> void:
 	for i in range(4):
 		_box(self, "AirportTaxiwaySign", Vector3(1.35, 0.72, 0.12), AIRPORT_CENTER + Vector3(-47.0 + i * 29.0, 1.15, -4.0), _mat(Color("#315B45"), 0.65))
 	# High-contrast terminal identity is legible from the normal gameplay camera.
-	_label3d(self, "AirportTerminalIdentity", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-23.0, 4.15, 24.68), Color("#F7FAFC"), 84, 0.018, 0.0)
-	_label3d(self, "AirportTerminalIdentityRear", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-23.0, 4.15, 33.25), Color("#F7FAFC"), 52, 0.012, PI)
+	_add_pixel_sign(self, "AirportTerminalIdentity", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-23.0, 4.15, 24.68), PI, 0.16, Color("#243E50"), Color("#F7FAFC"))
+	_add_pixel_sign(self, "AirportTerminalIdentityRear", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-23.0, 4.15, 33.25), 0.0, 0.16, Color("#243E50"), Color("#F7FAFC"))
 
 	# Identity panels on the terminal end elevations remain readable when the
 	# city camera approaches from either side of the runway.
-	_label3d(self, "AirportTerminalIdentityLeft", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-42.72, 4.15, 29.0), Color("#F7FAFC"), 84, 0.018, PI * 0.5)
-	_label3d(self, "AirportTerminalIdentityRight", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-3.28, 4.15, 29.0), Color("#F7FAFC"), 84, 0.018, -PI * 0.5)
+	_add_pixel_sign(self, "AirportTerminalIdentityLeft", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-42.72, 4.15, 29.0), -PI * 0.5, 0.16, Color("#243E50"), Color("#F7FAFC"))
+	_add_pixel_sign(self, "AirportTerminalIdentityRight", "INTERNATIONAL AIRPORT", AIRPORT_CENTER + Vector3(-3.28, 4.15, 29.0), PI * 0.5, 0.16, Color("#243E50"), Color("#F7FAFC"))
 	# End-wall glazing keeps the terminal architectural from oblique camera angles.
 	for side in [-1.0, 1.0]:
 		for i in range(3):
@@ -518,15 +585,15 @@ func _build_space_center() -> void:
 	# insignia disc and a separate title line for distant camera readability.
 	_cylinder(self, "NASAPrimaryInsigniaDisc", 2.05, 0.16, SPACE_CENTER + Vector3(12.0, 10.4, -20.32), _mat(Color("#174B86"), 0.42), 32).rotation.x = PI * 0.5
 	_box(self, "NASAPrimaryInsigniaOrbit", Vector3(0.12, 0.14, 3.3), SPACE_CENTER + Vector3(12.0, 10.4, -20.43), white, Vector3(0.0, 0.0, 0.55))
-	_label3d(self, "NASASpaceCenterIdentity", "NASA", SPACE_CENTER + Vector3(12.0, 14.2, -20.48), Color("#FFFFFF"), 120, 0.02, 0.0)
-	_label3d(self, "NASASpaceCenterSubtitle", "SPACE CENTER", SPACE_CENTER + Vector3(12.0, 7.1, -20.48), Color("#EAF2F6"), 64, 0.014, 0.0)
-	_label3d(self, "NASASpaceCenterIdentityRear", "NASA", SPACE_CENTER + Vector3(12.0, 14.2, -3.55), Color("#FFFFFF"), 88, 0.014, PI)
-	_label3d(self, "NASASpaceCenterSubtitleRear", "SPACE CENTER", SPACE_CENTER + Vector3(12.0, 7.1, -3.55), Color("#EAF2F6"), 42, 0.01, PI)
+	_add_pixel_sign(self, "NASASpaceCenterIdentity", "NASA", SPACE_CENTER + Vector3(12.0, 14.2, -20.48), PI, 0.32, Color("#174B86"), Color("#FFFFFF"))
+	_add_pixel_sign(self, "NASASpaceCenterSubtitle", "SPACE CENTER", SPACE_CENTER + Vector3(12.0, 7.1, -20.48), PI, 0.18, Color("#243E50"), Color("#F1F5F7"))
+	_add_pixel_sign(self, "NASASpaceCenterIdentityRear", "NASA", SPACE_CENTER + Vector3(12.0, 14.2, -3.55), 0.0, 0.32, Color("#174B86"), Color("#FFFFFF"))
+	_add_pixel_sign(self, "NASASpaceCenterSubtitleRear", "SPACE CENTER", SPACE_CENTER + Vector3(12.0, 7.1, -3.55), 0.0, 0.18, Color("#243E50"), Color("#F1F5F7"))
 
 
 	# Side-elevation identity plates cover the oblique high-bay camera approach.
-	_label3d(self, "NASASpaceCenterIdentityLeft", "NASA", SPACE_CENTER + Vector3(2.72, 14.2, -12.0), Color("#FFFFFF"), 120, 0.02, PI * 0.5)
-	_label3d(self, "NASASpaceCenterIdentityRight", "NASA", SPACE_CENTER + Vector3(21.28, 14.2, -12.0), Color("#FFFFFF"), 120, 0.02, -PI * 0.5)
+	_add_pixel_sign(self, "NASASpaceCenterIdentityLeft", "NASA", SPACE_CENTER + Vector3(2.72, 14.2, -12.0), -PI * 0.5, 0.32, Color("#174B86"), Color("#FFFFFF"))
+	_add_pixel_sign(self, "NASASpaceCenterIdentityRight", "NASA", SPACE_CENTER + Vector3(21.28, 14.2, -12.0), PI * 0.5, 0.32, Color("#174B86"), Color("#FFFFFF"))
 	# Aerospace campus: roof plant, mission telemetry, tracking antennas and
 	# service infrastructure. All details remain inside the existing footprint.
 	var nasa_steel := _mat(Color("#53636D"), 0.42, 0.72)
@@ -638,12 +705,12 @@ func _build_military_base() -> void:
 		_box(self, "MilitaryServiceYardMarking", Vector3(5.2, 0.025, 0.12), BASE_CENTER + Vector3(12.0, 0.29, -12.0 + i * 2.0), white)
 	# Command building is placed on the forward campus edge so its entrance,
 	# windows and identification are visible from the parade-ground camera.
-	_label3d(self, "MilitaryCommandIdentity", "MILITARY COMMAND", BASE_CENTER + Vector3(-17.0, 4.15, 21.62), Color("#F5F0DC"), 76, 0.018, PI)
-	_label3d(self, "MilitaryCommandIdentityRear", "MILITARY COMMAND", BASE_CENTER + Vector3(-17.0, 4.15, 14.38), Color("#F5F0DC"), 48, 0.011, 0.0)
+	_add_pixel_sign(self, "MilitaryCommandIdentity", "MILITARY COMMAND", BASE_CENTER + Vector3(-17.0, 4.15, 21.62), 0.0, 0.12, Color("#354534"), Color("#F5F0DC"))
+	_add_pixel_sign(self, "MilitaryCommandIdentityRear", "MILITARY COMMAND", BASE_CENTER + Vector3(-17.0, 4.15, 14.38), PI, 0.12, Color("#354534"), Color("#F5F0DC"))
 
 
-	_label3d(self, "MilitaryCommandIdentityLeft", "MILITARY COMMAND", BASE_CENTER + Vector3(-23.72, 4.15, 18.0), Color("#F5F0DC"), 76, 0.018, PI * 0.5)
-	_label3d(self, "MilitaryCommandIdentityRight", "MILITARY COMMAND", BASE_CENTER + Vector3(-10.28, 4.15, 18.0), Color("#F5F0DC"), 76, 0.018, -PI * 0.5)
+	_add_pixel_sign(self, "MilitaryCommandIdentityLeft", "MILITARY COMMAND", BASE_CENTER + Vector3(-23.72, 4.15, 18.0), -PI * 0.5, 0.12, Color("#354534"), Color("#F5F0DC"))
+	_add_pixel_sign(self, "MilitaryCommandIdentityRight", "MILITARY COMMAND", BASE_CENTER + Vector3(-10.28, 4.15, 18.0), PI * 0.5, 0.12, Color("#354534"), Color("#F5F0DC"))
 	# Flagpole hardware: halyard, cleat and reinforced cloth attachment edge.
 	_cylinder(self, "FlagpoleHalyard", 0.035, 14.0, BASE_CENTER + Vector3(0.28, 9.0, 0.0), military_steel, 6)
 	_box(self, "FlagpoleHalyardCleat", Vector3(0.12, 0.48, 0.12), BASE_CENTER + Vector3(0.26, 2.0, 0.0), brass)
