@@ -86,8 +86,9 @@ func _ready() -> void:
 		acceptance_query = str(JavaScriptBridge.eval("window.location.search"))
 	print("[HighwayAcceptanceCamera][Ready] web=", OS.has_feature("web"), " query=", acceptance_query)
 	if acceptance_query.contains("highway_acceptance=1"):
+		# Apply this deterministic camera only after GameBootstrap has restored
+		# the city; the normal startup fly-in otherwise overwrites the early pose.
 		_highway_acceptance_enabled = true
-		call_deferred("_focus_highway_acceptance")
 	if acceptance_query.contains("foliage_acceptance=1"):
 		_foliage_acceptance_enabled = true
 	if acceptance_query.contains("tunnel_north_acceptance=1"):
@@ -165,7 +166,8 @@ func focus_locked_land_foliage_acceptance(target_position: Vector3, target_zoom:
 
 func _focus_highway_acceptance() -> void:
 	# CI-only deterministic view: align the camera with the motorway axis.
-	# The production camera controls and default framing remain unchanged.
+	# This runs after city restoration so the regular startup intro cannot
+	# replace the acceptance pose. Production camera controls are unchanged.
 	var target := _clamp_world_target(Vector3(-85.0, global_position.y, 0.0))
 	focus_target = target
 	print("[HighwayAcceptanceCamera] enabled=true target=", target, " zoom_before=", current_zoom)
@@ -275,6 +277,14 @@ func play_startup_intro() -> void:
 	# normal city fly-in that GameBootstrap starts after world presentation.
 	if _sky_acceptance_enabled:
 		_startup_intro_played = true
+		return
+	# Highway acceptance must also run after city restoration. Applying it in
+	# CameraController._ready() races this startup intro and leaves the camera
+	# aimed away from the motorway, producing an entirely black road capture.
+	if _highway_acceptance_enabled and is_inside_tree():
+		_startup_intro_played = true
+		_cancel_focus_transition(true)
+		_focus_highway_acceptance()
 		return
 	# GameBootstrap calls this only after City ready. Apply the tunnel camera
 	# directly here instead of chaining it to the intro Tween's finished signal:
