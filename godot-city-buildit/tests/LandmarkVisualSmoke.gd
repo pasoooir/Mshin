@@ -67,8 +67,8 @@ func _run() -> void:
 	for identity in [
 		["AirportTerminalIdentity", "INTERNATIONAL AIRPORT"],
 		["AirportTerminalIdentityRear", "INTERNATIONAL AIRPORT"],
-		["AirportTerminalIdentityLeft", "INTERNATIONAL AIRPORT"],
-		["AirportTerminalIdentityRight", "INTERNATIONAL AIRPORT"],
+		["AirportTerminalIdentityLeft", "AIRPORT"],
+		["AirportTerminalIdentityRight", "AIRPORT"],
 		["NASASpaceCenterIdentity", "NASA"],
 		["NASASpaceCenterIdentityRear", "NASA"],
 		["NASASpaceCenterIdentityLeft", "NASA"],
@@ -77,8 +77,8 @@ func _run() -> void:
 		["NASASpaceCenterSubtitleRear", "SPACE CENTER"],
 		["MilitaryCommandIdentity", "MILITARY COMMAND"],
 		["MilitaryCommandIdentityRear", "MILITARY COMMAND"],
-		["MilitaryCommandIdentityLeft", "MILITARY COMMAND"],
-		["MilitaryCommandIdentityRight", "MILITARY COMMAND"]
+		["MilitaryCommandIdentityLeft", "COMMAND"],
+		["MilitaryCommandIdentityRight", "COMMAND"]
 	]:
 		var sign := district.get_node_or_null(str(identity[0])) as Node3D
 		if sign == null or not sign.has_meta("sign_text") or str(sign.get_meta("sign_text")) != str(identity[1]):
