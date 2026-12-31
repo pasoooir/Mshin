@@ -525,8 +525,8 @@ func _build_space_center() -> void:
 
 
 	# Side-elevation identity plates cover the oblique high-bay camera approach.
-	_label3d(self, "NASASpaceCenterIdentityLeft", "NASA", SPACE_CENTER + Vector3(2.78, 14.2, -12.0), Color("#FFFFFF"), 120, 0.02, PI * 0.5)
-	_label3d(self, "NASASpaceCenterIdentityRight", "NASA", SPACE_CENTER + Vector3(21.22, 14.2, -12.0), Color("#FFFFFF"), 120, 0.02, -PI * 0.5)
+	_label3d(self, "NASASpaceCenterIdentityLeft", "NASA", SPACE_CENTER + Vector3(3.15, 14.2, -12.0), Color("#FFFFFF"), 120, 0.02, PI * 0.5)
+	_label3d(self, "NASASpaceCenterIdentityRight", "NASA", SPACE_CENTER + Vector3(20.85, 14.2, -12.0), Color("#FFFFFF"), 120, 0.02, -PI * 0.5)
 	# Aerospace campus: roof plant, mission telemetry, tracking antennas and
 	# service infrastructure. All details remain inside the existing footprint.
 	var nasa_steel := _mat(Color("#53636D"), 0.42, 0.72)
