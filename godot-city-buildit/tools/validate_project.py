@@ -1004,6 +1004,8 @@ for audit_contract in (
     'mshin_audit_ground_shader',
     'func _apply_web_render_audit_visibility() -> void:',
     'func _audit_natural_terrain_mesh(terrain: MeshInstance3D) -> void:',
+    'vertex normals point upward.',
+    'surface.add_index(top_right)',
     '[WorldPresentationAudit] hidden render layer:',
     '[WorldPresentationAudit] NaturalTerrain mesh surfaces=',
 ):
