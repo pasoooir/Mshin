@@ -6733,10 +6733,7 @@ func _test_tutorial_guide_contract() -> void:
 	await get_tree().process_frame
 	var level_hud := get_node_or_null("HUD")
 	if is_instance_valid(level_hud):
-		var level_effect := level_hud.find_child("LevelUpCelebration", true, false) as Control
-		if is_instance_valid(level_effect):
-			var level_card := level_effect.find_child("CenterCard", true, false) as Control
-			_check(level_effect.mouse_filter == Control.MOUSE_FILTER_IGNORE and level_card != null and level_card.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The visual level-up celebration must never become a full-screen input shield.")
+		_check(level_hud.find_child("LevelUpCelebration", true, false) == null, "The removed level-up congratulatory overlay must remain absent.")
 	_check(not bool(ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true)), "Mobile input must remain native-only; the centralized router must handle Controls without synthetic mouse duplication.")
 	_check(TutorialGuideScript.get_step_count() == 10, "First-session tutorial must include the six core city-building milestones followed by the Level 4 storage and Level 10 land-expansion lessons.")
 	var compact_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(844.0, 390.0), true)
@@ -6937,9 +6934,6 @@ func _test_mayor_xp_progression() -> void:
 	var previous_factory_limit := LevelProgression.max_factories
 	var previous_achievements: Dictionary = AchievementManager.unlocked.duplicate(true)
 	var hud = get_node_or_null("HUD")
-	var reward_handler_connected := is_instance_valid(hud) and GameManager.level_up_rewarded.is_connected(hud._on_level_up_rewarded)
-	if reward_handler_connected:
-		GameManager.level_up_rewarded.disconnect(hud._on_level_up_rewarded)
 	AchievementManager.unlocked["mayor_level_5"] = true
 
 	GameManager.level = 4
@@ -6971,8 +6965,6 @@ func _test_mayor_xp_progression() -> void:
 	GameManager.xp_changed.emit(GameManager.experience, GameManager.get_xp_needed())
 	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	EconomyManager.keys_changed.emit(EconomyManager.golden_keys)
-	if reward_handler_connected:
-		GameManager.level_up_rewarded.connect(hud._on_level_up_rewarded)
 
 func _test_persistence_event_signal_coverage() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_persistence_event_signal_coverage")
@@ -7667,9 +7659,6 @@ func _run_gameplay_test() -> void:
 		if is_instance_valid(needs_hud._unlock_advisor_root):
 			needs_hud._unlock_advisor_root.queue_free()
 			needs_hud._unlock_advisor_root = null
-		var level_up_overlay := get_tree().current_scene.find_child("LevelUpCelebration", true, false)
-		if is_instance_valid(level_up_overlay):
-			level_up_overlay.queue_free()
 		var building_notifications := get_tree().current_scene.find_child("BuildingNotificationLayer", true, false) as CanvasItem
 		if is_instance_valid(building_notifications):
 			building_notifications.visible = false
