@@ -79,6 +79,8 @@ func _ready() -> void:
 		return
 	RegionManager.region_changed.connect(_on_region_changed)
 	LandExpansionManager.land_changed.connect(_on_land_expansion_changed)
+	if SaveManager.has_signal("load_completed") and not SaveManager.load_completed.is_connected(_on_saved_city_load_completed):
+		SaveManager.load_completed.connect(_on_saved_city_load_completed)
 	BuildManager.placement_mode_changed.connect(_refresh_build_grid_visibility)
 	_road_system_cache = get_parent().get_node_or_null("RoadSystem")
 	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
@@ -111,6 +113,72 @@ func _ready() -> void:
 
 	# Let the core city render before optional highway, landmarks and harbor work.
 	_mark_world_geometry_ready()
+
+
+func _on_saved_city_load_completed(success: bool) -> void:
+	if not success or not OS.has_feature("web"):
+		return
+	call_deferred("_log_saved_restore_render_state_delayed")
+
+
+func _log_saved_restore_render_state_delayed() -> void:
+	# Capture the final post-restore frame, after the account callback has had
+	# time to rebuild optional scenery and the startup camera tween has settled.
+	await get_tree().create_timer(3.0).timeout
+	if not is_inside_tree():
+		return
+	var terrain := get_node_or_null("NaturalTerrain") as MeshInstance3D
+	var world_environment := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	var environment: Environment = world_environment.environment if is_instance_valid(world_environment) else null
+	var sky_material: ProceduralSkyMaterial
+	if is_instance_valid(environment) and environment.sky != null:
+		sky_material = environment.sky.sky_material as ProceduralSkyMaterial
+	var camera := get_viewport().get_camera_3d()
+	var camera_rig := get_parent().get_node_or_null("CameraRig") if is_instance_valid(get_parent()) else null
+	var world_node := get_parent() as Node3D
+	var diagnostics := {
+		"level": GameManager.level,
+		"save_loading": SaveManager.is_loading,
+		"geometry_ready": is_world_geometry_ready,
+		"presentation_ready": is_presentation_ready,
+		"world_visible": is_instance_valid(world_node) and world_node.visible,
+		"world_visible_in_tree": is_instance_valid(world_node) and world_node.is_visible_in_tree(),
+		"presentation_visible": visible,
+		"terrain_exists": is_instance_valid(terrain),
+		"terrain_visible": is_instance_valid(terrain) and terrain.visible,
+		"terrain_visible_in_tree": is_instance_valid(terrain) and terrain.is_visible_in_tree(),
+		"terrain_mesh_surfaces": terrain.mesh.get_surface_count() if is_instance_valid(terrain) and terrain.mesh != null else 0,
+		"terrain_aabb": str(terrain.get_aabb()) if is_instance_valid(terrain) and terrain.mesh != null else "none",
+		"terrain_position": str(terrain.global_position) if is_instance_valid(terrain) else "none",
+		"terrain_layers": terrain.layers if is_instance_valid(terrain) else 0,
+		"terrain_material": terrain.material_override.get_class() if is_instance_valid(terrain) and terrain.material_override != null else "none",
+		"camera_exists": is_instance_valid(camera),
+		"camera_current": is_instance_valid(camera) and camera.current,
+		"camera_position": str(camera.global_position) if is_instance_valid(camera) else "none",
+		"camera_rotation": str(camera.global_rotation) if is_instance_valid(camera) else "none",
+		"camera_basis_z": str(camera.global_basis.z) if is_instance_valid(camera) else "none",
+		"camera_cull_mask": camera.cull_mask if is_instance_valid(camera) else 0,
+		"camera_near": camera.near if is_instance_valid(camera) else 0.0,
+		"camera_far": camera.far if is_instance_valid(camera) else 0.0,
+		"camera_target_behind": camera.is_position_behind(Vector3(25.0, 0.0, 0.0)) if is_instance_valid(camera) else true,
+		"camera_rig_position": str(camera_rig.global_position) if is_instance_valid(camera_rig) else "none",
+		"camera_rig_zoom": str(camera_rig.get("current_zoom")) if is_instance_valid(camera_rig) else "none",
+		"camera_rig_focus_target": str(camera_rig.get("focus_target")) if is_instance_valid(camera_rig) else "none",
+		"camera_rig_focus_animating": bool(camera_rig.get("is_focus_animating")) if is_instance_valid(camera_rig) else false,
+		"camera_rig_intro_played": bool(camera_rig.get("_startup_intro_played")) if is_instance_valid(camera_rig) else false,
+		"viewport_size": str(get_viewport().get_visible_rect().size),
+		"environment_exists": is_instance_valid(environment),
+		"environment_background_mode": int(environment.background_mode) if is_instance_valid(environment) else -1,
+		"environment_sky_exists": is_instance_valid(environment) and environment.sky != null,
+		"sky_material_exists": is_instance_valid(sky_material),
+		"sky_top": str(sky_material.sky_top_color) if is_instance_valid(sky_material) else "none",
+		"sky_horizon": str(sky_material.sky_horizon_color) if is_instance_valid(sky_material) else "none",
+		"sky_ground_bottom": str(sky_material.ground_bottom_color) if is_instance_valid(sky_material) else "none",
+		"world3d_environment_exists": get_world_3d().environment != null,
+		"dense_turf_exists": is_instance_valid(get_node_or_null("Dense3DTurfLayer")),
+		"locked_foliage_exists": is_instance_valid(get_node_or_null("LockedLandFoliage"))
+	}
+	print("[WorldPresentationAudit] saved_restore_render_state=" + JSON.stringify(diagnostics))
 
 
 func start_background_presentation() -> void:
