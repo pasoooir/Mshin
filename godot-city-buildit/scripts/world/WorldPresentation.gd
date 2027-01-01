@@ -25,6 +25,29 @@ signal optional_world_ready
 signal highway_ready
 var _permanent_highway_centerline := PackedVector3Array()
 
+# WebGL-only visual isolation switch. Pass comma-separated scene-node names in
+# ?mshin_audit_hide=NaturalTerrain,CoastalWater to hide selected render layers.
+# Diagnostic-only: normal gameplay is unchanged when the query parameter is absent.
+func _apply_web_render_audit_visibility() -> void:
+	if not OS.has_feature("web"):
+		return
+	var requested := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_hide') || ''"))
+	if requested.is_empty():
+		return
+	for raw_name in requested.split(",", false):
+		var node_name := raw_name.strip_edges()
+		if node_name.is_empty():
+			continue
+		var target := find_child(node_name, true, false)
+		if not is_instance_valid(target):
+			continue
+		if target is Node3D or target is CanvasItem:
+			target.visible = false
+			print("[WorldPresentationAudit] hidden render layer: ", node_name)
+		else:
+			push_warning("[WorldPresentationAudit] target is not a visible node: " + node_name)
+
+
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
@@ -87,11 +110,13 @@ func _ready() -> void:
 	# Critical world only: terrain, water/coastline, buildable grid and environment.
 	StartupProfiler.begin_stage("world.environment")
 	_build_environment()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.environment")
 	await _yield_startup_frame("environment")
 
 	StartupProfiler.begin_stage("world.terrain_meshes")
 	_build_terrain()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.terrain_meshes")
 
 	var coastal_biome := CoastalBiomeScript.new()
@@ -99,6 +124,7 @@ func _ready() -> void:
 	add_child(coastal_biome)
 	StartupProfiler.begin_stage("world.coastal_biome")
 	coastal_biome.build(self)
+	_apply_web_render_audit_visibility()
 	_restore_sky_environment_contract()
 	StartupProfiler.end_stage("world.coastal_biome", {"children": coastal_biome.get_child_count()})
 	await _yield_startup_frame("terrain")
@@ -106,6 +132,7 @@ func _ready() -> void:
 	# The city ground and perimeter mountains remain free of vegetation meshes.
 	StartupProfiler.begin_stage("world.city_grid")
 	_build_city_grid()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.city_grid", {"children": get_child_count()})
 	await _yield_startup_frame("city-grid")
 
@@ -131,27 +158,32 @@ func _build_optional_world_scenery() -> void:
 
 	StartupProfiler.begin_stage("world.highway")
 	_build_coastal_highway()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.highway", {"children": get_child_count()})
 	highway_ready.emit()
 	await _yield_startup_frame("highway")
 
 	StartupProfiler.begin_stage("world.landmarks")
 	_build_highway_landmark_district()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.landmarks", {"children": get_child_count()})
 	await _yield_startup_frame("landmarks")
 
 	StartupProfiler.begin_stage("world.beach")
 	_build_sandy_beach()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.beach")
 	await _yield_startup_frame("beach")
 
 	StartupProfiler.begin_stage("world.shoreline_foam")
 	_build_shoreline_foam()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.shoreline_foam")
 	await _yield_startup_frame("shoreline")
 
 	StartupProfiler.begin_stage("world.shoreline_details")
 	_build_shoreline_details()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.shoreline_details", {"children": get_child_count()})
 	await _yield_startup_frame("coastal-details")
 
@@ -394,6 +426,7 @@ func refresh_region_appearance() -> void:
 		if is_instance_valid(old_node):
 			old_node.free()
 	_build_terrain()
+	_apply_web_render_audit_visibility()
 	if _authored_nature_ready:
 		_rebuild_dense_3d_turf()
 	_build_city_grid()
@@ -423,6 +456,7 @@ func _on_land_expansion_changed() -> void:
 	if _authored_nature_ready:
 		_rebuild_dense_3d_turf()
 	_build_city_grid()
+	_apply_web_render_audit_visibility()
 	# Save loading emits land_changed before roads/buildings are fully restored.
 	# The post-restore bootstrap performs the first authoritative foliage build.
 	if _authored_nature_ready and SaveManager.persistence_ready:
@@ -440,10 +474,12 @@ func build_authored_nature_after_restore() -> void:
 	await get_tree().process_frame
 	StartupProfiler.begin_stage("world.authored_turf")
 	_rebuild_dense_3d_turf()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.authored_turf")
 	await get_tree().process_frame
 	StartupProfiler.begin_stage("world.locked_foliage")
 	_rebuild_locked_land_foliage()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.locked_foliage")
 	_authored_nature_build_in_progress = false
 	_authored_nature_ready = true
