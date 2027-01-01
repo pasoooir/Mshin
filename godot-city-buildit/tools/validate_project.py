@@ -1015,7 +1015,7 @@ region_handler = world_presentation_for_audit.split("func _on_region_changed(_re
 if "if SaveManager.is_loading:" not in region_handler or "_apply_region_climate_to_environment()" not in region_handler:
     errors.append("Saved-region restoration must preserve the stable terrain mesh while applying climate without rebuilding it")
 browser_acceptance_source = (ROOT / "tools/webgl_browser_acceptance.mjs").read_text(encoding="utf-8")
-for audit_contract in ("GroundLayerIsolationAudit", "flat-ground-shader", "ground-layer-isolation.json", "Clear every probe before returning to production weather views."):
+for audit_contract in ("GroundLayerIsolationAudit", "flat-ground-shader", "ground-layer-isolation.json", "Clear every probe before returning to production weather views.", "terrain_mesh_audit", "upward_normals: upwardNormals ? Number(upwardNormals[1]) : 0"):
     if audit_contract not in browser_acceptance_source:
         errors.append(f"Live Chromium ground-layer isolation acceptance is missing: {audit_contract}")
 
