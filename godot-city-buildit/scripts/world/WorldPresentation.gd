@@ -403,6 +403,18 @@ func _on_land_expansion_changed() -> void:
 	# Headless UI/gameplay tests intentionally use marker-only world nodes.
 	if DisplayServer.get_name() == "headless":
 		return
+	# A saved profile emits land_changed while its world is only partially restored.
+	# Rebuilding the full terrain mesh at this point replaces the already-rendered
+	# ground during the authenticated reveal and can leave the WebGL viewport black.
+	# Keep the stable terrain mesh and refresh only ownership-dependent grid overlays;
+	# normal player-initiated expansion still takes the full rebuild path below.
+	if SaveManager.is_loading:
+		for node_name in ["BuildablePlotGrid", "RoadPlacementGrid"]:
+			var old_grid := get_node_or_null(node_name)
+			if is_instance_valid(old_grid):
+				old_grid.free()
+		_build_city_grid()
+		return
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
