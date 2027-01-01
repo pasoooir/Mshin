@@ -459,8 +459,11 @@ await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 // The real Intro.jpg splash must then be visible while Godot loads the city.
 await page.locator('#play').waitFor({ state: 'visible', timeout: 10000 });
 if (await page.locator('#play').isDisabled()) throw new Error('Play must be available before city startup');
-await page.locator('#play').click();
+// Timestamp before dispatch: the Play click handler can start the nonce request
+// before Playwright's click() promise resolves, so recording afterward creates
+// a negative elapsed time and a false acceptance failure.
 playClickedAt = Date.now();
+await page.locator('#play').click();
 await page.waitForFunction(() => {
   const overlay = document.getElementById('mshin-google-signin-overlay');
   return overlay?.getAttribute('role') === 'dialog' && overlay.getAttribute('aria-busy') === 'true';
