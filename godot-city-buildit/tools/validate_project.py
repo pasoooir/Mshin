@@ -2519,6 +2519,8 @@ else:
             errors.append("Saved-city restore must preserve the live terrain mesh and refresh ownership overlays only")
     if "saved_restore_skip_terrain_rebuild=true" not in land_restore_handler:
         errors.append("Saved-city restore must emit the terrain-preservation diagnostic used by WebGL acceptance")
+    if "fullscreen_canvas_overlays" not in world_source or "camera_world3d_matches_presentation" not in world_source:
+        errors.append("Saved-city WebGL diagnostics must report full-screen overlays and camera/world viewport identity")
 region_refresh_start = world_source.find("func refresh_region_appearance() -> void:")
 region_refresh_end = world_source.find("\n\nfunc _on_land_expansion_changed", region_refresh_start + 1) if region_refresh_start >= 0 else -1
 if region_refresh_start < 0 or region_refresh_end < 0 or "if not is_world_geometry_ready:" not in world_source[region_refresh_start:region_refresh_end]:
