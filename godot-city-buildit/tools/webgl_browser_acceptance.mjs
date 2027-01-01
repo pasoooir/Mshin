@@ -2221,7 +2221,15 @@ if (realPlayerProfiles.length > 0) {
     if (realPlayerAuthRequestCount <= authRequestsBefore || realPlayerProfileRequestCount <= profileRequestsBefore) {
       throw new Error('The selected real-player profile was not fetched through the authenticated private-profile route for player index ' + (index + 1));
     }
-    const restoreWorldAudit = worldPresentationAuditDiagnostics.slice(worldAuditStart);
+    const restoreAuditDeadline = Date.now() + 15000;
+    let restoreWorldAudit = worldPresentationAuditDiagnostics.slice(worldAuditStart);
+    while (!restoreWorldAudit.some(line =>
+      line.includes('land_change_deferred_to_initial_world_build=true')
+      || line.includes('saved_restore_preserved_terrain=true')
+    ) && Date.now() < restoreAuditDeadline) {
+      await page.waitForTimeout(100);
+      restoreWorldAudit = worldPresentationAuditDiagnostics.slice(worldAuditStart);
+    }
     if (!restoreWorldAudit.some(line =>
       line.includes('land_change_deferred_to_initial_world_build=true')
       || line.includes('saved_restore_preserved_terrain=true')
