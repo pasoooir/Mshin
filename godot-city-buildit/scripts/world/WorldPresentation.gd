@@ -403,6 +403,28 @@ func _on_land_expansion_changed() -> void:
 	# Headless UI/gameplay tests intentionally use marker-only world nodes.
 	if DisplayServer.get_name() == "headless":
 		return
+	# SaveManager restores ownership before roads and buildings. Ownership changes
+	# do not alter the continuous terrain mesh, so freeing/recreating NaturalTerrain
+	# here is both unnecessary and unsafe during a large WebGL city restore: it
+	# forces a second GPU mesh upload while the saved city is still being rebuilt.
+	# Refresh only the two ownership-dependent overlays and keep the live terrain,
+	# water and biome resources stable. Player-initiated expansion still uses the
+	# complete rebuild path below.
+	if SaveManager.is_loading:
+		for node_name in ["BuildablePlotGrid", "RoadPlacementGrid"]:
+			var old_grid := get_node_or_null(node_name)
+			if is_instance_valid(old_grid):
+				old_grid.free()
+		_build_city_grid()
+		if OS.has_feature("web"):
+			var terrain := get_node_or_null("NaturalTerrain")
+			var terrain_instance_id := terrain.get_instance_id() if is_instance_valid(terrain) else 0
+			print("[WorldPresentationAudit] saved_restore_skip_terrain_rebuild=true level=%d owned_tiles=%d terrain_instance_id=%d" % [
+				GameManager.level,
+				LandExpansionManager.get_owned_tile_count(),
+				terrain_instance_id
+			])
+		return
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
