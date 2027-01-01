@@ -575,6 +575,19 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	terrain.mesh = surface.commit()
 	_terrain_material = _create_natural_ground_material()
 	terrain.material_override = _terrain_material
+	if OS.has_feature("web"):
+		var ground_shader_probe := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_ground_shader') || ''"))
+		if ground_shader_probe == "flat":
+			# Isolate the terrain geometry from its procedural shader. If the
+			# ground becomes visible with this material, the original shader path
+			# is the failing layer; mesh topology and camera remain unchanged.
+			var flat_probe_material := StandardMaterial3D.new()
+			flat_probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			flat_probe_material.albedo_color = Color("#4C8B42")
+			flat_probe_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			terrain.material_override = flat_probe_material
+			print("[WorldPresentationAudit] NaturalTerrain shader replaced with flat unshaded probe material.")
+		_audit_natural_terrain_mesh(terrain)
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
 	var weather_manager := _get_weather_manager()
@@ -728,6 +741,41 @@ void fragment() {
 	beach.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(beach)
 
+
+func _audit_natural_terrain_mesh(terrain: MeshInstance3D) -> void:
+	if not is_instance_valid(terrain) or terrain.mesh == null:
+		push_error("[WorldPresentationAudit] NaturalTerrain mesh is missing.")
+		return
+	var mesh := terrain.mesh
+	if mesh.get_surface_count() != 1:
+		push_warning("[WorldPresentationAudit] NaturalTerrain expected one surface, got %d." % mesh.get_surface_count())
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var upward_normal_count := 0
+	var valid_normal_count := 0
+	for normal in normals:
+		if normal.is_finite() and normal.length_squared() > 0.5:
+			valid_normal_count += 1
+			if normal.y > 0.0:
+				upward_normal_count += 1
+	var bounds := mesh.get_aabb()
+	print("[WorldPresentationAudit] NaturalTerrain mesh surfaces=%d vertices=%d indices=%d normals=%d valid_normals=%d upward_normals=%d bounds=%s" % [
+		mesh.get_surface_count(),
+		vertices.size(),
+		indices.size(),
+		normals.size(),
+		valid_normal_count,
+		upward_normal_count,
+		str(bounds)
+	])
+	if vertices.is_empty() or indices.is_empty() or bounds.size.x <= 0.0 or bounds.size.z <= 0.0:
+		push_error("[WorldPresentationAudit] NaturalTerrain mesh has empty geometry or invalid bounds.")
+	if normals.size() != vertices.size():
+		push_warning("[WorldPresentationAudit] NaturalTerrain vertex/normal array sizes differ.")
+	if valid_normal_count > 0 and upward_normal_count == 0:
+		push_warning("[WorldPresentationAudit] NaturalTerrain has no upward-facing vertex normals.")
 
 func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
 	# Keep the buildable city geometrically level while mapping world-space UVs
