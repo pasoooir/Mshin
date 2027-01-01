@@ -1719,6 +1719,55 @@ if (!(await mobileCanvas.isVisible())) {
 if (errors.length) {
   throw new Error('Browser page errors: ' + errors.join(' | '));
 }
+// Isolate the base terrain mesh, its shader, and each major world layer
+// independently on the real Compatibility/WebGL canvas. All cases use the
+// same synthetic saved city, camera mode, time and clear weather.
+stage5StressProfileEnabled = true;
+const groundIsolationCases = [
+  { label: 'baseline', key: '', value: '' },
+  { label: 'flat-ground-shader', key: 'mshin_audit_ground_shader', value: 'flat' },
+  { label: 'hide-natural-terrain-mesh', key: 'mshin_audit_hide', value: 'NaturalTerrain' },
+  { label: 'hide-coastal-biome', key: 'mshin_audit_hide', value: 'CoastalBiome' },
+  { label: 'hide-coastal-water', key: 'mshin_audit_hide', value: 'CoastalWater' },
+  { label: 'hide-shallow-water', key: 'mshin_audit_hide', value: 'ShallowWater' },
+  { label: 'hide-sandy-beach', key: 'mshin_audit_hide', value: 'ContinuousSandyBeach' },
+  { label: 'hide-coastal-highway', key: 'mshin_audit_hide', value: 'CoastalHighway' },
+  { label: 'hide-landmark-district', key: 'mshin_audit_hide', value: 'HighwayLandmarkDistrict' },
+  { label: 'disable-dense-turf', key: 'mshin_audit_disable_dense_turf', value: '1' },
+  { label: 'disable-locked-foliage', key: 'mshin_audit_disable_locked_foliage', value: '1' }
+];
+const groundIsolationResults = [];
+for (const testCase of groundIsolationCases) {
+  stageLog('loading ground/layer isolation case: ' + testCase.label);
+  const testUrl = clearCameraAcceptanceFlags(new URL(await gameFrame.getAttribute('src'), page.url()));
+  for (const key of [
+    'mshin_time', 'mshin_weather', 'mshin_snow_cover', 'mshin_precipitation_intensity',
+    'mshin_audit_hide', 'mshin_audit_ground_shader',
+    'mshin_audit_disable_dense_turf', 'mshin_audit_disable_locked_foliage'
+  ]) testUrl.searchParams.delete(key);
+  testUrl.searchParams.set('mshin_time', '12');
+  testUrl.searchParams.set('mshin_weather', 'clear');
+  if (testCase.key) testUrl.searchParams.set(testCase.key, testCase.value);
+  const diagnosticStart = worldPresentationAuditDiagnostics.length;
+  await reloadGameFrameWithSyntheticAuth(testUrl.toString());
+  await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
+  await page.waitForTimeout(3200);
+  const pixels = await inspectWorldPixels();
+  const diagnosticLines = worldPresentationAuditDiagnostics.slice(diagnosticStart);
+  const captureName = 'ground-isolation-' + testCase.label + '.png';
+  await capture('artifacts/visual-acceptance/' + captureName);
+  const result = {
+    label: testCase.label,
+    query: testCase.key ? { [testCase.key]: testCase.value } : {},
+    pixels,
+    diagnostics: diagnosticLines,
+    screenshot: captureName
+  };
+  groundIsolationResults.push(result);
+  console.log('[GroundLayerIsolationAudit] ' + JSON.stringify(result));
+}
+await writeFile('artifacts/visual-acceptance/ground-layer-isolation.json', JSON.stringify(groundIsolationResults, null, 2));
+
 // Capture the real sky at four fixed solar times. Each reload uses
 // the production DayNightWeatherManager query override so the sky,
 // directional light, ambient light, moon and stars share one clock.
@@ -1728,8 +1777,7 @@ const skyTimeCases = [
   { label: 'sunset', hours: 18 },
   { label: 'midnight', hours: 0 }
 ];
-stage5StressProfileEnabled = true;
-stageLog('switching to isolated synthetic Stage 5 profile (64 buildings, 256 connected roads) for full sky/weather visual matrix');
+stageLog('continuing with isolated synthetic Stage 5 profile (64 buildings, 256 connected roads) for full sky/weather visual matrix');
 for (const skyCase of skyTimeCases) {
   stageLog('loading sky capture: ' + skyCase.label);
   const timedGameUrl = clearCameraAcceptanceFlags(
