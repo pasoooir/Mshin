@@ -2295,8 +2295,7 @@ for (let index = 0; index < syntheticRestoreProfiles.length; index++) {
   activeRealPlayerProfile = profile;
   const authRequestsBefore = realPlayerAuthRequestCount;
   const profileRequestsBefore = realPlayerProfileRequestCount;
-  const currentGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
-  const cityUrl = clearCameraAcceptanceFlags(currentGameUrl);
+  const cityUrl = new URL('http://127.0.0.1:4173/');
   for (const key of [
     'real_player_city', 'player_index', 'mshin_time', 'mshin_weather', 'mshin_snow_cover',
     'mshin_world_restore_diagnostics', 'highway_acceptance', 'foliage_acceptance', 'foliage_zoom',
