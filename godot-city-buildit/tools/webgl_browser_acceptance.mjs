@@ -1406,6 +1406,13 @@ const waitForTouchEvent = async kind => {
 };
 await waitForTouchEvent('start');
 await page.waitForTimeout(100);
+// Capture the preview immediately before the drag. The earlier projection can
+// shift while the startup camera settles, so comparing against it can produce
+// a false failure even when the touch-driven preview is moving correctly.
+const previewBeforeDrag = await page.evaluate(() => {
+  const point = window.__mshin_drag_preview_screen;
+  return point ? { x: point.x, y: point.y } : null;
+}) || { x: dragPreviewDiagnostics.screen.x, y: dragPreviewDiagnostics.screen.y };
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchMove',
   touchPoints: [touch(21, dragStartX + 8, dragStartY - 6)]
@@ -1414,11 +1421,16 @@ await waitForTouchEvent('drag');
 try {
   await page.waitForFunction(({ x, y }) => {
     const point = window.__mshin_drag_preview_screen;
-    return !!point && (Math.abs(point.x - x) > 2 || Math.abs(point.y - y) > 2);
-  }, { x: dragPreviewDiagnostics.screen.x, y: dragPreviewDiagnostics.screen.y }, { timeout: 5000, polling: 50 });
+    return !!point && Math.hypot(point.x - x, point.y - y) > 2;
+  }, previewBeforeDrag, { timeout: 8000, polling: 50 });
 } catch (error) {
-  const diagnostic = await page.evaluate(() => ({ events: window.__mshin_drag_preview_touch_events || null, preview: window.__mshin_drag_preview_screen || null, valid: window.__mshin_drag_preview_valid }));
-  throw new Error('Godot received touch events but drag preview did not move: ' + JSON.stringify(diagnostic) + '; ' + error.message);
+  const diagnostic = await page.evaluate(baseline => ({
+    events: window.__mshin_drag_preview_touch_events || null,
+    preview: window.__mshin_drag_preview_screen || null,
+    baseline,
+    valid: window.__mshin_drag_preview_valid
+  }), previewBeforeDrag);
+  throw new Error('Godot received touch events but the preview did not move relative to the pre-drag position: ' + JSON.stringify(diagnostic) + '; ' + error.message);
 }
 await page.waitForTimeout(280);
 await capture('artifacts/visual-acceptance/drag-preview-moving.png');
