@@ -118,6 +118,9 @@ func _ready() -> void:
 func _on_saved_city_load_completed(success: bool) -> void:
 	if not success or not OS.has_feature("web"):
 		return
+	var audit_enabled := bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_world_restore_diagnostics') === '1'"))
+	if not audit_enabled:
+		return
 	call_deferred("_log_saved_restore_render_state_delayed")
 
 
