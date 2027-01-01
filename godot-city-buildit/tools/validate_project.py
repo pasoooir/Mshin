@@ -2500,36 +2500,28 @@ for contract in [
 ]:
     if contract not in build_manager and contract not in save_manager_source and contract not in world_source:
         errors.append(f"Land ownership persistence/visual contract is missing: {contract}")
-land_restore_handler = re.search(
-    r"func _on_land_expansion_changed\\(\\) -> void:(.*?)(?=\\n\\nfunc )",
-    world_source,
-    re.S,
-)
-if land_restore_handler is None:
+land_restore_start = world_source.find("func _on_land_expansion_changed() -> void:")
+land_restore_end = world_source.find("\\n\\nfunc ", land_restore_start + 1) if land_restore_start >= 0 else -1
+if land_restore_start < 0 or land_restore_end < 0:
     errors.append("WorldPresentation must define the saved-city land-change restore handler")
 else:
-    initial_geometry_guard = re.search(
-        r"if not is_world_geometry_ready:(.*?)(?=\\n\\t# A later authenticated restore)",
-        land_restore_handler.group(0),
-        re.S,
-    )
-    if initial_geometry_guard is None or "return" not in initial_geometry_guard.group(1):
+    land_restore_handler = world_source[land_restore_start:land_restore_end]
+    initial_guard_start = land_restore_handler.find("if not is_world_geometry_ready:")
+    restore_guard_start = land_restore_handler.find("if SaveManager.is_loading:")
+    full_rebuild_start = land_restore_handler.find('for node_name in ["NaturalTerrain"')
+    if initial_guard_start < 0 or restore_guard_start < initial_guard_start or "return" not in land_restore_handler[initial_guard_start:restore_guard_start]:
         errors.append("Saved-city land changes must defer scene mutation until initial world geometry is ready")
-    restore_guard = re.search(
-        r"if SaveManager\\.is_loading:(.*?)(?=\\n\\tfor node_name in \\[\\"NaturalTerrain\\")",
-        land_restore_handler.group(0),
-        re.S,
-    )
-    if restore_guard is None or "_build_city_grid()" not in restore_guard.group(1) or "_build_terrain" in restore_guard.group(1):
+    if restore_guard_start < 0 or full_rebuild_start < restore_guard_start:
         errors.append("Saved-city restore must preserve the live terrain mesh and refresh ownership overlays only")
-    if "saved_restore_skip_terrain_rebuild=true" not in land_restore_handler.group(0):
+    else:
+        restore_guard = land_restore_handler[restore_guard_start:full_rebuild_start]
+        if "_build_city_grid()" not in restore_guard or "_build_terrain" in restore_guard:
+            errors.append("Saved-city restore must preserve the live terrain mesh and refresh ownership overlays only")
+    if "saved_restore_skip_terrain_rebuild=true" not in land_restore_handler:
         errors.append("Saved-city restore must emit the terrain-preservation diagnostic used by WebGL acceptance")
-region_refresh_handler = re.search(
-    r"func refresh_region_appearance\\(\\) -> void:(.*?)(?=\\n\\nfunc _on_land_expansion_changed)",
-    world_source,
-    re.S,
-)
-if region_refresh_handler is None or "if not is_world_geometry_ready:" not in region_refresh_handler.group(1):
+region_refresh_start = world_source.find("func refresh_region_appearance() -> void:")
+region_refresh_end = world_source.find("\\n\\nfunc _on_land_expansion_changed", region_refresh_start + 1) if region_refresh_start >= 0 else -1
+if region_refresh_start < 0 or region_refresh_end < 0 or "if not is_world_geometry_ready:" not in world_source[region_refresh_start:region_refresh_end]:
     errors.append("Region appearance refresh must defer geometry rebuilds during initial world construction")
 
 for contract in [
