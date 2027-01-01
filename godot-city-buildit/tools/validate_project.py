@@ -1287,11 +1287,11 @@ if label_update is None or "visible = false" not in label_update.group(0):
     errors.append("Building stage-label updater can expose a floating Lv label")
 
 world_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
-land_restore_handler = re.search(r"func _on_land_expansion_changed\\(\\).*?(?=\\nfunc |\\Z)", world_source, re.S)
+land_restore_handler = re.search(r"func _on_land_expansion_changed\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if land_restore_handler is None:
     errors.append("WorldPresentation must handle restored land ownership changes")
 else:
-    restore_guard = re.search(r"if SaveManager\\.is_loading:(.*?)(?=\\n\\tfor node_name in \\[\\"NaturalTerrain\\")", land_restore_handler.group(0), re.S)
+    restore_guard = re.search(r"if SaveManager\.is_loading:(.*?)(?=\n\tfor node_name in \[\"NaturalTerrain\")", land_restore_handler.group(0), re.S)
     if restore_guard is None or "_build_city_grid()" not in restore_guard.group(1) or "_build_terrain" in restore_guard.group(1):
         errors.append("Saved-city restore must preserve the existing terrain mesh and refresh ownership overlays without rebuilding terrain")
 for visual_contract in [
