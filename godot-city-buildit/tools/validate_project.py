@@ -1291,9 +1291,14 @@ land_restore_handler = re.search(r"func _on_land_expansion_changed\(\).*?(?=\nfu
 if land_restore_handler is None:
     errors.append("WorldPresentation must handle restored land ownership changes")
 else:
+    initial_geometry_guard = re.search(r"if not is_world_geometry_ready:(.*?)(?=\n\t# During a later save restore)", land_restore_handler.group(0), re.S)
+    if initial_geometry_guard is None or "return" not in initial_geometry_guard.group(1):
+        errors.append("Saved-city restore must defer land-change scene work until the initial world geometry build is complete")
     restore_guard = re.search(r"if SaveManager\.is_loading:(.*?)(?=\n\tfor node_name in \[\"NaturalTerrain\")", land_restore_handler.group(0), re.S)
     if restore_guard is None or "_build_city_grid()" not in restore_guard.group(1) or "_build_terrain" in restore_guard.group(1):
         errors.append("Saved-city restore must preserve the existing terrain mesh and refresh ownership overlays without rebuilding terrain")
+    if "saved_restore_skip_terrain_rebuild=true" not in land_restore_handler.group(0):
+        errors.append("Saved-city restore must emit a terrain-preservation diagnostic for WebGL acceptance")
 for visual_contract in [
     "sun.shadow_enabled = false",
     "sun.light_specular = 0.35",
