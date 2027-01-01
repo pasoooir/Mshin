@@ -2524,6 +2524,21 @@ region_refresh_end = world_source.find("\n\nfunc _on_land_expansion_changed", re
 if region_refresh_start < 0 or region_refresh_end < 0 or "if not is_world_geometry_ready:" not in world_source[region_refresh_start:region_refresh_end]:
     errors.append("Region appearance refresh must defer geometry rebuilds during initial world construction")
 
+browser_acceptance_path = Path(__file__).resolve().parent / "webgl_browser_acceptance.mjs"
+if not browser_acceptance_path.is_file():
+    errors.append("WebGL browser acceptance script is required for saved-city restore verification")
+else:
+    browser_acceptance_source = browser_acceptance_path.read_text(encoding="utf-8")
+    for contract in [
+        "const syntheticRestoreLevels = [1, 3, 5, 10, 60]",
+        "SavedCityRestoreWebGLAudit",
+        "mshin_world_restore_diagnostics",
+        "world_mean_luminance >= 35",
+        "world_near_black_ratio <= 0.15",
+    ]:
+        if contract not in browser_acceptance_source:
+            errors.append("WebGL saved-city restore acceptance contract missing: " + contract)
+
 for contract in [
     "The initial central city plots must be owned and buildable.",
     "A happy citizen opinion bubble must be able to award a Dozer expansion item from Mayor Level 8.",
