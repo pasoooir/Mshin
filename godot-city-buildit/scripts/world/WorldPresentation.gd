@@ -239,9 +239,27 @@ func _publish_web_loading_phase(stage: String) -> void:
 		JSON.stringify(label) + "," + str(completed_phase_percent) + ");"
 	)
 
+func _ensure_natural_terrain_before_ready() -> void:
+	var terrain := get_node_or_null("NaturalTerrain") as MeshInstance3D
+	if not is_instance_valid(terrain) or terrain.mesh == null or terrain.mesh.get_surface_count() <= 0:
+		if is_instance_valid(terrain):
+			remove_child(terrain)
+			terrain.free()
+		_build_terrain(false)
+		terrain = get_node_or_null("NaturalTerrain") as MeshInstance3D
+	if not is_instance_valid(terrain) or terrain.mesh == null or terrain.mesh.get_surface_count() <= 0:
+		push_error("[WorldPresentation] NaturalTerrain is missing or has no renderable mesh before world reveal.")
+		return
+	# Restore visibility if a prior restore/transition left the ground hidden.
+	# The audit query is reapplied afterward, so deliberate diagnostic hiding remains possible.
+	terrain.visible = true
+	_apply_web_render_audit_visibility()
+
 func _mark_world_geometry_ready() -> void:
 	if is_world_geometry_ready:
 		return
+	if DisplayServer.get_name() != "headless":
+		_ensure_natural_terrain_before_ready()
 	is_world_geometry_ready = true
 	world_geometry_ready.emit()
 
