@@ -1804,6 +1804,22 @@ for contract in [
         errors.append(f"Automatic post-load Google login gate is missing: {contract}")
 if 'id="direct-link"' in launcher_source or "OPEN GAME DIRECTLY" in launcher_source:
     errors.append("The launcher must not expose a guest/direct-play bypass around mandatory Google sign-in.")
+play_handler_start = launcher_source.find("const beginPlay =")
+play_handler_end = launcher_source.find("play.addEventListener", play_handler_start)
+play_handler = launcher_source[play_handler_start:play_handler_end] if play_handler_start >= 0 and play_handler_end > play_handler_start else ""
+if "startGame();" not in play_handler or "enterRequiredDisplayMode" in launcher_source or "showImmersiveGate" in launcher_source:
+    errors.append("Play must start without mandatory fullscreen or landscape gates.")
+if "delayMs: 2500" not in launcher_source or "}, 2500);" not in launcher_source:
+    errors.append("Remembered Google sign-in must fall back promptly to the account chooser.")
+if "}, 10000);" in launcher_source:
+    errors.append("A 10-second silent Google prompt delay must not block the account chooser.")
+if "if should_show_city_name_onboarding():" in player_account_manager_source or "_show_city_name_onboarding_panel()" in player_account_manager_source:
+    errors.append("City-name onboarding must not block authenticated city entry.")
+if 'StartupProfiler.mark_playable({"platform": "web", "authenticated": true, "player_id": player_id})' not in player_account_manager_source:
+    errors.append("A restored Google-authenticated city must be marked playable regardless of its city name.")
+panel_source = (ROOT / "scripts/ui/PlayerAccountPanel.gd").read_text(encoding="utf-8")
+if "city_name_onboarding_required.connect(_show_city_name_dialog)" in panel_source or "if PlayerAccountManager.should_show_city_name_onboarding():" in panel_source:
+    errors.append("City-name onboarding must not open automatically when the account panel starts.")
 bootstrap_source = (ROOT / "scripts/GameBootstrap.gd").read_text(encoding="utf-8")
 for contract in [
     "PlayerAccountManager.begin_google_sign_in(PlayerAccountManager.should_auto_sign_in())",
