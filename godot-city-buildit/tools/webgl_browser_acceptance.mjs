@@ -1728,8 +1728,8 @@ const skyTimeCases = [
   { label: 'midnight', hours: 0 }
 ];
 stage5StressProfileEnabled = true;
-stageLog('switching to isolated synthetic saved-city profiles for Level 1, 3, 5, 10 and maximum Level 20 WebGL restore checks');
-const levelRestoreCases = [1, 3, 5, 10, 20];
+stageLog('switching to isolated synthetic saved-city profiles for Level 1, 3, 5, 10 and maximum Level 60 WebGL restore checks');
+const levelRestoreCases = [1, 3, 5, 10, 60];
 const levelRestoreMatrix = [];
 for (const level of levelRestoreCases) {
   activeStressLevel = level;
@@ -1816,7 +1816,7 @@ for (const level of levelRestoreCases) {
   }
 }
 activeStressLevel = 5;
-stageLog('Level 1, 3, 5, 10 and maximum Level 20 saved-city WebGL restores passed');
+stageLog('Level 1, 3, 5, 10 and maximum Level 60 saved-city WebGL restores passed');
 for (const skyCase of skyTimeCases) {
   stageLog('loading sky capture: ' + skyCase.label);
   const timedGameUrl = clearCameraAcceptanceFlags(
@@ -2378,7 +2378,7 @@ await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   weatherCaptures: weatherCases.map(item => ({ label: item.label, weather: item.weather, file: 'weather-' + item.label + '.png' })),
   highwayLightingCaptures: highwayLightingCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'highway-' + item.label + '.png' })),
   lockedLandFoliage: { ...lockedLandFoliageState.runtime, changedPixels: foliageChangedPixels, clusterCapture: 'foliage-normal-distance.png', mediumCapture: 'foliage-medium-distance.png', closeCapture: 'foliage-close-up.png', swayFrames: ['foliage-sway-frame-1.png', 'foliage-sway-frame-2.png', 'foliage-sway-frame-3.png'] },
-  note: 'PNG evidence is exported from the live WebGL canvas at the real 844x390 mobile landscape viewport. Saved-city restore captures cover Levels 1, 3, 5, 10 and maximum Level 20 with a 64-building/256-road stress profile; sky, weather and highway lighting use deterministic production overrides; foliage captures show generated locked-land MultiMesh instances and live vertex-wind motion.'
+  note: 'PNG evidence is exported from the live WebGL canvas at the real 844x390 mobile landscape viewport. Saved-city restore captures cover Levels 1, 3, 5, 10 and maximum Level 60 with a 64-building/256-road stress profile; sky, weather and highway lighting use deterministic production overrides; foliage captures show generated locked-land MultiMesh instances and live vertex-wind motion.'
 
 }, null, 2));
 if (captures.length < 32) {
