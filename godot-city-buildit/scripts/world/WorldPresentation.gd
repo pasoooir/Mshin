@@ -788,8 +788,8 @@ func _audit_natural_terrain_mesh(terrain: MeshInstance3D) -> void:
 		push_error("[WorldPresentationAudit] NaturalTerrain mesh has empty geometry or invalid bounds.")
 	if normals.size() != vertices.size():
 		push_warning("[WorldPresentationAudit] NaturalTerrain vertex/normal array sizes differ.")
-	if valid_normal_count > 0 and upward_normal_count == 0:
-		push_warning("[WorldPresentationAudit] NaturalTerrain has no upward-facing vertex normals.")
+	if valid_normal_count == 0 or upward_normal_count == 0:
+		push_error("[WorldPresentationAudit] NaturalTerrain has no valid upward-facing vertex normals.")
 
 func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
 	# Keep the buildable city geometrically level while mapping world-space UVs
