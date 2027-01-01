@@ -1753,7 +1753,7 @@ for (const testCase of groundIsolationCases) {
   const diagnosticLines = worldPresentationAuditDiagnostics.slice(diagnosticStart);
   if (testCase.label === 'baseline') {
     const meshAuditLine = diagnosticLines.find(line => line.includes('NaturalTerrain mesh surfaces='));
-    const upwardNormals = meshAuditLine?.match(/upward_normals=(\\d+)/);
+    const upwardNormals = meshAuditLine?.match(/upward_normals=(\d+)/);
     if (!meshAuditLine || !upwardNormals || Number(upwardNormals[1]) <= 0) {
       throw new Error('NaturalTerrain mesh audit did not confirm valid upward-facing normals: ' + JSON.stringify(diagnosticLines));
     }
