@@ -4,6 +4,7 @@ import path from 'node:path';
 const acceptanceStartedAt = Date.now();
 const stageLog = label => console.log('[acceptance timing +' + ((Date.now() - acceptanceStartedAt) / 1000).toFixed(1) + 's] ' + label);
 let stage5StressProfileEnabled = false;
+let activeStressLevel = 5;
 let activeRealPlayerProfile = null;
 const realPlayerProfiles = [];
 const privatePlayerDataDir = process.env.MSHIN_PLAYER_DATA_DIR || '';
@@ -57,7 +58,7 @@ const buildStage5StressGameState = () => {
     version: 5,
     saved_at: '2026-12-30T00:00:00Z',
     starter_grant_claimed: true,
-    game: { level: 5, experience: 0, population: 870, happiness: 90, city_name: 'Stage5 Stress City' },
+    game: { level: activeStressLevel, experience: 0, population: 870, happiness: 90, city_name: 'Stage5 Stress City' },
     economy: { simoleons: 1000000, golden_keys: 25, sim_cash: 100 },
     economy_ledger: {},
     payments: {},
@@ -1727,7 +1728,95 @@ const skyTimeCases = [
   { label: 'midnight', hours: 0 }
 ];
 stage5StressProfileEnabled = true;
-stageLog('switching to isolated synthetic Stage 5 profile (64 buildings, 256 connected roads) for full sky/weather visual matrix');
+stageLog('switching to isolated synthetic saved-city profiles for Level 1, 3, 5, 10 and maximum Level 20 WebGL restore checks');
+const levelRestoreCases = [1, 3, 5, 10, 20];
+const levelRestoreMatrix = [];
+for (const level of levelRestoreCases) {
+  activeStressLevel = level;
+  const levelUrl = clearCameraAcceptanceFlags(
+    new URL(await gameFrame.getAttribute('src'), page.url())
+  );
+  levelUrl.searchParams.delete('mshin_sky_acceptance');
+  levelUrl.searchParams.delete('mshin_snow_cover');
+  levelUrl.searchParams.delete('mshin_precipitation_intensity');
+  levelUrl.searchParams.set('mshin_time', '12');
+  levelUrl.searchParams.set('mshin_weather', 'clear');
+  const restoreAuditStart = worldPresentationAuditDiagnostics.length;
+  await reloadGameFrameWithSyntheticAuth(levelUrl.toString());
+  await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
+  await page.waitForFunction(() => {
+    const frame = document.getElementById('game-frame');
+    const childWindow = frame?.contentWindow;
+    const history = childWindow?.__mshinLoadingHistory || [];
+    return childWindow?.__mshinWorldPresentationReady === true
+      && history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100);
+  }, null, { timeout: 90000, polling: 100 });
+  // Wait for the production camera intro to settle before measuring the lower world.
+  await page.waitForTimeout(3000);
+  const restoreAudit = worldPresentationAuditDiagnostics
+    .slice(restoreAuditStart)
+    .filter(line => line.includes('saved_restore_skip_terrain_rebuild=true'))
+    .pop();
+  if (!restoreAudit
+      || !restoreAudit.includes('level=' + level)
+      || !/terrain_instance_id=[1-9][0-9]*/.test(restoreAudit)) {
+    throw new Error('Saved-city restore did not preserve the live terrain mesh at Level ' + level + ': ' + JSON.stringify({
+      level, diagnostics: worldPresentationAuditDiagnostics.slice(restoreAuditStart)
+    }));
+  }
+  const runtimeWeather = await gameFrame.evaluate(frame => frame.contentWindow.__mshinWeatherState || null);
+  if (!runtimeWeather || Math.abs((runtimeWeather.game_time_hours ?? -100) - 12) > 0.05
+      || runtimeWeather.weather !== 'clear') {
+    throw new Error('Level restore pixel test requires deterministic noon/clear conditions: ' + JSON.stringify({ level, runtimeWeather }));
+  }
+  const pixels = await gameFrame.evaluate(frame => {
+    const canvas = frame.contentDocument?.querySelector('canvas');
+    if (!canvas) throw new Error('Level restore WebGL canvas is missing.');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (!gl) throw new Error('Level restore WebGL context is unavailable.');
+    const rgba = new Uint8Array(canvas.width * canvas.height * 4);
+    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    let total = 0, black = 0, samples = 0;
+    // readPixels has a bottom-left origin; this ROI maps to the lower visible world,
+    // excluding the top HUD and the upper sky band.
+    for (let y = Math.floor(canvas.height * 0.05); y < canvas.height * 0.52; y += 3) {
+      for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
+        const offset = (y * canvas.width + x) * 4;
+        const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
+        total += value;
+        if (value < 9) black++;
+        samples++;
+      }
+    }
+    return {
+      world_mean_luminance: total / Math.max(1, samples),
+      world_near_black_ratio: black / Math.max(1, samples),
+      world_sampled_pixels: samples,
+      canvas_width: canvas.width,
+      canvas_height: canvas.height
+    };
+  });
+  const captureName = 'level-restore-' + String(level).padStart(2, '0') + '.png';
+  await capture('artifacts/visual-acceptance/' + captureName);
+  const passed = pixels.world_mean_luminance >= 35 && pixels.world_near_black_ratio <= 0.15;
+  const result = {
+    level,
+    expected_buildings: 64,
+    expected_roads: 256,
+    terrain_rebuild_skipped: true,
+    terrain_instance_id: Number(restoreAudit.match(/terrain_instance_id=([0-9]+)/)?.[1] || 0),
+    pixels,
+    screenshot: captureName,
+    status: passed ? 'passed' : 'failed'
+  };
+  levelRestoreMatrix.push(result);
+  console.log('[LevelRestoreWebGLAudit] ' + JSON.stringify(result));
+  if (!passed) {
+    throw new Error('Level ' + level + ' rendered a black lower world after saved-city restore: ' + JSON.stringify(result));
+  }
+}
+activeStressLevel = 5;
+stageLog('Level 1, 3, 5, 10 and maximum Level 20 saved-city WebGL restores passed');
 for (const skyCase of skyTimeCases) {
   stageLog('loading sky capture: ' + skyCase.label);
   const timedGameUrl = clearCameraAcceptanceFlags(
@@ -2283,12 +2372,13 @@ await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   rightMenuLayout: { verification: 'Godot visual_presentation_smoke.gd; bounded above bottom dock with vertical scrolling' },
   webglDeviceDiagnostics,
   dayWeatherMatrix,
+  levelRestoreMatrix,
   skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
   skyVisualMetrics,
   weatherCaptures: weatherCases.map(item => ({ label: item.label, weather: item.weather, file: 'weather-' + item.label + '.png' })),
   highwayLightingCaptures: highwayLightingCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'highway-' + item.label + '.png' })),
   lockedLandFoliage: { ...lockedLandFoliageState.runtime, changedPixels: foliageChangedPixels, clusterCapture: 'foliage-normal-distance.png', mediumCapture: 'foliage-medium-distance.png', closeCapture: 'foliage-close-up.png', swayFrames: ['foliage-sway-frame-1.png', 'foliage-sway-frame-2.png', 'foliage-sway-frame-3.png'] },
-  note: 'PNG evidence is exported from the live WebGL canvas at the real 844x390 mobile landscape viewport. Sky, weather and highway lighting use deterministic production overrides; foliage captures show generated locked-land MultiMesh instances and live vertex-wind motion.'
+  note: 'PNG evidence is exported from the live WebGL canvas at the real 844x390 mobile landscape viewport. Saved-city restore captures cover Levels 1, 3, 5, 10 and maximum Level 20 with a 64-building/256-road stress profile; sky, weather and highway lighting use deterministic production overrides; foliage captures show generated locked-land MultiMesh instances and live vertex-wind motion.'
 
 }, null, 2));
 if (captures.length < 32) {
