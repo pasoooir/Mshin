@@ -517,8 +517,15 @@ func _ready() -> void:
 	var land_change_start := terrain_rebuild_source.find("func _on_land_expansion_changed()")
 	var land_change_end := terrain_rebuild_source.find("func build_authored_nature_after_restore", land_change_start)
 	var land_change_block := terrain_rebuild_source.substr(land_change_start, land_change_end - land_change_start) if land_change_start >= 0 and land_change_end > land_change_start else ""
+	var initial_geometry_guard_index := land_change_block.find("if not is_world_geometry_ready")
+	var full_terrain_rebuild_index := land_change_block.find("_build_terrain(false)")
 	if not land_change_block.contains("_build_terrain(false)") or land_change_block.contains("CoastalWater") or land_change_block.contains("ShallowWater"):
 		push_error("[VisualPresentationSmoke] Claiming land must rebuild terrain/ownership meshes without recreating the unchanged coastal water meshes")
+		LandExpansionManager.from_save_dict(original_land_snapshot)
+		get_tree().quit(1)
+		return
+	if initial_geometry_guard_index < 0 or full_terrain_rebuild_index < initial_geometry_guard_index or not land_change_block.contains("saved_restore_preserved_terrain=true"):
+		push_error("[VisualPresentationSmoke] Saved-city land restoration must defer during initial world construction and preserve the live terrain mesh during later restores")
 		LandExpansionManager.from_save_dict(original_land_snapshot)
 		get_tree().quit(1)
 		return
