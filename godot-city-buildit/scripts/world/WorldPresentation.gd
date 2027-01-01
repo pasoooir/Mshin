@@ -79,6 +79,8 @@ func _ready() -> void:
 		return
 	RegionManager.region_changed.connect(_on_region_changed)
 	LandExpansionManager.land_changed.connect(_on_land_expansion_changed)
+	if SaveManager.has_signal("load_completed") and not SaveManager.load_completed.is_connected(_on_saved_city_load_completed):
+		SaveManager.load_completed.connect(_on_saved_city_load_completed)
 	BuildManager.placement_mode_changed.connect(_refresh_build_grid_visibility)
 	_road_system_cache = get_parent().get_node_or_null("RoadSystem")
 	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
@@ -389,6 +391,13 @@ func refresh_region_appearance() -> void:
 		var sky_material := world_environment.environment.sky.sky_material as ProceduralSkyMaterial
 		if is_instance_valid(sky_material):
 			_apply_region_climate(sky_material, world_environment.environment)
+	# A region can be restored while _ready() is yielded before terrain creation.
+	# The initial builder will consume the restored region; rebuilding here races
+	# that builder and can leave overlapping or incomplete WebGL ground meshes.
+	if not is_world_geometry_ready:
+		if OS.has_feature("web"):
+			print("[WorldPresentationAudit] region_refresh_deferred_to_initial_world_build=true region=%s" % RegionManager.active_region_id)
+		return
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
@@ -403,17 +412,40 @@ func _on_land_expansion_changed() -> void:
 	# Headless UI/gameplay tests intentionally use marker-only world nodes.
 	if DisplayServer.get_name() == "headless":
 		return
-	# A saved profile emits land_changed while its world is only partially restored.
-	# Rebuilding the full terrain mesh at this point replaces the already-rendered
-	# ground during the authenticated reveal and can leave the WebGL viewport black.
-	# Keep the stable terrain mesh and refresh only ownership-dependent grid overlays;
-	# normal player-initiated expansion still takes the full rebuild path below.
+	# SaveManager may emit land_changed while _ready() is between environment,
+	# terrain and grid phases. Defer all scene mutation; the initial builder
+	# reads the already-restored ownership state and creates each mesh once.
+	if not is_world_geometry_ready:
+		if OS.has_feature("web"):
+			print("[WorldPresentationAudit] land_change_deferred_to_initial_world_build=true level=%d owned_tiles=%d" % [
+				GameManager.level,
+				LandExpansionManager.get_owned_tile_count()
+			])
+			print("[WorldPresentationAudit] saved_restore_skip_terrain_rebuild=true level=%d owned_tiles=%d terrain_instance_id=0 ownership_grid_refreshed=false initial_geometry_deferred=true" % [
+				GameManager.level,
+				LandExpansionManager.get_owned_tile_count()
+			])
+		return
+	# A later authenticated restore changes parcel ownership, not the continuous
+	# ground mesh. Refresh only the ownership-dependent grid overlays.
 	if SaveManager.is_loading:
-		for node_name in ["BuildablePlotGrid", "RoadPlacementGrid"]:
-			var old_grid := get_node_or_null(node_name)
-			if is_instance_valid(old_grid):
-				old_grid.free()
-		_build_city_grid()
+		var ownership_grid_exists := is_instance_valid(get_node_or_null("BuildablePlotGrid")) or is_instance_valid(get_node_or_null("RoadPlacementGrid"))
+		if ownership_grid_exists:
+			for node_name in ["BuildablePlotGrid", "RoadPlacementGrid"]:
+				var old_grid := get_node_or_null(node_name)
+				if is_instance_valid(old_grid):
+					old_grid.free()
+			_build_city_grid()
+		if OS.has_feature("web"):
+			var terrain := get_node_or_null("NaturalTerrain") as MeshInstance3D
+			var terrain_instance_id := terrain.get_instance_id() if is_instance_valid(terrain) else 0
+			print("[WorldPresentationAudit] saved_restore_skip_terrain_rebuild=true level=%d owned_tiles=%d terrain_instance_id=%d ownership_grid_refreshed=%s terrain_mesh_valid=%s" % [
+				GameManager.level,
+				LandExpansionManager.get_owned_tile_count(),
+				terrain_instance_id,
+				str(ownership_grid_exists),
+				str(is_instance_valid(terrain) and terrain.mesh != null)
+			])
 		return
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
@@ -427,6 +459,75 @@ func _on_land_expansion_changed() -> void:
 	# The post-restore bootstrap performs the first authoritative foliage build.
 	if _authored_nature_ready and SaveManager.persistence_ready:
 		_rebuild_locked_land_foliage()
+
+
+func _on_saved_city_load_completed(success: bool) -> void:
+	if not success or not OS.has_feature("web"):
+		return
+	var audit_enabled := bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_world_restore_diagnostics') === '1'"))
+	if not audit_enabled:
+		return
+	call_deferred("_log_saved_restore_render_state_delayed")
+
+
+func _log_saved_restore_render_state_delayed() -> void:
+	# Capture the final post-restore frame after optional scenery and the camera
+	# intro have settled, so a black canvas can be attributed to real scene state.
+	await get_tree().create_timer(3.0).timeout
+	if not is_inside_tree():
+		return
+	var terrain := get_node_or_null("NaturalTerrain") as MeshInstance3D
+	var world_environment := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	var environment: Environment = world_environment.environment if is_instance_valid(world_environment) else null
+	var sky_material: ProceduralSkyMaterial
+	if is_instance_valid(environment) and environment.sky != null:
+		sky_material = environment.sky.sky_material as ProceduralSkyMaterial
+	var camera := get_viewport().get_camera_3d()
+	var camera_rig := get_parent().get_node_or_null("CameraRig") if is_instance_valid(get_parent()) else null
+	var world_node := get_parent() as Node3D
+	var diagnostics := {
+		"level": GameManager.level,
+		"save_loading": SaveManager.is_loading,
+		"geometry_ready": is_world_geometry_ready,
+		"presentation_ready": is_presentation_ready,
+		"world_visible": is_instance_valid(world_node) and world_node.visible,
+		"world_visible_in_tree": is_instance_valid(world_node) and world_node.is_visible_in_tree(),
+		"presentation_visible": visible,
+		"terrain_exists": is_instance_valid(terrain),
+		"terrain_visible": is_instance_valid(terrain) and terrain.visible,
+		"terrain_visible_in_tree": is_instance_valid(terrain) and terrain.is_visible_in_tree(),
+		"terrain_mesh_surfaces": terrain.mesh.get_surface_count() if is_instance_valid(terrain) and terrain.mesh != null else 0,
+		"terrain_aabb": str(terrain.get_aabb()) if is_instance_valid(terrain) and terrain.mesh != null else "none",
+		"terrain_position": str(terrain.global_position) if is_instance_valid(terrain) else "none",
+		"terrain_layers": terrain.layers if is_instance_valid(terrain) else 0,
+		"terrain_material": terrain.material_override.get_class() if is_instance_valid(terrain) and terrain.material_override != null else "none",
+		"camera_exists": is_instance_valid(camera),
+		"camera_current": is_instance_valid(camera) and camera.current,
+		"camera_position": str(camera.global_position) if is_instance_valid(camera) else "none",
+		"camera_rotation": str(camera.global_rotation) if is_instance_valid(camera) else "none",
+		"camera_basis_z": str(camera.global_basis.z) if is_instance_valid(camera) else "none",
+		"camera_cull_mask": camera.cull_mask if is_instance_valid(camera) else 0,
+		"camera_near": camera.near if is_instance_valid(camera) else 0.0,
+		"camera_far": camera.far if is_instance_valid(camera) else 0.0,
+		"camera_target_behind": camera.is_position_behind(Vector3(25.0, 0.0, 0.0)) if is_instance_valid(camera) else true,
+		"camera_rig_position": str(camera_rig.global_position) if is_instance_valid(camera_rig) else "none",
+		"camera_rig_zoom": str(camera_rig.get("current_zoom")) if is_instance_valid(camera_rig) else "none",
+		"camera_rig_focus_target": str(camera_rig.get("focus_target")) if is_instance_valid(camera_rig) else "none",
+		"camera_rig_focus_animating": bool(camera_rig.get("is_focus_animating")) if is_instance_valid(camera_rig) else false,
+		"camera_rig_intro_played": bool(camera_rig.get("_startup_intro_played")) if is_instance_valid(camera_rig) else false,
+		"viewport_size": str(get_viewport().get_visible_rect().size),
+		"environment_exists": is_instance_valid(environment),
+		"environment_background_mode": int(environment.background_mode) if is_instance_valid(environment) else -1,
+		"environment_sky_exists": is_instance_valid(environment) and environment.sky != null,
+		"sky_material_exists": is_instance_valid(sky_material),
+		"sky_top": str(sky_material.sky_top_color) if is_instance_valid(sky_material) else "none",
+		"sky_horizon": str(sky_material.sky_horizon_color) if is_instance_valid(sky_material) else "none",
+		"sky_ground_bottom": str(sky_material.ground_bottom_color) if is_instance_valid(sky_material) else "none",
+		"world3d_environment_exists": get_world_3d().environment != null,
+		"dense_turf_exists": is_instance_valid(get_node_or_null("Dense3DTurfLayer")),
+		"locked_foliage_exists": is_instance_valid(get_node_or_null("LockedLandFoliage"))
+	}
+	print("[WorldPresentationAudit] saved_restore_render_state=" + JSON.stringify(diagnostics))
 
 
 func build_authored_nature_after_restore() -> void:
