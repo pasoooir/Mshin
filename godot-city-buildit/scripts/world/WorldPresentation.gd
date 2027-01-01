@@ -389,6 +389,13 @@ func refresh_region_appearance() -> void:
 		var sky_material := world_environment.environment.sky.sky_material as ProceduralSkyMaterial
 		if is_instance_valid(sky_material):
 			_apply_region_climate(sky_material, world_environment.environment)
+	# If a region change arrives while _ready() is yielded before terrain
+	# construction, the initial terrain build will use the new region state.
+	# Rebuilding now would race _ready() and create overlapping ground meshes.
+	if not is_world_geometry_ready:
+		if OS.has_feature("web"):
+			print("[WorldPresentationAudit] region_refresh_deferred_to_initial_world_build=true region=%s" % RegionManager.active_region_id)
+		return
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
@@ -403,16 +410,23 @@ func _on_land_expansion_changed() -> void:
 	# Headless UI/gameplay tests intentionally use marker-only world nodes.
 	if DisplayServer.get_name() == "headless":
 		return
-	# SaveManager restores ownership before roads and buildings. Ownership changes
-	# do not alter the continuous terrain mesh, so freeing/recreating NaturalTerrain
-	# here is both unnecessary and unsafe during a large WebGL city restore: it
-	# forces a second GPU mesh upload while the saved city is still being rebuilt.
-	# Refresh only the two ownership-dependent overlays and keep the live terrain,
-	# water and biome resources stable. Player-initiated expansion still uses the
-	# complete rebuild path below.
+	# SaveManager can emit land_changed while _ready() is yielded after the
+	# environment phase but before the initial terrain/grid build. Let the
+	# initial builder consume the restored ownership state exactly once.
+	if not is_world_geometry_ready:
+		if OS.has_feature("web"):
+			print("[WorldPresentationAudit] land_change_deferred_to_initial_world_build=true level=%d owned_tiles=%d" % [
+				GameManager.level,
+				LandExpansionManager.get_owned_tile_count()
+			])
+			print("[WorldPresentationAudit] saved_restore_skip_terrain_rebuild=true level=%d owned_tiles=%d terrain_instance_id=0 ownership_grid_refreshed=false initial_geometry_deferred=true" % [
+				GameManager.level,
+				LandExpansionManager.get_owned_tile_count()
+			])
+		return
+	# During a later save restore, parcel ownership affects only the grid
+	# overlays. Preserve the already-live continuous terrain/water/biome meshes.
 	if SaveManager.is_loading:
-		# If the initial world grid has not been built yet, let _ready() create it
-		# once from the restored ownership state instead of creating duplicate grids.
 		var ownership_grid_exists := is_instance_valid(get_node_or_null("BuildablePlotGrid")) or is_instance_valid(get_node_or_null("RoadPlacementGrid"))
 		if ownership_grid_exists:
 			for node_name in ["BuildablePlotGrid", "RoadPlacementGrid"]:
@@ -421,13 +435,14 @@ func _on_land_expansion_changed() -> void:
 					old_grid.free()
 			_build_city_grid()
 		if OS.has_feature("web"):
-			var terrain := get_node_or_null("NaturalTerrain")
+			var terrain := get_node_or_null("NaturalTerrain") as MeshInstance3D
 			var terrain_instance_id := terrain.get_instance_id() if is_instance_valid(terrain) else 0
-			print("[WorldPresentationAudit] saved_restore_skip_terrain_rebuild=true level=%d owned_tiles=%d terrain_instance_id=%d ownership_grid_refreshed=%s" % [
+			print("[WorldPresentationAudit] saved_restore_skip_terrain_rebuild=true level=%d owned_tiles=%d terrain_instance_id=%d ownership_grid_refreshed=%s terrain_mesh_valid=%s" % [
 				GameManager.level,
 				LandExpansionManager.get_owned_tile_count(),
 				terrain_instance_id,
-				str(ownership_grid_exists)
+				str(ownership_grid_exists),
+				str(is_instance_valid(terrain) and terrain.mesh != null)
 			])
 		return
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
@@ -442,7 +457,6 @@ func _on_land_expansion_changed() -> void:
 	# The post-restore bootstrap performs the first authoritative foliage build.
 	if _authored_nature_ready and SaveManager.persistence_ready:
 		_rebuild_locked_land_foliage()
-
 
 func build_authored_nature_after_restore() -> void:
 	if _authored_nature_build_in_progress:
