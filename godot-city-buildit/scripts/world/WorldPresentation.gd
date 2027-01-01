@@ -40,6 +40,7 @@ func _apply_web_render_audit_visibility() -> void:
 			continue
 		var target := find_child(node_name, true, false)
 		if not is_instance_valid(target):
+			push_warning("[WorldPresentationAudit] requested render layer not found: " + node_name)
 			continue
 		if target is Node3D or target is CanvasItem:
 			target.visible = false
