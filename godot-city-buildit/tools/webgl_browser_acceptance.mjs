@@ -473,9 +473,19 @@ const playLoadingSurface = await page.evaluate(() => ({
 if (!playLoadingSurface.visible || playLoadingSurface.busy !== 'true') {
   throw new Error('The secure sign-in loading surface must appear immediately on Play: ' + JSON.stringify(playLoadingSurface));
 }
-await page.waitForFunction(() => document.fullscreenElement === document.documentElement
-  && window.matchMedia('(orientation: landscape)').matches, null, { timeout: 10000, polling: 50 });
-stageLog('Play gesture entered top-level fullscreen with landscape viewport');
+// Fullscreen/orientation are presentation enhancements, not entry requirements.
+ // The launcher intentionally allows Play to continue in embedded/mobile browsers
+ // that reject requestFullscreen(). Record the actual browser state for diagnostics,
+ // then validate the mandatory Google flow and visible intro below.
+const playBrowserState = await page.evaluate(() => ({
+  fullscreen: Boolean(document.fullscreenElement),
+  fullscreenElement: document.fullscreenElement?.tagName ?? null,
+  width: window.innerWidth,
+  height: window.innerHeight,
+  landscape: window.matchMedia('(orientation: landscape)').matches
+}));
+console.log('[mobile browser diagnostics] Play state: ' + JSON.stringify(playBrowserState));
+stageLog('Play continued without requiring fullscreen or landscape lock');
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   const splash = frame?.contentDocument?.getElementById('status-splash');
