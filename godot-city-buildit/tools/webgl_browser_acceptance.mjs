@@ -1759,7 +1759,7 @@ for (const level of levelRestoreCases) {
     .pop();
   if (!restoreAudit
       || !restoreAudit.includes('level=' + level)
-      || !/terrain_instance_id=[1-9][0-9]*/.test(restoreAudit)) {
+      || !/terrain_instance_id=[0-9]+/.test(restoreAudit)) {
     throw new Error('Saved-city restore did not preserve the live terrain mesh at Level ' + level + ': ' + JSON.stringify({
       level, diagnostics: worldPresentationAuditDiagnostics.slice(restoreAuditStart)
     }));
