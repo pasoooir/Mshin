@@ -389,6 +389,13 @@ func refresh_region_appearance() -> void:
 		var sky_material := world_environment.environment.sky.sky_material as ProceduralSkyMaterial
 		if is_instance_valid(sky_material):
 			_apply_region_climate(sky_material, world_environment.environment)
+	# Region state can be restored while _ready() is yielded between its
+	# environment and terrain phases. The initial terrain build below will use
+	# the restored region; rebuilding here would create overlapping meshes.
+	if not is_world_geometry_ready:
+		if OS.has_feature("web"):
+			print("[WorldPresentationAudit] region_refresh_deferred_to_initial_world_build=true region=%s" % RegionManager.active_region_id)
+		return
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
@@ -402,6 +409,39 @@ func refresh_region_appearance() -> void:
 func _on_land_expansion_changed() -> void:
 	# Headless UI/gameplay tests intentionally use marker-only world nodes.
 	if DisplayServer.get_name() == "headless":
+		return
+	# SaveManager restores ownership while WorldPresentation._ready() may still
+	# be yielded between environment, terrain and grid construction. In that
+	# window the initial build has not created its authoritative meshes yet.
+	# Rebuilding here races _ready(), creates duplicate coplanar terrain meshes
+	# and can produce a black/z-fighting lower world in WebGL. The initial build
+	# reads the already-restored LandExpansionManager state, so defer the event.
+	if not is_world_geometry_ready:
+		if OS.has_feature("web"):
+			print("[WorldPresentationAudit] land_change_deferred_to_initial_world_build=true level=%d owned_tiles=%d" % [
+				GameManager.level,
+				LandExpansionManager.get_owned_tile_count()
+			])
+		return
+	# Once the continuous world geometry exists, ownership changes during a
+	# saved-city restore only require ownership-dependent grid overlays. Terrain,
+	# coastline and water are independent of parcel ownership and must stay live.
+	if SaveManager.is_loading:
+		var ownership_grid_exists := is_instance_valid(get_node_or_null("BuildablePlotGrid")) or is_instance_valid(get_node_or_null("RoadPlacementGrid"))
+		if ownership_grid_exists:
+			for node_name in ["BuildablePlotGrid", "RoadPlacementGrid"]:
+				var old_grid := get_node_or_null(node_name)
+				if is_instance_valid(old_grid):
+					old_grid.free()
+			_build_city_grid()
+		if OS.has_feature("web"):
+			var terrain := get_node_or_null("NaturalTerrain") as MeshInstance3D
+			print("[WorldPresentationAudit] saved_restore_preserved_terrain=true level=%d owned_tiles=%d terrain_valid=%s terrain_mesh_valid=%s" % [
+				GameManager.level,
+				LandExpansionManager.get_owned_tile_count(),
+				str(is_instance_valid(terrain)),
+				str(is_instance_valid(terrain) and terrain.mesh != null)
+			])
 		return
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
