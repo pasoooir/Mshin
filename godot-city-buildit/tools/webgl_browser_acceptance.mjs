@@ -455,6 +455,90 @@ const reloadGameFrameWithSyntheticAuth = async url => {
   }, null, { timeout: 30000, polling: 100 });
   stageLog('reload: authenticated city splash removed');
 };
+
+const reloadGameFrameWithSyntheticProfile = async (url, level) => {
+  const nextUrl = new URL(url);
+  const activeCameraFlags = CAMERA_ACCEPTANCE_FLAGS.filter(flag => nextUrl.searchParams.get(flag) === '1');
+  if (activeCameraFlags.length > 1) {
+    throw new Error('Level restore reload must select exactly one camera mode: ' + activeCameraFlags.join(', '));
+  }
+  stageLog('level restore: navigating iframe for verified profile payload, level=' + level);
+  await page.evaluate(() => { window.__mshinAuthenticated = false; });
+  await gameFrame.evaluate((frame, src) => { frame.src = src; }, url);
+  await page.waitForFunction(() => {
+    const frame = document.getElementById('game-frame');
+    const childWindow = frame?.contentWindow;
+    const track = frame?.contentDocument?.getElementById('progress-track');
+    return typeof childWindow?.mshinGoogleBootAuthResponseCallback === 'function'
+      && childWindow?.__mshinGoogleBootAuthListenerInstalled === true
+      && track?.getAttribute('aria-valuenow') === '70';
+  }, null, { timeout: 90000, polling: 100 });
+
+  const userId = 100100 + level;
+  const gameState = buildStage5StressGameState();
+  gameState.game.city_name = 'Level ' + level + ' Restore Stress City';
+  const authResponseJson = JSON.stringify({
+    user_id: userId,
+    access_token: 'synthetic-mshin-level-restore-token-' + level,
+    token_type: 'Bearer',
+    expires_in: 86400
+  });
+  const profileResponseJson = JSON.stringify({
+    schema_version: 1,
+    user_id: userId,
+    revision: 1,
+    created_at: '2027-01-01T00:00:00.000Z',
+    updated_at: '2027-01-01T00:00:00.000Z',
+    market_account: null,
+    city_name: gameState.game.city_name,
+    game_state: gameState
+  });
+  const rewardsResponseJson = JSON.stringify({
+    revision: 1,
+    balances: { simoleons: 0, sim_cash: 0 }
+  });
+  const requestId = 'boot_level_restore_' + level + '_' + Date.now();
+  const nonce = 'B'.repeat(43);
+  await page.evaluate(payload => {
+    const frame = document.getElementById('game-frame');
+    if (!frame?.contentWindow || typeof frame.contentWindow.mshinGoogleBootAuthResponseCallback !== 'function') {
+      throw new Error('Godot secure bootstrap receiver is not ready for Level ' + payload.level);
+    }
+    window.__mshinGoogleBridgeDiagnostics = {
+      topOrigin: location.origin,
+      iframeOrigin: frame.contentWindow.location.origin,
+      requests: []
+    };
+    // This is the same post-Worker verified payload used by the normal
+    // launcher bridge. The initial acceptance test separately exercises the
+    // actual nonce -> Google -> Worker -> profile HTTP flow.
+    frame.contentWindow.postMessage({
+      type: 'mshin-google-boot-auth-response',
+      requestId: payload.requestId,
+      nonce: payload.nonce,
+      authResponseJson: payload.authResponseJson,
+      profileResponseJson: payload.profileResponseJson,
+      rewardsResponseJson: payload.rewardsResponseJson,
+      credential: 'synthetic-google-id-token',
+      bootstrapError: '',
+      rewardsError: ''
+    }, location.origin);
+  }, { level, requestId, nonce, authResponseJson, profileResponseJson, rewardsResponseJson });
+
+  await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.credentialAck === true,
+    null, { timeout: 30000, polling: 50 });
+  await page.waitForFunction(() => {
+    const frame = document.getElementById('game-frame');
+    const childWindow = frame?.contentWindow;
+    const history = childWindow?.__mshinLoadingHistory || [];
+    return childWindow?.__mshinAuthenticatedLoadingComplete === true
+      && childWindow?.__mshinWorldPresentationReady === true
+      && history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100)
+      && !frame?.contentDocument?.getElementById('status');
+  }, null, { timeout: 90000, polling: 100 });
+  await page.waitForTimeout(3000);
+  stageLog('level restore: authenticated saved-city profile and world presentation ready, level=' + level);
+};
 await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 // The player must explicitly press Play before the game iframe is revealed.
 // The real Intro.jpg splash must then be visible while Godot loads the city.
@@ -1742,7 +1826,7 @@ for (const level of levelRestoreCases) {
   levelUrl.searchParams.set('mshin_time', '12');
   levelUrl.searchParams.set('mshin_weather', 'clear');
   const restoreAuditStart = worldPresentationAuditDiagnostics.length;
-  await reloadGameFrameWithSyntheticAuth(levelUrl.toString());
+  await reloadGameFrameWithSyntheticProfile(levelUrl.toString(), level);
   await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
   await page.waitForFunction(() => {
     const frame = document.getElementById('game-frame');
