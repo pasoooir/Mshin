@@ -30,11 +30,12 @@ const buildStage5StressGameState = () => {
   }
   for (let y = -3; y >= -22; y--) addRoad(-23, y);
   const buildings = [];
+  // Use only known-unlocked building types and respect the four-factory cap;
+  // the previous mixed fixture attempted over-limit factories and made
+  // SaveManager reject the synthetic profile before render assertions ran.
   const types = [
     ...Array(30).fill({ type: 'residential_1', stage: 1 }),
-    ...Array(12).fill({ type: 'factory_small', stage: 1 }),
-    ...Array(12).fill({ type: 'shop_chain', stage: 1 }),
-    ...Array(10).fill({ type: 'residential_2', stage: 6 })
+    ...Array(4).fill({ type: 'factory_small', stage: 1 })
   ];
   types.forEach(({ type, stage }, index) => {
     const x = -23 + (index % 8) * 3;
@@ -58,7 +59,7 @@ const buildStage5StressGameState = () => {
     version: 5,
     saved_at: '2026-12-30T00:00:00Z',
     starter_grant_claimed: true,
-    game: { level: activeStressLevel, experience: 0, population: 870, happiness: 90, city_name: 'Stage5 Stress City' },
+    game: { level: activeStressLevel, experience: 0, population: 450, happiness: 90, city_name: 'Level Restore Stress City' },
     economy: { simoleons: 1000000, golden_keys: 25, sim_cash: 100 },
     economy_ledger: {},
     payments: {},
@@ -305,7 +306,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
         created_at: '2026-12-28T00:00:00.000Z',
         updated_at: '2026-12-28T00:00:00.000Z',
         market_account: null,
-        city_name: stage5StressProfileEnabled ? 'Stage5 Stress City' : 'Acceptance City',
+        city_name: stage5StressProfileEnabled ? 'Level Restore Stress City' : 'Acceptance City',
         game_state: stage5StressProfileEnabled ? buildStage5StressGameState() : null
       })
     });
@@ -1897,7 +1898,7 @@ for (const level of levelRestoreCases) {
   const passed = pixels.world_mean_luminance >= 35 && pixels.world_near_black_ratio <= 0.15;
   const result = {
     level,
-    expected_buildings: 64,
+    expected_buildings: 34,
     expected_roads: 256,
     terrain_rebuild_skipped: true,
     terrain_instance_id: Number(restoreAudit.match(/terrain_instance_id=([0-9]+)/)?.[1] || 0),
@@ -2474,7 +2475,7 @@ await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   weatherCaptures: weatherCases.map(item => ({ label: item.label, weather: item.weather, file: 'weather-' + item.label + '.png' })),
   highwayLightingCaptures: highwayLightingCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'highway-' + item.label + '.png' })),
   lockedLandFoliage: { ...lockedLandFoliageState.runtime, changedPixels: foliageChangedPixels, clusterCapture: 'foliage-normal-distance.png', mediumCapture: 'foliage-medium-distance.png', closeCapture: 'foliage-close-up.png', swayFrames: ['foliage-sway-frame-1.png', 'foliage-sway-frame-2.png', 'foliage-sway-frame-3.png'] },
-  note: 'PNG evidence is exported from the live WebGL canvas at the real 844x390 mobile landscape viewport. Saved-city restore captures cover Levels 1, 3, 5, 10 and maximum Level 60 with a 64-building/256-road stress profile; sky, weather and highway lighting use deterministic production overrides; foliage captures show generated locked-land MultiMesh instances and live vertex-wind motion.'
+  note: 'PNG evidence is exported from the live WebGL canvas at the real 844x390 mobile landscape viewport. Saved-city restore captures cover Levels 1, 3, 5, 10 and maximum Level 60 with a 34-building/256-road stress profile; sky, weather and highway lighting use deterministic production overrides; foliage captures show generated locked-land MultiMesh instances and live vertex-wind motion.'
 
 }, null, 2));
 if (captures.length < 32) {
