@@ -2516,7 +2516,7 @@ else:
     if initial_geometry_guard is None or "return" not in initial_geometry_guard.group(1):
         errors.append("Saved-city land changes must defer scene mutation until initial world geometry is ready")
     restore_guard = re.search(
-        r"if SaveManager\\.is_loading:(.*?)(?=\\n\\tfor node_name in \\[\\\"NaturalTerrain\\\")",
+        r"if SaveManager\\.is_loading:(.*?)(?=\\n\\tfor node_name in \\[\\"NaturalTerrain\\")",
         land_restore_handler.group(0),
         re.S,
     )
