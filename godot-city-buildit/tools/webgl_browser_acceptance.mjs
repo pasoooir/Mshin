@@ -472,7 +472,7 @@ const reloadGameFrameWithSyntheticProfile = async (url, level) => {
 
   const userId = 100100 + level;
   const gameState = buildLevelRestoreGameState();
-  gameState.game.city_name = 'Level ' + level + ' Restore Stress City';
+  gameState.game.city_name = 'Level ' + level + ' Restore Test City';
   const authResponseJson = JSON.stringify({
     user_id: userId,
     access_token: 'synthetic-mshin-level-restore-token-' + level,
