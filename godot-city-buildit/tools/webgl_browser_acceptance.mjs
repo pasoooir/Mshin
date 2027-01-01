@@ -1783,6 +1783,12 @@ for (const skyCase of skyTimeCases) {
   const timedGameUrl = clearCameraAcceptanceFlags(
     new URL(await gameFrame.getAttribute('src'), page.url())
   );
+  // The previous ground-layer matrix intentionally leaves its last diagnostic
+  // query active. Clear every probe before returning to production weather views.
+  for (const key of [
+    'mshin_audit_hide', 'mshin_audit_ground_shader',
+    'mshin_audit_disable_dense_turf', 'mshin_audit_disable_locked_foliage'
+  ]) timedGameUrl.searchParams.delete(key);
   // Tunnel acceptance flags schedule a delayed camera focus. Remove
   // both before sky capture so that delayed tunnel framing cannot
   // overwrite the dedicated celestial-horizon camera.
