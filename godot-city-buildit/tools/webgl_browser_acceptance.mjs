@@ -1823,6 +1823,7 @@ syntheticRestoreProfileEnabled = true;
 stageLog('switching to isolated synthetic saved-city profiles for Level 1, 3, 5, 10 and maximum Level 60 WebGL restore checks');
 const levelRestoreCases = [1, 3, 5, 10, 60];
 const levelRestoreMatrix = [];
+const levelRestoreFailures = [];
 for (const level of levelRestoreCases) {
   activeStressLevel = level;
   const levelUrl = clearCameraAcceptanceFlags(
@@ -1869,10 +1870,10 @@ for (const level of levelRestoreCases) {
     const rgba = new Uint8Array(canvas.width * canvas.height * 4);
     gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
     let total = 0, black = 0, samples = 0;
-    // readPixels has a bottom-left origin; this ROI maps to the lower visible world,
-    // excluding the top HUD and the upper sky band.
-    for (let y = Math.floor(canvas.height * 0.05); y < canvas.height * 0.52; y += 3) {
-      for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
+    // readPixels has a bottom-left origin. Sample a stable right-center ground
+    // region and avoid the level-up/tutorial dialogs, top HUD and bottom toolbar.
+    for (let y = Math.floor(canvas.height * 0.25); y < canvas.height * 0.70; y += 3) {
+      for (let x = Math.floor(canvas.width * 0.72); x < canvas.width * 0.88; x += 3) {
         const offset = (y * canvas.width + x) * 4;
         const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
         total += value;
@@ -1890,6 +1891,18 @@ for (const level of levelRestoreCases) {
   });
   const captureName = 'level-restore-' + String(level).padStart(2, '0') + '.png';
   await capture('artifacts/visual-acceptance/' + captureName);
+  const renderStateDeadline = Date.now() + 5000;
+  let renderStateAudit = worldPresentationAuditDiagnostics
+    .slice(restoreAuditStart)
+    .filter(line => line.includes('saved_restore_render_state='))
+    .pop() || '';
+  while (!renderStateAudit && Date.now() < renderStateDeadline) {
+    await page.waitForTimeout(100);
+    renderStateAudit = worldPresentationAuditDiagnostics
+      .slice(restoreAuditStart)
+      .filter(line => line.includes('saved_restore_render_state='))
+      .pop() || '';
+  }
   const passed = pixels.world_mean_luminance >= 35 && pixels.world_near_black_ratio <= 0.15;
   const result = {
     level,
@@ -1898,16 +1911,18 @@ for (const level of levelRestoreCases) {
     terrain_rebuild_skipped: true,
     terrain_instance_id: Number(restoreAudit.match(/terrain_instance_id=([0-9]+)/)?.[1] || 0),
     pixels,
+    render_state_diagnostic: renderStateAudit || 'missing',
     screenshot: captureName,
     status: passed ? 'passed' : 'failed'
   };
   levelRestoreMatrix.push(result);
   console.log('[LevelRestoreWebGLAudit] ' + JSON.stringify(result));
-  if (!passed) {
-    throw new Error('Level ' + level + ' rendered a black lower world after saved-city restore: ' + JSON.stringify(result));
-  }
+  if (!passed) levelRestoreFailures.push(result);
 }
 activeStressLevel = 5;
+if (levelRestoreFailures.length > 0) {
+  throw new Error('Saved-city restore rendered a black lower world at one or more levels: ' + JSON.stringify(levelRestoreFailures));
+}
 stageLog('Level 1, 3, 5, 10 and maximum Level 60 saved-city WebGL restores passed');
 for (const skyCase of skyTimeCases) {
   stageLog('loading sky capture: ' + skyCase.label);
