@@ -1730,9 +1730,6 @@ const groundIsolationCases = [
   { label: 'hide-coastal-biome', key: 'mshin_audit_hide', value: 'CoastalBiome' },
   { label: 'hide-coastal-water', key: 'mshin_audit_hide', value: 'CoastalWater' },
   { label: 'hide-shallow-water', key: 'mshin_audit_hide', value: 'ShallowWater' },
-  { label: 'hide-sandy-beach', key: 'mshin_audit_hide', value: 'ContinuousSandyBeach' },
-  { label: 'hide-coastal-highway', key: 'mshin_audit_hide', value: 'CoastalHighway' },
-  { label: 'hide-landmark-district', key: 'mshin_audit_hide', value: 'HighwayLandmarkDistrict' },
   { label: 'disable-dense-turf', key: 'mshin_audit_disable_dense_turf', value: '1' },
   { label: 'disable-locked-foliage', key: 'mshin_audit_disable_locked_foliage', value: '1' }
 ];
