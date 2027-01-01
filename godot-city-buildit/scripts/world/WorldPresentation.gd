@@ -411,18 +411,23 @@ func _on_land_expansion_changed() -> void:
 	# water and biome resources stable. Player-initiated expansion still uses the
 	# complete rebuild path below.
 	if SaveManager.is_loading:
-		for node_name in ["BuildablePlotGrid", "RoadPlacementGrid"]:
-			var old_grid := get_node_or_null(node_name)
-			if is_instance_valid(old_grid):
-				old_grid.free()
-		_build_city_grid()
+		# If the initial world grid has not been built yet, let _ready() create it
+		# once from the restored ownership state instead of creating duplicate grids.
+		var ownership_grid_exists := is_instance_valid(get_node_or_null("BuildablePlotGrid")) or is_instance_valid(get_node_or_null("RoadPlacementGrid"))
+		if ownership_grid_exists:
+			for node_name in ["BuildablePlotGrid", "RoadPlacementGrid"]:
+				var old_grid := get_node_or_null(node_name)
+				if is_instance_valid(old_grid):
+					old_grid.free()
+			_build_city_grid()
 		if OS.has_feature("web"):
 			var terrain := get_node_or_null("NaturalTerrain")
 			var terrain_instance_id := terrain.get_instance_id() if is_instance_valid(terrain) else 0
-			print("[WorldPresentationAudit] saved_restore_skip_terrain_rebuild=true level=%d owned_tiles=%d terrain_instance_id=%d" % [
+			print("[WorldPresentationAudit] saved_restore_skip_terrain_rebuild=true level=%d owned_tiles=%d terrain_instance_id=%d ownership_grid_refreshed=%s" % [
 				GameManager.level,
 				LandExpansionManager.get_owned_tile_count(),
-				terrain_instance_id
+				terrain_instance_id,
+				str(ownership_grid_exists)
 			])
 		return
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
