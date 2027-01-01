@@ -3,7 +3,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 const acceptanceStartedAt = Date.now();
 const stageLog = label => console.log('[acceptance timing +' + ((Date.now() - acceptanceStartedAt) / 1000).toFixed(1) + 's] ' + label);
-let stage5StressProfileEnabled = false;
+let syntheticRestoreProfileEnabled = false;
 let activeStressLevel = 5;
 let activeRealPlayerProfile = null;
 const realPlayerProfiles = [];
@@ -262,7 +262,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
       status: 200,
       contentType: 'application/json',
       headers: corsHeaders,
-      body: JSON.stringify({ user_id: activeRealPlayerProfile ? Number(activeRealPlayerProfile.user_id) : (stage5StressProfileEnabled ? 100002 : 100001), access_token: 'synthetic-mshin-test-token', token_type: 'Bearer', expires_in: 86400 })
+      body: JSON.stringify({ user_id: activeRealPlayerProfile ? Number(activeRealPlayerProfile.user_id) : (syntheticRestoreProfileEnabled ? 100002 : 100001), access_token: 'synthetic-mshin-test-token', token_type: 'Bearer', expires_in: 86400 })
     });
     googleAuthResponseAt = Date.now();
     markGoogleAuthResponseSeen();
@@ -296,13 +296,13 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/**', async 
         game_state: actualGameState
       } : {
         schema_version: 1,
-        user_id: stage5StressProfileEnabled ? 100002 : 100001,
+        user_id: syntheticRestoreProfileEnabled ? 100002 : 100001,
         revision: 0,
         created_at: '2026-12-28T00:00:00.000Z',
         updated_at: '2026-12-28T00:00:00.000Z',
         market_account: null,
-        city_name: stage5StressProfileEnabled ? 'Level Restore Test City' : 'Acceptance City',
-        game_state: stage5StressProfileEnabled ? buildLevelRestoreGameState() : null
+        city_name: syntheticRestoreProfileEnabled ? 'Level Restore Test City' : 'Acceptance City',
+        game_state: syntheticRestoreProfileEnabled ? buildLevelRestoreGameState() : null
       })
     });
     profileResponseAt = Date.now();
@@ -1819,7 +1819,7 @@ const skyTimeCases = [
   { label: 'sunset', hours: 18 },
   { label: 'midnight', hours: 0 }
 ];
-stage5StressProfileEnabled = true;
+syntheticRestoreProfileEnabled = true;
 stageLog('switching to isolated synthetic saved-city profiles for Level 1, 3, 5, 10 and maximum Level 60 WebGL restore checks');
 const levelRestoreCases = [1, 3, 5, 10, 60];
 const levelRestoreMatrix = [];
