@@ -1001,11 +1001,18 @@ for forbidden in ("LevelUpEffectScript", "_on_level_up_rewarded", "_level_up_eff
         errors.append(f"HUD must not create a congratulatory level-up overlay: {forbidden}")
 for audit_contract in (
     'mshin_audit_hide',
+    'mshin_audit_ground_shader',
     'func _apply_web_render_audit_visibility() -> void:',
+    'func _audit_natural_terrain_mesh(terrain: MeshInstance3D) -> void:',
     '[WorldPresentationAudit] hidden render layer:',
+    '[WorldPresentationAudit] NaturalTerrain mesh surfaces=',
 ):
     if audit_contract not in world_presentation_for_audit:
-        errors.append(f"WebGL per-layer rendering audit is missing: {audit_contract}")
+        errors.append(f"WebGL ground mesh/shader isolation is missing: {audit_contract}")
+browser_acceptance_source = (ROOT / "tools/webgl_browser_acceptance.mjs").read_text(encoding="utf-8")
+for audit_contract in ("GroundLayerIsolationAudit", "ground-isolation-flat-ground-shader.png", "ground-layer-isolation.json"):
+    if audit_contract not in browser_acceptance_source:
+        errors.append(f"Live Chromium ground-layer isolation acceptance is missing: {audit_contract}")
 
 # Visual-quality contracts: local Build SVGs, hidden roof labels, and shared shadows; vegetation is intentionally absent.
 building_source = (ROOT / "scripts/buildings/Building.gd").read_text(encoding="utf-8")
