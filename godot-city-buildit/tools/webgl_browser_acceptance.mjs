@@ -2383,6 +2383,9 @@ for (let index = 0; index < syntheticRestoreProfiles.length; index++) {
     && renderState.camera_exists === true
     && renderState.camera_current === true
     && Number(renderState.camera_cull_mask) > 0
+    && renderState.camera_viewport_matches_presentation === true
+    && renderState.camera_world3d_matches_presentation === true
+    && renderState.camera_world3d_environment_exists === true
     && renderState.environment_exists === true
     && renderState.environment_sky_exists === true
     && renderState.world3d_environment_exists === true;
@@ -2396,6 +2399,7 @@ for (let index = 0; index < syntheticRestoreProfiles.length; index++) {
     terrain_rebuild_skipped: restoreAudit.includes('saved_restore_skip_terrain_rebuild=true'),
     restore_audit: restoreAudit,
     render_state: renderState,
+    fullscreen_canvas_overlays: renderState.fullscreen_canvas_overlays || [],
     pixels,
     screenshot: captureName,
     scene_state_passed: sceneStatePassed,
@@ -2412,6 +2416,92 @@ if (savedCityRestoreFailures.length > 0) {
     + JSON.stringify(savedCityRestoreFailures));
 }
 stageLog('Level 1, 3, 5, 10 and 60 saved-city restore matrix passed ground luminance and live-scene checks');
+
+// Isolate the source of the black viewport on the highest test level. These
+// are diagnostic-only reloads; they do not weaken the mandatory base-case test.
+const diagnosticProfile = syntheticRestoreProfiles[syntheticRestoreProfiles.length - 1];
+const overlayDiagnosticVariants = [
+  { label: 'service-alerts-hidden', query: { mshin_audit_hide_service_alerts: '1' } },
+  { label: 'citizen-feedback-hidden', query: { mshin_audit_hide_citizen_feedback: '1' } },
+  { label: 'both-overlays-hidden', query: {
+    mshin_audit_hide_service_alerts: '1',
+    mshin_audit_hide_citizen_feedback: '1'
+  } },
+  { label: 'tutorial-hidden', query: { mshin_audit_hide_tutorial: '1' } },
+  { label: 'all-ui-hidden', query: { mshin_audit_hide_all_ui: '1' } },
+  { label: 'dense-3d-turf-disabled', query: { mshin_audit_disable_dense_turf: '1' } },
+  { label: 'locked-land-foliage-disabled', query: { mshin_audit_disable_locked_foliage: '1' } },
+  { label: 'both-natural-multimeshes-disabled', query: {
+    mshin_audit_disable_dense_turf: '1',
+    mshin_audit_disable_locked_foliage: '1'
+  } }
+];
+for (const variant of overlayDiagnosticVariants) {
+  activeRealPlayerProfile = diagnosticProfile;
+  const variantUrl = new URL('http://127.0.0.1:4173/');
+  variantUrl.searchParams.set('real_player_city', '1');
+  variantUrl.searchParams.set('player_index', 'diagnostic-level-60');
+  variantUrl.searchParams.set('mshin_time', '12');
+  variantUrl.searchParams.set('mshin_weather', 'clear');
+  variantUrl.searchParams.set('mshin_snow_cover', '0');
+  variantUrl.searchParams.set('mshin_world_restore_diagnostics', '1');
+  for (const [key, value] of Object.entries(variant.query)) variantUrl.searchParams.set(key, value);
+  const diagnosticStart = worldPresentationAuditDiagnostics.length;
+  await reloadGameFrameWithRealPlayerAuth(variantUrl.toString());
+  await page.waitForTimeout(1200);
+  const variantPixels = await gameFrame.evaluate(frame => {
+    const canvas = frame.contentDocument?.querySelector('canvas');
+    if (!canvas) throw new Error('Saved-city overlay diagnostic canvas is missing.');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (!gl) throw new Error('Saved-city overlay diagnostic WebGL context is unavailable.');
+    gl.finish();
+    const rgba = new Uint8Array(canvas.width * canvas.height * 4);
+    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    let total = 0, black = 0, samples = 0;
+    for (let y = Math.floor(canvas.height * 0.25); y < canvas.height * 0.70; y += 3) {
+      for (let x = Math.floor(canvas.width * 0.72); x < canvas.width * 0.88; x += 3) {
+        const offset = (y * canvas.width + x) * 4;
+        const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
+        total += value;
+        if (value < 9) black++;
+        samples++;
+      }
+    }
+    return {
+      world_mean_luminance: total / Math.max(1, samples),
+      world_near_black_ratio: black / Math.max(1, samples)
+    };
+  });
+  const variantCapture = 'saved-city-restore-level-60-' + variant.label + '.png';
+  await capture('artifacts/visual-acceptance/' + variantCapture);
+  const deadline = Date.now() + 5000;
+  let renderAudit = '';
+  while (!renderAudit && Date.now() < deadline) {
+    renderAudit = worldPresentationAuditDiagnostics.slice(diagnosticStart)
+      .filter(line => line.includes('saved_restore_render_state=')).pop() || '';
+    if (!renderAudit) await page.waitForTimeout(100);
+  }
+  let variantRenderState = {};
+  if (renderAudit) {
+    const marker = 'saved_restore_render_state=';
+    try {
+      variantRenderState = JSON.parse(renderAudit.slice(renderAudit.indexOf(marker) + marker.length));
+    } catch (error) {
+      variantRenderState = { parse_error: error.message, raw: renderAudit };
+    }
+  }
+  console.log('[SavedCityRestoreDiagnosticVariant] ' + JSON.stringify({
+    level: 60,
+    variant: variant.label,
+    pixels: variantPixels,
+    fullscreen_canvas_overlays: variantRenderState.fullscreen_canvas_overlays || [],
+    camera_world3d_matches_presentation: variantRenderState.camera_world3d_matches_presentation,
+    camera_viewport_matches_presentation: variantRenderState.camera_viewport_matches_presentation,
+    screenshot: variantCapture
+  }));
+}
+activeRealPlayerProfile = null;
+stageLog('completed UI, foliage and camera isolation variants for the level-60 saved city');
 
 await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   build: process.env.GITHUB_SHA,
