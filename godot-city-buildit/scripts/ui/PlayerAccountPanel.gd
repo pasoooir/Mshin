@@ -41,11 +41,8 @@ func _ready() -> void:
 		visible = false
 	PlayerAccountManager.session_changed.connect(_on_session_changed)
 	PlayerAccountManager.authentication_feedback.connect(_on_authentication_feedback)
-	PlayerAccountManager.city_name_onboarding_required.connect(_show_city_name_dialog)
 	PlayerAccountManager.city_name_registration_feedback.connect(_on_city_name_registration_feedback)
 	_refresh()
-	if PlayerAccountManager.should_show_city_name_onboarding():
-		_show_city_name_dialog()
 
 func _process(_delta: float) -> void:
 	if not is_instance_valid(_city_overlay):
