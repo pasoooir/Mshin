@@ -482,8 +482,15 @@ func _log_saved_restore_render_state_delayed() -> void:
 	var sky_material: ProceduralSkyMaterial
 	if is_instance_valid(environment) and environment.sky != null:
 		sky_material = environment.sky.sky_material as ProceduralSkyMaterial
-	var camera := get_viewport().get_camera_3d()
-	var camera_rig := get_parent().get_node_or_null("CameraRig") if is_instance_valid(get_parent()) else null
+	var viewport := get_viewport()
+	var camera := viewport.get_camera_3d()
+	var current_scene := get_tree().current_scene
+	var camera_rig := current_scene.get_node_or_null("CameraRig") if is_instance_valid(current_scene) else null
+	var camera_world: World3D = camera.get_world_3d() if is_instance_valid(camera) else null
+	var camera_environment: Environment = camera.environment if is_instance_valid(camera) else null
+	var camera_attributes: CameraAttributes = camera.attributes if is_instance_valid(camera) else null
+	var terrain_shader := terrain.material_override as ShaderMaterial if is_instance_valid(terrain) else null
+	var overlay_diagnostics := _collect_fullscreen_canvas_overlays(viewport.get_visible_rect().size)
 	var diagnostics := {
 		"level": GameManager.level,
 		"save_loading": SaveManager.is_loading,
@@ -508,20 +515,47 @@ func _log_saved_restore_render_state_delayed() -> void:
 		"camera_near": camera.near if is_instance_valid(camera) else 0.0,
 		"camera_far": camera.far if is_instance_valid(camera) else 0.0,
 		"camera_target_behind": camera.is_position_behind(Vector3(25.0, 0.0, 0.0)) if is_instance_valid(camera) else true,
+		"camera_viewport_id": camera.get_viewport().get_instance_id() if is_instance_valid(camera) else 0,
+		"presentation_viewport_id": viewport.get_instance_id(),
+		"camera_viewport_matches_presentation": is_instance_valid(camera) and camera.get_viewport() == viewport,
+		"camera_world3d_id": camera_world.get_instance_id() if is_instance_valid(camera_world) else 0,
+		"presentation_world3d_id": get_world_3d().get_instance_id(),
+		"camera_world3d_matches_presentation": is_instance_valid(camera_world) and camera_world == get_world_3d(),
+		"camera_world3d_environment_exists": is_instance_valid(camera_world) and camera_world.environment != null,
+		"camera_environment_override_exists": is_instance_valid(camera_environment),
+		"camera_environment_background_mode": int(camera_environment.background_mode) if is_instance_valid(camera_environment) else -1,
+		"camera_environment_sky_exists": is_instance_valid(camera_environment) and camera_environment.sky != null,
+		"camera_environment_exposure": camera_environment.tonemap_exposure if is_instance_valid(camera_environment) else -1.0,
+		"camera_attributes_exists": is_instance_valid(camera_attributes),
+		"camera_attributes_class": camera_attributes.get_class() if is_instance_valid(camera_attributes) else "none",
+		"camera_attributes_exposure_multiplier": camera_attributes.get("exposure_multiplier") if is_instance_valid(camera_attributes) else null,
 		"camera_rig_position": str(camera_rig.global_position) if is_instance_valid(camera_rig) else "none",
 		"camera_rig_zoom": str(camera_rig.get("current_zoom")) if is_instance_valid(camera_rig) else "none",
 		"camera_rig_focus_target": str(camera_rig.get("focus_target")) if is_instance_valid(camera_rig) else "none",
 		"camera_rig_focus_animating": bool(camera_rig.get("is_focus_animating")) if is_instance_valid(camera_rig) else false,
 		"camera_rig_intro_played": bool(camera_rig.get("_startup_intro_played")) if is_instance_valid(camera_rig) else false,
-		"viewport_size": str(get_viewport().get_visible_rect().size),
+		"viewport_size": str(viewport.get_visible_rect().size),
+		"viewport_render_target_update_mode": int(viewport.render_target_update_mode),
+		"viewport_transparent_bg": viewport.transparent_bg,
 		"environment_exists": is_instance_valid(environment),
 		"environment_background_mode": int(environment.background_mode) if is_instance_valid(environment) else -1,
+		"environment_exposure": environment.tonemap_exposure if is_instance_valid(environment) else -1.0,
+		"environment_background_energy": environment.background_energy_multiplier if is_instance_valid(environment) else -1.0,
+		"environment_ambient_energy": environment.ambient_light_energy if is_instance_valid(environment) else -1.0,
+		"environment_fog_enabled": environment.fog_enabled if is_instance_valid(environment) else false,
+		"environment_fog_density": environment.fog_density if is_instance_valid(environment) else -1.0,
 		"environment_sky_exists": is_instance_valid(environment) and environment.sky != null,
 		"sky_material_exists": is_instance_valid(sky_material),
 		"sky_top": str(sky_material.sky_top_color) if is_instance_valid(sky_material) else "none",
 		"sky_horizon": str(sky_material.sky_horizon_color) if is_instance_valid(sky_material) else "none",
 		"sky_ground_bottom": str(sky_material.ground_bottom_color) if is_instance_valid(sky_material) else "none",
+		"sky_energy": sky_material.sky_energy_multiplier if is_instance_valid(sky_material) else -1.0,
+		"sky_ground_energy": sky_material.ground_energy_multiplier if is_instance_valid(sky_material) else -1.0,
+		"terrain_shader_class": terrain_shader.get_class() if is_instance_valid(terrain_shader) else "none",
+		"terrain_shader_snow_coverage": terrain_shader.get_shader_parameter("snow_coverage") if is_instance_valid(terrain_shader) else null,
+		"terrain_shader_wetness": terrain_shader.get_shader_parameter("wetness") if is_instance_valid(terrain_shader) else null,
 		"world3d_environment_exists": get_world_3d().environment != null,
+		"fullscreen_canvas_overlays": overlay_diagnostics,
 		"dense_turf_exists": is_instance_valid(get_node_or_null("Dense3DTurfLayer")),
 		"locked_foliage_exists": is_instance_valid(get_node_or_null("LockedLandFoliage"))
 	}
@@ -556,6 +590,52 @@ func _try_mark_presentation_ready() -> void:
 	if _optional_world_ready and _authored_nature_ready:
 		_mark_presentation_ready()
 
+
+
+
+func _collect_fullscreen_canvas_overlays(viewport_size: Vector2) -> Array:
+	var overlays: Array = []
+	var scene_root := get_tree().current_scene
+	if not is_instance_valid(scene_root):
+		return overlays
+	var pending: Array[Node] = [scene_root]
+	while not pending.is_empty():
+		var node: Node = pending.pop_back()
+		for child in node.get_children():
+			pending.append(child)
+		if not node is Control:
+			continue
+		var control := node as Control
+		if not control.is_visible_in_tree():
+			continue
+		var rect := control.get_global_rect()
+		var covers_viewport := rect.size.x >= viewport_size.x * 0.78 and rect.size.y >= viewport_size.y * 0.78
+		var lower_name := control.name.to_lower()
+		var suspicious_name := lower_name.contains("overlay") or lower_name.contains("shade") or lower_name.contains("fade") or lower_name.contains("black") or lower_name.contains("loading") or lower_name.contains("modal") or lower_name.contains("transition")
+		if not covers_viewport and not suspicious_name and not control is ColorRect:
+			continue
+		var canvas_layer := -1
+		var ancestor: Node = control
+		while is_instance_valid(ancestor):
+			if ancestor is CanvasLayer:
+				canvas_layer = (ancestor as CanvasLayer).layer
+				break
+			ancestor = ancestor.get_parent()
+		var color_rect := control as ColorRect
+		overlays.append({
+			"path": str(control.get_path()),
+				"name": control.name,
+				"class": control.get_class(),
+				"rect": str(rect),
+				"covers_viewport": covers_viewport,
+				"z_index": control.z_index,
+				"canvas_layer": canvas_layer,
+				"modulate": str(control.modulate),
+				"self_modulate": str(control.self_modulate),
+				"mouse_filter": int(control.mouse_filter),
+				"color": str(color_rect.color) if is_instance_valid(color_rect) else "n/a"
+		})
+	return overlays
 
 
 func _rebuild_dense_3d_turf() -> void:
