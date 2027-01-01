@@ -2282,6 +2282,7 @@ if (realPlayerProfiles.length > 0) {
     const cityUrl = clearCameraAcceptanceFlags(currentGameUrl);
     cityUrl.searchParams.set('real_player_city', '1');
     cityUrl.searchParams.set('player_index', String(index + 1));
+    const diagnosticStart = worldPresentationAuditDiagnostics.length;
     await reloadGameFrameWithRealPlayerAuth(cityUrl.toString());
     if (realPlayerAuthRequestCount <= authRequestsBefore || realPlayerProfileRequestCount <= profileRequestsBefore) {
       throw new Error('The selected real-player profile was not fetched through the authenticated private-profile route for player index ' + (index + 1));
@@ -2322,14 +2323,21 @@ if (realPlayerProfiles.length > 0) {
     const expected = activeRealPlayerProfile.game_state;
     const roads = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital']?.roads || expected.roads || [];
     const buildings = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital']?.buildings || expected.buildings || [];
-    const passed = pixels.mean_luminance >= 7 && pixels.near_black_ratio <= 0.72;
+    const diagnosticLines = worldPresentationAuditDiagnostics.slice(diagnosticStart);
+    const terrainAuditLine = diagnosticLines.find(line => line.includes('NaturalTerrain mesh surfaces='));
+    const upwardNormals = terrainAuditLine?.match(/upward_normals=(\\d+)/);
+    const terrainMeshPassed = Boolean(terrainAuditLine && upwardNormals && Number(upwardNormals[1]) > 0);
+    const passed = pixels.mean_luminance >= 7 && pixels.near_black_ratio <= 0.72 && terrainMeshPassed;
     const result = {
       player_index: index + 1,
       game_level: Number(expected.game?.level || 1),
       expected_roads: roads.length,
       expected_buildings: buildings.length,
       pixels,
+      terrain_mesh_audit: terrainAuditLine || null,
+      upward_normals: upwardNormals ? Number(upwardNormals[1]) : 0,
       screenshot: captureName,
+      diagnostics: diagnosticLines,
       status: passed ? 'passed' : 'failed'
     };
     realPlayerCityAcceptance.push(result);
