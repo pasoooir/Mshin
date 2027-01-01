@@ -873,6 +873,13 @@ if (realPlayerProfiles.length > 0) {
     const cityUrl = new URL('http://127.0.0.1:4173/');
     cityUrl.searchParams.set('real_player_city', '1');
     cityUrl.searchParams.set('player_index', String(index + 1));
+    // Keep saved gameplay data intact but force a deterministic visual state so
+    // terrain visibility is not confused with a legitimate night/snow scene.
+    cityUrl.searchParams.set('mshin_time', '12');
+    cityUrl.searchParams.set('mshin_weather', 'clear');
+    cityUrl.searchParams.set('mshin_snow_cover', '0');
+    cityUrl.searchParams.set('mshin_world_restore_diagnostics', '1');
+    const restoreAuditStart = worldPresentationAuditDiagnostics.length;
     await reloadGameFrameWithRealPlayerAuth(cityUrl.toString());
     if (realPlayerAuthRequestCount <= authRequestsBefore || realPlayerProfileRequestCount <= profileRequestsBefore) {
       throw new Error('The selected real-player profile was not fetched through the authenticated private-profile route for player index ' + (index + 1));
@@ -905,9 +912,10 @@ if (realPlayerProfiles.length > 0) {
       let worldLuminance = 0;
       let worldNearBlack = 0;
       let worldSamples = 0;
-      // readPixels uses a bottom-left origin; invert Y to sample the visible lower world, not the HUD/sky band.
-      for (let y = Math.floor(canvas.height * 0.05); y < canvas.height * 0.52; y += 3) {
-        for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
+      // readPixels uses a bottom-left origin. Sample a stable right-center ground
+      // region, excluding the top HUD, tutorial dialogs and bottom toolbar.
+      for (let y = Math.floor(canvas.height * 0.25); y < canvas.height * 0.70; y += 3) {
+        for (let x = Math.floor(canvas.width * 0.72); x < canvas.width * 0.88; x += 3) {
           const offset = (y * canvas.width + x) * 4;
           const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
           worldLuminance += value;
@@ -926,14 +934,30 @@ if (realPlayerProfiles.length > 0) {
         world_sampled_pixels: worldSamples
       };
     });
+    const renderStateDeadline = Date.now() + 5000;
+    let restoreAudit = worldPresentationAuditDiagnostics.slice(restoreAuditStart)
+      .filter(line => line.includes('saved_restore_skip_terrain_rebuild=true'))
+      .pop() || '';
+    let renderStateAudit = worldPresentationAuditDiagnostics.slice(restoreAuditStart)
+      .filter(line => line.includes('saved_restore_render_state='))
+      .pop() || '';
+    while ((!restoreAudit || !renderStateAudit) && Date.now() < renderStateDeadline) {
+      await page.waitForTimeout(100);
+      const diagnostics = worldPresentationAuditDiagnostics.slice(restoreAuditStart);
+      restoreAudit = diagnostics.filter(line => line.includes('saved_restore_skip_terrain_rebuild=true')).pop() || '';
+      renderStateAudit = diagnostics.filter(line => line.includes('saved_restore_render_state=')).pop() || '';
+    }
+    if (!restoreAudit || !renderStateAudit) {
+      throw new Error('Authenticated saved-city restore did not emit complete terrain/camera diagnostics for player index ' + (index + 1) + ': ' + JSON.stringify(worldPresentationAuditDiagnostics.slice(restoreAuditStart)));
+    }
     const expected = activeRealPlayerProfile.game_state;
     const activeRegion = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital'];
     const roads = activeRegion?.roads || expected.roads || [];
     const buildings = activeRegion?.buildings || expected.buildings || [];
     const passed = pixels.mean_luminance >= 35
       && pixels.near_black_ratio <= 0.30
-      && pixels.world_mean_luminance >= 25
-      && pixels.world_near_black_ratio <= 0.45;
+      && pixels.world_mean_luminance >= 35
+      && pixels.world_near_black_ratio <= 0.15;
     const result = {
       player_index: index + 1,
       profile_revision: Number(activeRealPlayerProfile.revision || 0),
@@ -944,6 +968,8 @@ if (realPlayerProfiles.length > 0) {
         auth: realPlayerAuthRequestCount - authRequestsBefore,
         profile: realPlayerProfileRequestCount - profileRequestsBefore
       },
+      restore_audit: restoreAudit,
+      render_state_diagnostic: renderStateAudit,
       pixels,
       screenshot: captureName,
       status: passed ? 'passed' : 'failed'
@@ -967,9 +993,9 @@ if (realPlayerProfiles.length > 0) {
           const rgba = new Uint8Array(canvas.width * canvas.height * 4);
           gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
           let total = 0, black = 0, samples = 0;
-          // readPixels uses a bottom-left origin; invert Y to sample the visible lower world.
-          for (let y = Math.floor(canvas.height * 0.05); y < canvas.height * 0.52; y += 3) {
-            for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
+          // Sample the same unobstructed right-center ground region as the main audit.
+          for (let y = Math.floor(canvas.height * 0.25); y < canvas.height * 0.70; y += 3) {
+            for (let x = Math.floor(canvas.width * 0.72); x < canvas.width * 0.88; x += 3) {
               const offset = (y * canvas.width + x) * 4;
               const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
               total += value;
@@ -1017,9 +1043,9 @@ if (realPlayerProfiles.length > 0) {
           const rgba = new Uint8Array(canvas.width * canvas.height * 4);
           gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
           let total = 0, black = 0, samples = 0;
-          // readPixels uses a bottom-left origin; invert Y to sample the visible lower world.
-          for (let y = Math.floor(canvas.height * 0.05); y < canvas.height * 0.52; y += 3) {
-            for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
+          // Sample the same unobstructed right-center ground region as the main audit.
+          for (let y = Math.floor(canvas.height * 0.25); y < canvas.height * 0.70; y += 3) {
+            for (let x = Math.floor(canvas.width * 0.72); x < canvas.width * 0.88; x += 3) {
               const offset = (y * canvas.width + x) * 4;
               const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
               total += value;
