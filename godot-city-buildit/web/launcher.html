@@ -789,12 +789,12 @@
             silentPromptFallbackTimer = window.setTimeout(() => {
               if (activeGoogleNonce !== nonce) return;
               silentPromptFallbackTimer = null;
-              startupTrace('google_silent_prompt_fallback', { delayMs: 10000 });
+              startupTrace('google_silent_prompt_fallback', { delayMs: 2500 });
               pendingGoogleChooser = true;
               const ui = ensureGoogleSignInOverlay();
               if (ui.subtitle) ui.subtitle.textContent = 'Automatic sign-in did not respond. Choose your Google account to continue.';
               if (playStarted) showGoogleChooser();
-            }, 10000);
+            }, 2500);
             window.google.accounts.id.prompt(moment => {
               if (moment && (moment.isNotDisplayed() || moment.isSkippedMoment())) {
                 if (silentPromptFallbackTimer !== null) {
