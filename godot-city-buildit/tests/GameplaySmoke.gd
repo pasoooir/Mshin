@@ -7254,6 +7254,7 @@ func _run_gameplay_test() -> void:
 	_check(road_system.roads[Vector2i(17, 0)].get_meta("road_tile_kind") == RoadSystemScript.TILE_END, "Neighbor mesh was not refreshed after deleting the connecting road.")
 
 	var hud = get_node_or_null("HUD")
+	var saved_level := GameManager.level
 	if hud:
 		# Level progression and rewards remain active, but the congratulatory
 		# overlay is intentionally removed from the player-facing experience.
