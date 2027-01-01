@@ -1010,7 +1010,7 @@ for audit_contract in (
     if audit_contract not in world_presentation_for_audit:
         errors.append(f"WebGL ground mesh/shader isolation is missing: {audit_contract}")
 browser_acceptance_source = (ROOT / "tools/webgl_browser_acceptance.mjs").read_text(encoding="utf-8")
-for audit_contract in ("GroundLayerIsolationAudit", "flat-ground-shader", "ground-layer-isolation.json"):
+for audit_contract in ("GroundLayerIsolationAudit", "flat-ground-shader", "ground-layer-isolation.json", "Clear every probe before returning to production weather views."):
     if audit_contract not in browser_acceptance_source:
         errors.append(f"Live Chromium ground-layer isolation acceptance is missing: {audit_contract}")
 
