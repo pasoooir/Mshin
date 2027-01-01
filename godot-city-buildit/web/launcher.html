@@ -147,20 +147,6 @@
       window.__mshinAutoSelect = hasRememberedGoogleSignIn();
       if (window.__mshinAutoSelect) writeRememberGoogleCookie();
       let frame = null;
-      let playPending = false;
-      const immersiveGate = document.getElementById('immersive-gate');
-      const immersiveTitle = document.getElementById('immersive-title');
-      const immersiveMessage = document.getElementById('immersive-message');
-      const immersiveRetry = document.getElementById('immersive-retry');
-      const hasFullscreen = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-      const isLandscape = () => window.matchMedia('(orientation: landscape)').matches;
-      const showImmersiveGate = (title, message, actionLabel = 'RETRY FULLSCREEN') => {
-        immersiveTitle.textContent = title;
-        immersiveMessage.textContent = message;
-        immersiveRetry.textContent = actionLabel;
-        immersiveGate.hidden = false;
-      };
-      const hideImmersiveGate = () => { immersiveGate.hidden = true; };
       const startupSplash = document.getElementById('startup-splash');
       const startupSplashTitle = document.getElementById('startup-splash-title');
       const startupSplashDetail = document.getElementById('startup-splash-detail');
@@ -217,24 +203,6 @@
         window.setTimeout(() => { startupSplash.hidden = true; }, 220);
       };
 
-      // Fullscreen is requested directly from the Play gesture in the top-level
-      // document. Keeping the launcher as the fullscreen element also keeps the
-      // Google sign-in surface visible above the game iframe.
-      const enterRequiredDisplayMode = async () => {
-        if (!hasFullscreen()) {
-          const root = document.documentElement;
-          const request = root.requestFullscreen || root.webkitRequestFullscreen;
-          if (!request) throw new Error('This browser does not support fullscreen. Open the game in a supported browser.');
-          const result = request.call(root, { navigationUI: 'hide' });
-          if (result && typeof result.then === 'function') await result;
-        }
-        if (!hasFullscreen()) throw new Error('Fullscreen permission was not granted. Tap Play and allow fullscreen.');
-        if (screen.orientation && typeof screen.orientation.lock === 'function') {
-          try { await screen.orientation.lock('landscape'); }
-          catch (_) { /* A physical rotation is the fallback where orientation locking is restricted. */ }
-        }
-        return isLandscape();
-      };
       const loadGoogleIdentity = () => {
         if (window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve();
         if (googleIdentityPromise) return googleIdentityPromise;
@@ -623,11 +591,11 @@
               silentPromptFallbackTimer = window.setTimeout(() => {
                 if (activeGoogleNonce !== nonce) return;
                 silentPromptFallbackTimer = null;
-                startupTrace('google_silent_prompt_fallback', { delayMs: 10000 });
+                startupTrace('google_silent_prompt_fallback', { delayMs: 2500 });
                 const ui = ensureGoogleSignInOverlay();
                 if (ui.subtitle) ui.subtitle.textContent = 'Automatic sign-in did not respond. Choose your Google account to continue.';
                 if (playStarted) showGoogleChooser();
-              }, 10000);
+              }, 2500);
               window.google.accounts.id.prompt(moment => {
                 if (moment && (moment.isNotDisplayed() || moment.isSkippedMoment())) {
                   if (silentPromptFallbackTimer !== null) {
@@ -821,12 +789,12 @@
             silentPromptFallbackTimer = window.setTimeout(() => {
               if (activeGoogleNonce !== nonce) return;
               silentPromptFallbackTimer = null;
-              startupTrace('google_silent_prompt_fallback', { delayMs: 10000 });
+              startupTrace('google_silent_prompt_fallback', { delayMs: 2500 });
               pendingGoogleChooser = true;
               const ui = ensureGoogleSignInOverlay();
               if (ui.subtitle) ui.subtitle.textContent = 'Automatic sign-in did not respond. Choose your Google account to continue.';
               if (playStarted) showGoogleChooser();
-            }, 10000);
+            }, 2500);
             window.google.accounts.id.prompt(moment => {
               if (moment && (moment.isNotDisplayed() || moment.isSkippedMoment())) {
                 if (silentPromptFallbackTimer !== null) {
@@ -856,25 +824,11 @@
         }
       });
 
-      const beginPlay = async () => {
+      const beginPlay = () => {
+        // Fullscreen and landscape improve presentation but must never block entry.
+        // Google authentication remains mandatory inside startGame().
         play.disabled = true;
-        hint.textContent = 'Entering fullscreen landscape mode…';
-        try {
-          const landscapeReady = await enterRequiredDisplayMode();
-          if (!landscapeReady) {
-            playPending = true;
-            showImmersiveGate('Landscape required', 'Rotate your device to landscape. The game will start automatically when the screen is horizontal.', 'WAITING FOR LANDSCAPE');
-            play.disabled = false;
-            return;
-          }
-          playPending = false;
-          hideImmersiveGate();
-          startGame();
-        } catch (error) {
-          play.disabled = false;
-          hint.textContent = 'Fullscreen is required before the game can start.';
-          showImmersiveGate('Fullscreen required', error && error.message ? error.message : 'Allow fullscreen to continue.', 'RETRY FULLSCREEN');
-        }
+        startGame();
       };
 
       play.addEventListener('click', () => {
@@ -884,42 +838,6 @@
         }
         beginPlay();
       });
-      immersiveRetry.addEventListener('click', async () => {
-        try {
-          const landscapeReady = await enterRequiredDisplayMode();
-          if (!landscapeReady) {
-            playPending = !playStarted;
-            showImmersiveGate('Landscape required', 'Rotate your device to landscape. The game will start automatically when the screen is horizontal.', 'WAITING FOR LANDSCAPE');
-            return;
-          }
-          playPending = false;
-          hideImmersiveGate();
-          if (!playStarted) startGame();
-        } catch (error) {
-          showImmersiveGate('Fullscreen required', error && error.message ? error.message : 'Allow fullscreen to continue.', 'RETRY FULLSCREEN');
-        }
-      });
-      const refreshImmersiveState = () => {
-        if (playPending && hasFullscreen() && isLandscape()) {
-          playPending = false;
-          hideImmersiveGate();
-          startGame();
-          return;
-        }
-        if (!playStarted) return;
-        if (!hasFullscreen()) {
-          showImmersiveGate('Fullscreen required', 'The game left fullscreen. Tap below to return to fullscreen mode.', 'RESUME FULLSCREEN');
-        } else if (!isLandscape()) {
-          showImmersiveGate('Landscape required', 'Rotate your device to landscape to continue playing.', 'RETRY LANDSCAPE');
-        } else {
-          hideImmersiveGate();
-        }
-      };
-      document.addEventListener('fullscreenchange', refreshImmersiveState);
-      document.addEventListener('webkitfullscreenchange', refreshImmersiveState);
-      window.addEventListener('orientationchange', refreshImmersiveState);
-      window.addEventListener('resize', refreshImmersiveState);
-
       // Start loading immediately. The game remains invisible and non-interactive
       // while Godot imports/restores the city. On Play, the launcher starts the
       // nonce-bound Google flow without waiting for the iframe's first scene.

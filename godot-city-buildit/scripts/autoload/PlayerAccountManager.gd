@@ -1121,8 +1121,6 @@ func _complete_google_sign_in(
 			HighwayTrafficManager.call_deferred("start_initial_fleet")
 			# This callback runs after the account-scoped save is ready and the essential world geometry above has completed.
 			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
-			if not should_show_city_name_onboarding():
-				JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 			# Only use the Godot HTTPRequest fallback when the launcher's bounded
 			# reward prefetch was unavailable. It runs after reveal and cannot block
 			# the first interactive city frame.
@@ -1144,30 +1142,16 @@ func _complete_google_sign_in(
 		authentication_feedback.emit("Signed in as Mayor #%d%s" % [player_id, reward_message], true)
 		if has_node("/root/SaveManager") and SaveManager.persistence_ready:
 			SaveManager.save_game()
-		if should_show_city_name_onboarding():
-			_show_city_name_onboarding_panel()
-			city_name_onboarding_required.emit()
-		else:
-			StartupProfiler.mark_playable({"platform": "web", "authenticated": true, "player_id": player_id})
-			JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
+		# City naming is optional and can be completed later from Settings.
+		# A missing city name must never hold a successfully restored city at login.
+		StartupProfiler.mark_playable({"platform": "web", "authenticated": true, "player_id": player_id})
+		JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 	else:
 		_notify_web_login_gate(false)
 		if not silent_attempt:
 			var failure_message := _last_auth_error if not _last_auth_error.is_empty() else "Google sign-in failed. Please reload and try again."
 			authentication_feedback.emit(failure_message, false)
 
-func _show_city_name_onboarding_panel() -> void:
-	var tree_root := get_tree().root if get_tree() else null
-	if tree_root == null or tree_root.get_node_or_null("CityNameOnboardingHost") != null:
-		return
-	var panel_script := load("res://scripts/ui/PlayerAccountPanel.gd")
-	if panel_script == null:
-		push_error("Could not load the city-name onboarding UI.")
-		return
-	var panel := CanvasLayer.new()
-	panel.name = "CityNameOnboardingHost"
-	panel.set_script(panel_script)
-	tree_root.add_child(panel)
 
 func _notify_web_login_unavailable(reason: String = "nonce_unavailable") -> void:
 	if not OS.has_feature("web"):
