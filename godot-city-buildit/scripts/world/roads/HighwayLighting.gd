@@ -1,7 +1,7 @@
 extends Node3D
 ## Procedural, batched motorway luminaires for Godot 4.3 Compatibility.
-## Pole/arm geometry is shared in two MultiMeshes; only twelve shadowless
-## Twelve shadowless OmniLights are distributed evenly along both carriageways.
+## Pole/arm geometry is shared in two MultiMeshes; twelve shadowless
+## OmniLights are distributed evenly along both carriageways.
 
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 
@@ -17,14 +17,12 @@ const LIGHT_Z_POSITIONS: Array[float] = [
 ]
 const NIGHT_LIGHT_ENERGY := 28.0
 const NIGHT_FIXTURE_EMISSION := 0.9
-const ROAD_POOL_EMISSION := 0.85
-const ROAD_POOL_ALPHA := 0.42
-const ROAD_POOL_SPACING := 48.0
-const ROAD_POOL_LENGTH := 46.0
+const ROAD_POOL_SPACING := 42.0
+const ROAD_POOL_LENGTH := 50.0
 
 var _pole_material: StandardMaterial3D
 var _fixture_material: StandardMaterial3D
-var _road_pool_material: StandardMaterial3D
+var _asphalt_materials: Array[StandardMaterial3D] = []
 var _lights: Array[OmniLight3D] = []
 var _last_web_daylight_sample := -1.0
 
@@ -47,19 +45,10 @@ func build() -> void:
 	_fixture_material.emission = Color("#FFF0D5")
 	_fixture_material.emission_energy_multiplier = 0.02
 
-	# Compatibility renderer does not reliably produce useful diffuse bounce
-	# from a small number of high-mounted OmniLights. Add subtle, transparent
-	# emissive pools directly over each carriageway so the asphalt itself reads
-	# as illuminated on WebGL/mobile without adding shadow-casting lights.
-	_road_pool_material = StandardMaterial3D.new()
-	_road_pool_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_road_pool_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_road_pool_material.albedo_color = Color(1.0, 0.78, 0.48, 0.0)
-	_road_pool_material.emission_enabled = true
-	_road_pool_material.emission = Color("#FFD79A")
-	_road_pool_material.emission_energy_multiplier = 0.0
-	_road_pool_material.no_depth_test = false
-	_build_road_light_pools()
+	# Apply a night-only emissive lift directly to the two highway asphalt
+	# surfaces. This avoids a separate overlay coplanar with the road, which
+	# loses the depth test at long camera distances in WebGL/Compatibility.
+	_prepare_highway_asphalt_emission()
 
 	var pole_mesh := _create_pole_mesh()
 	var fixture_mesh := BoxMesh.new()
@@ -122,26 +111,27 @@ func build() -> void:
 	set_daylight(1.0)
 
 
-func _build_road_light_pools() -> void:
-	var pool_mesh := BoxMesh.new()
-	pool_mesh.size = Vector3(14.6, 0.016, ROAD_POOL_LENGTH)
-	for side in [-1.0, 1.0]:
-		var side_sign := float(side)
-		var batch := MultiMeshInstance3D.new()
-		batch.name = "HighwayNightAsphaltLightPools_%s" % ("West" if side_sign < 0.0 else "East")
-		var multi := MultiMesh.new()
-		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.mesh = pool_mesh
-		var pool_count := int(ceil(HighwaySystemScript.HIGHWAY_LENGTH / ROAD_POOL_SPACING))
-		multi.instance_count = pool_count
-		for index in range(pool_count):
-			var z := -HighwaySystemScript.HIGHWAY_LENGTH * 0.5 + ROAD_POOL_SPACING * 0.5 + float(index) * ROAD_POOL_SPACING
-			var x := HighwaySystemScript.HIGHWAY_CENTER_X + side_sign * HighwaySystemScript.CARRIAGEWAY_OFFSET
-			multi.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(x, HighwaySystemScript.ASPHALT_Y + 0.018, z)))
-		batch.multimesh = multi
-		batch.material_override = _road_pool_material
-		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(batch)
+func _prepare_highway_asphalt_emission() -> void:
+	_asphalt_materials.clear()
+	var highway_root := get_parent()
+	if not is_instance_valid(highway_root):
+		return
+	var surfaces := highway_root.find_children("HighwayCarriageway_*Surface", "MeshInstance3D", true, false)
+	for surface_node in surfaces:
+		var surface := surface_node as MeshInstance3D
+		if surface == null:
+			continue
+		var source_material := surface.material_override as StandardMaterial3D
+		if source_material == null:
+			continue
+		var night_material := source_material.duplicate() as StandardMaterial3D
+		night_material.emission_enabled = true
+		night_material.emission = Color("#D7C8AA")
+		night_material.emission_energy_multiplier = 0.0
+		surface.material_override = night_material
+		_asphalt_materials.append(night_material)
+	if _asphalt_materials.size() != 2:
+		push_error("[HighwayLighting] Expected two isolated highway asphalt materials for night illumination.")
 
 
 func _create_pole_mesh() -> ArrayMesh:
@@ -183,9 +173,9 @@ func set_daylight(daylight: float) -> void:
 	var fixture_energy := lerpf(0.02, NIGHT_FIXTURE_EMISSION, night_factor)
 	if is_instance_valid(_fixture_material):
 		_fixture_material.emission_energy_multiplier = fixture_energy
-	if is_instance_valid(_road_pool_material):
-		_road_pool_material.albedo_color = Color(1.0, 0.78, 0.48, ROAD_POOL_ALPHA * night_factor)
-		_road_pool_material.emission_energy_multiplier = ROAD_POOL_EMISSION * night_factor
+	for asphalt_material in _asphalt_materials:
+		if is_instance_valid(asphalt_material):
+			asphalt_material.emission_energy_multiplier = 0.72 * night_factor
 	var maximum_light_energy := 0.0
 	var active_light_count := 0
 	for light in _lights:
