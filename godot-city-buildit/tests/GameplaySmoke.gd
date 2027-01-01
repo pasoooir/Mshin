@@ -7048,6 +7048,18 @@ func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
 				if is_instance_valid(pedestrian_probe):
 					pedestrian_probe.queue_free()
 
+func _test_region_restore_preserves_terrain_mesh() -> void:
+	var presentation := get_node_or_null("World/WorldPresentation")
+	if not is_instance_valid(presentation):
+		_check(false, "WorldPresentation must exist for the saved-region terrain stability test.")
+		return
+	var terrain_before := presentation.get_node_or_null("NaturalTerrain")
+	var previous_loading := SaveManager.is_loading
+	SaveManager.is_loading = true
+	RegionManager.region_changed.emit(RegionManager.active_region_id)
+	SaveManager.is_loading = previous_loading
+	_check(is_instance_valid(terrain_before) and presentation.get_node_or_null("NaturalTerrain") == terrain_before, "A region_changed event during saved-city restoration must not free/rebuild the visible NaturalTerrain mesh.")
+
 func _run_gameplay_test() -> void:
 	print("[GameplaySmokeTrace] ENTER _run_gameplay_test")
 	var ui_capture_only := _is_ui_capture_only()
@@ -7082,6 +7094,7 @@ func _run_gameplay_test() -> void:
 	_test_epic_project_core()
 	_test_achievements()
 	_test_region_city_snapshots()
+	_test_region_restore_preserves_terrain_mesh()
 	_test_construction_bom_contract()
 	_test_regional_building_and_material_gates()
 	_test_citizen_feedback_bubbles()
