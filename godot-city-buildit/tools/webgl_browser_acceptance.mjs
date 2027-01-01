@@ -2325,7 +2325,7 @@ if (realPlayerProfiles.length > 0) {
     const buildings = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital']?.buildings || expected.buildings || [];
     const diagnosticLines = worldPresentationAuditDiagnostics.slice(diagnosticStart);
     const terrainAuditLine = diagnosticLines.find(line => line.includes('NaturalTerrain mesh surfaces='));
-    const upwardNormals = terrainAuditLine?.match(/upward_normals=(\\d+)/);
+    const upwardNormals = terrainAuditLine?.match(/upward_normals=(\d+)/);
     const terrainMeshPassed = Boolean(terrainAuditLine && upwardNormals && Number(upwardNormals[1]) > 0);
     const passed = pixels.mean_luminance >= 7 && pixels.near_black_ratio <= 0.72 && terrainMeshPassed;
     const result = {
