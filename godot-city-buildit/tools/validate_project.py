@@ -2500,6 +2500,38 @@ for contract in [
 ]:
     if contract not in build_manager and contract not in save_manager_source and contract not in world_source:
         errors.append(f"Land ownership persistence/visual contract is missing: {contract}")
+land_restore_handler = re.search(
+    r"func _on_land_expansion_changed\\(\\) -> void:(.*?)(?=\\n\\nfunc )",
+    world_source,
+    re.S,
+)
+if land_restore_handler is None:
+    errors.append("WorldPresentation must define the saved-city land-change restore handler")
+else:
+    initial_geometry_guard = re.search(
+        r"if not is_world_geometry_ready:(.*?)(?=\\n\\t# A later authenticated restore)",
+        land_restore_handler.group(0),
+        re.S,
+    )
+    if initial_geometry_guard is None or "return" not in initial_geometry_guard.group(1):
+        errors.append("Saved-city land changes must defer scene mutation until initial world geometry is ready")
+    restore_guard = re.search(
+        r"if SaveManager\\.is_loading:(.*?)(?=\\n\\tfor node_name in \\[\\\"NaturalTerrain\\\")",
+        land_restore_handler.group(0),
+        re.S,
+    )
+    if restore_guard is None or "_build_city_grid()" not in restore_guard.group(1) or "_build_terrain" in restore_guard.group(1):
+        errors.append("Saved-city restore must preserve the live terrain mesh and refresh ownership overlays only")
+    if "saved_restore_skip_terrain_rebuild=true" not in land_restore_handler.group(0):
+        errors.append("Saved-city restore must emit the terrain-preservation diagnostic used by WebGL acceptance")
+region_refresh_handler = re.search(
+    r"func refresh_region_appearance\\(\\) -> void:(.*?)(?=\\n\\nfunc _on_land_expansion_changed)",
+    world_source,
+    re.S,
+)
+if region_refresh_handler is None or "if not is_world_geometry_ready:" not in region_refresh_handler.group(1):
+    errors.append("Region appearance refresh must defer geometry rebuilds during initial world construction")
+
 for contract in [
     "The initial central city plots must be owned and buildable.",
     "A happy citizen opinion bubble must be able to award a Dozer expansion item from Mayor Level 8.",
