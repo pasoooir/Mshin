@@ -1004,6 +1004,8 @@ for audit_contract in (
     'mshin_audit_ground_shader',
     'func _apply_web_render_audit_visibility() -> void:',
     'func _audit_natural_terrain_mesh(terrain: MeshInstance3D) -> void:',
+    'func _ensure_natural_terrain_before_ready() -> void:',
+    'NaturalTerrain is missing or has no renderable mesh before world reveal.',
     'vertex normals point upward.',
     'surface.add_index(top_right)',
     '[WorldPresentationAudit] hidden render layer:',
