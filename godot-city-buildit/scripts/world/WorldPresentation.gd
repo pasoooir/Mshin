@@ -484,15 +484,13 @@ func _log_saved_restore_render_state_delayed() -> void:
 		sky_material = environment.sky.sky_material as ProceduralSkyMaterial
 	var camera := get_viewport().get_camera_3d()
 	var camera_rig := get_parent().get_node_or_null("CameraRig") if is_instance_valid(get_parent()) else null
-	var world_node := get_parent() as Node3D
 	var diagnostics := {
 		"level": GameManager.level,
 		"save_loading": SaveManager.is_loading,
 		"geometry_ready": is_world_geometry_ready,
 		"presentation_ready": is_presentation_ready,
-		"world_visible": is_instance_valid(world_node) and world_node.visible,
-		"world_visible_in_tree": is_instance_valid(world_node) and world_node.is_visible_in_tree(),
-		"presentation_visible": visible,
+		"presentation_parent_class": get_parent().get_class() if is_instance_valid(get_parent()) else "none",
+		"presentation_parent_path": str(get_parent().get_path()) if is_instance_valid(get_parent()) else "none",
 		"terrain_exists": is_instance_valid(terrain),
 		"terrain_visible": is_instance_valid(terrain) and terrain.visible,
 		"terrain_visible_in_tree": is_instance_valid(terrain) and terrain.is_visible_in_tree(),
