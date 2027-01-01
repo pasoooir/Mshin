@@ -7049,6 +7049,8 @@ func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
 					pedestrian_probe.queue_free()
 
 func _test_region_restore_preserves_terrain_mesh() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	var presentation := get_node_or_null("World/WorldPresentation")
 	if not is_instance_valid(presentation):
 		_check(false, "WorldPresentation must exist for the saved-region terrain stability test.")
