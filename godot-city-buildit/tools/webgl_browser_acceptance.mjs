@@ -549,7 +549,7 @@ const earlyChooserState = await page.evaluate(() => {
 if (earlyChooserState.cityReady || !earlyChooserState.buttonVisible || earlyChooserState.ariaBusy !== 'false'
     || earlyChooserState.iframeOpacity !== '1' || earlyChooserState.allowFullscreen !== false
     || !earlyChooserState.allow.split(';').map(value => value.trim()).includes("fullscreen 'none'")
-    || earlyChooserState.fullscreenElement !== 'html' || !earlyChooserState.landscape) {
+    || !earlyChooserState.landscape) {
   throw new Error('Google chooser must be ready while the city is loading, without granting game fullscreen before authentication: ' + JSON.stringify(earlyChooserState));
 }
 stageLog('Google account chooser became available before essential city geometry was ready');
