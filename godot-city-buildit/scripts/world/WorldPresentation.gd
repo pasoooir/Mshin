@@ -40,7 +40,8 @@ func _apply_web_render_audit_visibility() -> void:
 			continue
 		var target := find_child(node_name, true, false)
 		if not is_instance_valid(target):
-			push_warning("[WorldPresentationAudit] requested render layer not found: " + node_name)
+			# This hook is intentionally called after multiple construction stages;
+			# optional scenery may not exist yet, so retry on the next stage.
 			continue
 		if target is Node3D or target is CanvasItem:
 			target.visible = false
@@ -563,13 +564,14 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 			var top_right := top_left + 1
 			var bottom_left := top_left + row_stride
 			var bottom_right := bottom_left + 1
-			# Preserve the original triangle winding and coastline topology.
+			# Emit counter-clockwise triangles when viewed from +Y so generated
+			# vertex normals point upward. The previous order inverted every normal.
 			surface.add_index(top_left)
-			surface.add_index(bottom_left)
-			surface.add_index(top_right)
 			surface.add_index(top_right)
 			surface.add_index(bottom_left)
+			surface.add_index(top_right)
 			surface.add_index(bottom_right)
+			surface.add_index(bottom_left)
 	surface.generate_normals()
 	var terrain := MeshInstance3D.new()
 	terrain.name = "NaturalTerrain"
