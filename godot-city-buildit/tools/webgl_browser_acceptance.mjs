@@ -1751,6 +1751,19 @@ for (const testCase of groundIsolationCases) {
   await page.waitForTimeout(3200);
   const pixels = await inspectWorldPixels();
   const diagnosticLines = worldPresentationAuditDiagnostics.slice(diagnosticStart);
+  if (testCase.label === 'baseline') {
+    const meshAuditLine = diagnosticLines.find(line => line.includes('NaturalTerrain mesh surfaces='));
+    const upwardNormals = meshAuditLine?.match(/upward_normals=(\\d+)/);
+    if (!meshAuditLine || !upwardNormals || Number(upwardNormals[1]) <= 0) {
+      throw new Error('NaturalTerrain mesh audit did not confirm valid upward-facing normals: ' + JSON.stringify(diagnosticLines));
+    }
+  }
+  if (testCase.label === 'flat-ground-shader' && !diagnosticLines.some(line => line.includes('shader replaced with flat unshaded probe material'))) {
+    throw new Error('The flat ground shader isolation probe was not applied.');
+  }
+  if (testCase.label === 'hide-natural-terrain-mesh' && !diagnosticLines.some(line => line.includes('hidden render layer: NaturalTerrain'))) {
+    throw new Error('The NaturalTerrain isolation case did not hide the ground mesh.');
+  }
   const captureName = 'ground-isolation-' + testCase.label + '.png';
   await capture('artifacts/visual-acceptance/' + captureName);
   const result = {
