@@ -7063,6 +7063,11 @@ func _test_region_restore_preserves_terrain_mesh() -> void:
 	_check(is_instance_valid(terrain_before) and presentation.get_node_or_null("NaturalTerrain") == terrain_before, "A region_changed event during saved-city restoration must not free/rebuild the visible NaturalTerrain mesh.")
 	presentation._ensure_natural_terrain_before_ready()
 	_check(presentation.get_node_or_null("NaturalTerrain") == terrain_before and terrain_before.visible, "World-ready terrain verification must preserve and expose an already-valid NaturalTerrain mesh.")
+	presentation.remove_child(terrain_before)
+	terrain_before.free()
+	presentation._ensure_natural_terrain_before_ready()
+	var recovered_terrain := presentation.get_node_or_null("NaturalTerrain") as MeshInstance3D
+	_check(is_instance_valid(recovered_terrain) and recovered_terrain.mesh != null and recovered_terrain.mesh.get_surface_count() > 0 and recovered_terrain.visible, "World-ready terrain verification must recreate a missing NaturalTerrain mesh before revealing the world.")
 
 func _run_gameplay_test() -> void:
 	print("[GameplaySmokeTrace] ENTER _run_gameplay_test")
