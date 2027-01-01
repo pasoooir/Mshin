@@ -1121,7 +1121,6 @@ func _complete_google_sign_in(
 			HighwayTrafficManager.call_deferred("start_initial_fleet")
 			# This callback runs after the account-scoped save is ready and the essential world geometry above has completed.
 			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
-			JavaScriptBridge.eval("if (typeof window.mshinMarkPlayable === 'function') window.mshinMarkPlayable();")
 			# Only use the Godot HTTPRequest fallback when the launcher's bounded
 			# reward prefetch was unavailable. It runs after reveal and cannot block
 			# the first interactive city frame.
