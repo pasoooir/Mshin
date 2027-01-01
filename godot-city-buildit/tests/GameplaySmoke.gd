@@ -7059,6 +7059,8 @@ func _test_region_restore_preserves_terrain_mesh() -> void:
 	RegionManager.region_changed.emit(RegionManager.active_region_id)
 	SaveManager.is_loading = previous_loading
 	_check(is_instance_valid(terrain_before) and presentation.get_node_or_null("NaturalTerrain") == terrain_before, "A region_changed event during saved-city restoration must not free/rebuild the visible NaturalTerrain mesh.")
+	presentation._ensure_natural_terrain_before_ready()
+	_check(presentation.get_node_or_null("NaturalTerrain") == terrain_before and terrain_before.visible, "World-ready terrain verification must preserve and expose an already-valid NaturalTerrain mesh.")
 
 func _run_gameplay_test() -> void:
 	print("[GameplaySmokeTrace] ENTER _run_gameplay_test")
