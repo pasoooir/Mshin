@@ -1834,6 +1834,7 @@ for (const level of levelRestoreCases) {
   levelUrl.searchParams.delete('mshin_precipitation_intensity');
   levelUrl.searchParams.set('mshin_time', '12');
   levelUrl.searchParams.set('mshin_weather', 'clear');
+  levelUrl.searchParams.set('mshin_world_restore_diagnostics', '1');
   const restoreAuditStart = worldPresentationAuditDiagnostics.length;
   await reloadGameFrameWithSyntheticProfile(levelUrl.toString(), level);
   await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
