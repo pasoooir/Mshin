@@ -142,12 +142,171 @@ func _restore_city() -> void:
 			PlayerAccountManager.begin_google_sign_in(PlayerAccountManager.should_auto_sign_in())
 	# The authenticated callback completes the remaining 30% and reveals the city.
 	# Start the cinematic fly-in only after account/save restoration.
+	StartupProfiler.begin_stage("blackworld.after_startup_intro")
 	var camera_controller := get_node_or_null("CameraRig")
 	if is_instance_valid(camera_controller) and camera_controller.has_method("play_startup_intro"):
 		camera_controller.play_startup_intro()
+	var audit_camera := get_viewport().get_camera_3d()
+	var audit_world := get_node_or_null("World")
+	var audit_presentation := audit_world.get_node_or_null("WorldPresentation") if is_instance_valid(audit_world) else null
+	var audit_world_environment := audit_presentation.get_node_or_null("WorldEnvironment") as WorldEnvironment if is_instance_valid(audit_presentation) else null
+	var audit_environment := audit_world_environment.environment if is_instance_valid(audit_world_environment) else null
+	var audit_viewport_environment := get_viewport().world_3d.environment if get_viewport().world_3d != null else null
+	var audit_key_light := audit_world.get_node_or_null("DirectionalLight3D") as DirectionalLight3D if is_instance_valid(audit_world) else null
+	var audit_terrain := audit_presentation.get_node_or_null("NaturalTerrain") as MeshInstance3D if is_instance_valid(audit_presentation) else null
+	var audit_terrain_material := audit_terrain.material_override if is_instance_valid(audit_terrain) else null
+	var audit_terrain_aabb := audit_terrain.get_aabb() if is_instance_valid(audit_terrain) else AABB()
+	StartupProfiler.end_stage("blackworld.after_startup_intro", {
+		"camera": {
+			"current": audit_camera.current if is_instance_valid(audit_camera) else false,
+			"position": audit_camera.global_position if is_instance_valid(audit_camera) else Vector3.ZERO,
+			"forward": -audit_camera.global_transform.basis.z if is_instance_valid(audit_camera) else Vector3.ZERO,
+			"fov": audit_camera.fov if is_instance_valid(audit_camera) else 0.0,
+			"cull_mask": audit_camera.cull_mask if is_instance_valid(audit_camera) else 0,
+			"camera_environment_override": is_instance_valid(audit_camera) and is_instance_valid(audit_camera.environment),
+			"rig_position": camera_controller.global_position if is_instance_valid(camera_controller) else Vector3.ZERO,
+			"zoom": float(camera_controller.get("current_zoom")) if is_instance_valid(camera_controller) else 0.0
+		},
+		"environment": {
+			"valid": is_instance_valid(audit_environment),
+			"viewport_environment_matches": is_instance_valid(audit_environment) and audit_environment == audit_viewport_environment,
+			"viewport_environment_valid": is_instance_valid(audit_viewport_environment),
+			"background_mode": audit_environment.background_mode if is_instance_valid(audit_environment) else -1,
+			"ambient_source": audit_environment.ambient_light_source if is_instance_valid(audit_environment) else -1,
+			"ambient_energy": audit_environment.ambient_light_energy if is_instance_valid(audit_environment) else 0.0,
+			"ambient_color": audit_environment.ambient_light_color if is_instance_valid(audit_environment) else Color.BLACK,
+			"sky_valid": is_instance_valid(audit_environment.sky) if is_instance_valid(audit_environment) else false,
+			"sky_top": (audit_environment.sky.sky_material as ProceduralSkyMaterial).sky_top_color if is_instance_valid(audit_environment) and is_instance_valid(audit_environment.sky) and audit_environment.sky.sky_material is ProceduralSkyMaterial else Color.BLACK,
+			"sky_horizon": (audit_environment.sky.sky_material as ProceduralSkyMaterial).sky_horizon_color if is_instance_valid(audit_environment) and is_instance_valid(audit_environment.sky) and audit_environment.sky.sky_material is ProceduralSkyMaterial else Color.BLACK
+		},
+		"key_light": {
+			"valid": is_instance_valid(audit_key_light),
+			"visible": audit_key_light.is_visible_in_tree() if is_instance_valid(audit_key_light) else false,
+			"energy": audit_key_light.light_energy if is_instance_valid(audit_key_light) else 0.0,
+			"shadow_enabled": audit_key_light.shadow_enabled if is_instance_valid(audit_key_light) else false
+		},
+		"terrain": {
+			"valid": is_instance_valid(audit_terrain),
+			"visible": audit_terrain.is_visible_in_tree() if is_instance_valid(audit_terrain) else false,
+			"layers": audit_terrain.layers if is_instance_valid(audit_terrain) else 0,
+			"surface_count": audit_terrain.mesh.get_surface_count() if is_instance_valid(audit_terrain) and is_instance_valid(audit_terrain.mesh) else 0,
+			"world_center": audit_terrain.global_transform * audit_terrain_aabb.get_center() if is_instance_valid(audit_terrain) else Vector3.ZERO,
+			"bounds_size": audit_terrain_aabb.size,
+			"material_class": audit_terrain_material.get_class() if is_instance_valid(audit_terrain_material) else "none",
+			"snow_coverage": audit_terrain_material.get_shader_parameter("snow_coverage") if audit_terrain_material is ShaderMaterial else -1.0,
+			"wetness": audit_terrain_material.get_shader_parameter("wetness") if audit_terrain_material is ShaderMaterial else -1.0
+		}
+	})
 
 
 
 func _mark_first_render() -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinMarkFirstRender === 'function') window.mshinMarkFirstRender();")
+
+
+func _log_black_world_runtime_state(stage_name: String) -> void:
+	var world := get_node_or_null("World")
+	var presentation := world.get_node_or_null("WorldPresentation") if is_instance_valid(world) else null
+	var camera := get_viewport().get_camera_3d()
+	var world_environment := presentation.get_node_or_null("WorldEnvironment") as WorldEnvironment if is_instance_valid(presentation) else null
+	var environment := world_environment.environment if is_instance_valid(world_environment) else null
+	var key_light := world.get_node_or_null("DirectionalLight3D") as DirectionalLight3D if is_instance_valid(world) else null
+	var mesh_count := 0
+	var visible_mesh_count := 0
+	var mesh_inventory: Array[Dictionary] = []
+	var scene_mesh_count := 0
+	var scene_visible_mesh_count := 0
+	var pending: Array[Node] = [get_tree().current_scene] if is_instance_valid(get_tree().current_scene) else []
+	while not pending.is_empty():
+		var node: Node = pending.pop_back()
+		for child in node.get_children():
+			pending.append(child)
+		if node is GeometryInstance3D:
+			scene_mesh_count += 1
+			if node.visible and node.is_visible_in_tree():
+				scene_visible_mesh_count += 1
+			if node is MeshInstance3D and mesh_inventory.size() < 80:
+				var mesh_node := node as MeshInstance3D
+				var bounds := mesh_node.get_aabb()
+				var center := mesh_node.global_transform * bounds.get_center()
+				var material := mesh_node.material_override
+				if material == null and is_instance_valid(mesh_node.mesh) and mesh_node.mesh.get_surface_count() > 0:
+					material = mesh_node.get_active_material(0)
+				var material_info: Dictionary = {"class": material.get_class() if is_instance_valid(material) else "none"}
+				if material is StandardMaterial3D:
+					material_info["albedo"] = material.albedo_color
+					material_info["shading_mode"] = material.shading_mode
+					material_info["transparency"] = material.transparency
+					material_info["emission_enabled"] = material.emission_enabled
+					material_info["emission"] = material.emission
+				elif material is ShaderMaterial and is_instance_valid(material.shader):
+					var uniforms: Array = material.shader.get_shader_uniform_list()
+					var params: Dictionary = {}
+					for uniform in uniforms:
+						var uniform_name := str(uniform.get("name", ""))
+						if uniform_name.to_lower().contains("color") or uniform_name.to_lower().contains("albedo") or uniform_name.to_lower().contains("snow") or uniform_name.to_lower().contains("alpha") or uniform_name.to_lower().contains("bright"):
+							params[uniform_name] = material.get_shader_parameter(uniform_name)
+					material_info["shader_params"] = params
+				mesh_inventory.append({
+					"name": str(mesh_node.get_path()),
+					"visible": mesh_node.visible and mesh_node.is_visible_in_tree(),
+					"layers": mesh_node.layers,
+					"surface_count": mesh_node.mesh.get_surface_count() if is_instance_valid(mesh_node.mesh) else 0,
+					"world_center": center,
+					"bounds_size": bounds.size,
+					"in_camera_frustum": (not camera.is_position_behind(center) and Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).has_point(camera.unproject_position(center))) if is_instance_valid(camera) else false,
+					"material": material_info
+				})
+			if node == presentation:
+				mesh_count = 0
+				visible_mesh_count = 0
+				var presentation_pending: Array[Node] = [presentation]
+				while not presentation_pending.is_empty():
+					var presentation_node: Node = presentation_pending.pop_back()
+					for child in presentation_node.get_children():
+						presentation_pending.append(child)
+					if presentation_node is GeometryInstance3D:
+						mesh_count += 1
+						if presentation_node.visible and presentation_node.is_visible_in_tree():
+							visible_mesh_count += 1
+	var state := {
+		"stage": stage_name,
+		"camera": {
+			"name": camera.name if is_instance_valid(camera) else "",
+			"current": camera.current if is_instance_valid(camera) else false,
+			"visible": camera.is_visible_in_tree() if is_instance_valid(camera) else false,
+			"position": camera.global_position if is_instance_valid(camera) else Vector3.ZERO,
+			"forward": -camera.global_transform.basis.z if is_instance_valid(camera) else Vector3.ZERO,
+			"fov": camera.fov if is_instance_valid(camera) else 0.0,
+			"near": camera.near if is_instance_valid(camera) else 0.0,
+			"far": camera.far if is_instance_valid(camera) else 0.0,
+			"cull_mask": camera.cull_mask if is_instance_valid(camera) else 0,
+			"viewport_size": get_viewport().get_visible_rect().size,
+			"world_matches_viewport": camera.get_world_3d() == get_viewport().world_3d if is_instance_valid(camera) else false
+		},
+		"scene_meshes": {"count": scene_mesh_count, "visible_count": scene_visible_mesh_count, "inventory": mesh_inventory},
+		"presentation": {
+			"valid": is_instance_valid(presentation),
+			"visible": presentation.is_visible_in_tree() if is_instance_valid(presentation) else false,
+			"mesh_count": mesh_count,
+			"visible_mesh_count": visible_mesh_count
+		},
+		"environment": {
+			"valid": is_instance_valid(environment),
+			"background_mode": environment.background_mode if is_instance_valid(environment) else -1,
+			"ambient_source": environment.ambient_light_source if is_instance_valid(environment) else -1,
+			"ambient_energy": environment.ambient_light_energy if is_instance_valid(environment) else 0.0,
+			"ambient_color": environment.ambient_light_color if is_instance_valid(environment) else Color.BLACK,
+			"sky_valid": is_instance_valid(environment.sky) if is_instance_valid(environment) else false,
+			"fog_enabled": environment.fog_enabled if is_instance_valid(environment) else false
+		},
+		"key_light": {
+			"valid": is_instance_valid(key_light),
+			"visible": key_light.is_visible_in_tree() if is_instance_valid(key_light) else false,
+			"energy": key_light.light_energy if is_instance_valid(key_light) else 0.0,
+			"rotation": key_light.global_rotation_degrees if is_instance_valid(key_light) else Vector3.ZERO,
+			"shadow_enabled": key_light.shadow_enabled if is_instance_valid(key_light) else false
+		}
+	}
+	print("[BlackWorldRuntimeAudit] " + JSON.stringify(state))

@@ -403,6 +403,16 @@ func _on_land_expansion_changed() -> void:
 	# Headless UI/gameplay tests intentionally use marker-only world nodes.
 	if DisplayServer.get_name() == "headless":
 		return
+	# Isolated WebGL diagnostic: preserve the already-rendered terrain while the
+	# authenticated save restores ownership. The city grid is still refreshed.
+	if OS.has_feature("web") and SaveManager.is_loading and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_skip_land_restore_rebuild') === '1'")):
+		for node_name in ["BuildablePlotGrid", "RoadPlacementGrid"]:
+			var old_grid := get_node_or_null(node_name)
+			if is_instance_valid(old_grid):
+				old_grid.free()
+		_build_city_grid()
+		print("[WorldPresentationAudit] Skipped terrain rebuild during save restore for isolated WebGL diagnosis.")
+		return
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):

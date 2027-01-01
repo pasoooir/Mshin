@@ -515,7 +515,14 @@ func load_game() -> bool:
 		is_loading = false
 		load_completed.emit(false)
 		return false
+	StartupProfiler.begin_stage("blackworld.save_weather_apply")
 	DayNightWeatherManager.from_save_dict(saved_weather_state)
+	StartupProfiler.end_stage("blackworld.save_weather_apply", {
+		"game_time_hours": DayNightWeatherManager.game_time_hours,
+		"weather": DayNightWeatherManager.current_weather,
+		"snow_cover": DayNightWeatherManager.get_snow_coverage(),
+		"precipitation_intensity": DayNightWeatherManager.get("_precipitation_intensity")
+	})
 
 	EconomyManager.simoleons = int(economy_data.get("simoleons", 5000))
 	# One-time welcome grant for cities created before the starter-economy update.
@@ -525,7 +532,13 @@ func load_game() -> bool:
 		EconomyManager.sim_cash += 25
 	StorageManager.storage_changed.emit()
 	StorageManager.capacity_changed.emit(StorageManager.max_capacity)
+	StartupProfiler.begin_stage("blackworld.save_services_recalculate")
 	ServiceManager.recalculate_from_buildings()
+	StartupProfiler.end_stage("blackworld.save_services_recalculate", {
+		"buildings": BuildManager.buildings.size(),
+		"population": GameManager.population,
+		"level": GameManager.level
+	})
 	# Reapply the saved city totals after services recalculate household coverage.
 	# Per-home residents are restored above, so future happiness refreshes preserve
 	# the same population instead of reinitializing households from scratch.
@@ -545,8 +558,14 @@ func load_game() -> bool:
 	HappinessManager.reset_transient_city_state()
 	AchievementManager.from_save_dict(parsed.get("achievements", {}))
 	var tutorial = scene.get_node_or_null("TutorialGuide")
+	StartupProfiler.begin_stage("blackworld.save_tutorial_state")
 	if tutorial != null and tutorial.has_method("from_save_dict") and parsed.get("tutorial", {}) is Dictionary:
 		tutorial.from_save_dict(parsed.get("tutorial", {}))
+	StartupProfiler.end_stage("blackworld.save_tutorial_state", {
+		"tutorial_valid": is_instance_valid(tutorial),
+		"tutorial_completed": bool(tutorial.get("completed")) if is_instance_valid(tutorial) else false,
+		"tutorial_enabled": bool(tutorial.get("tutorial_enabled")) if is_instance_valid(tutorial) else false
+	})
 	var preferences: Dictionary = parsed.get("preferences", {})
 	var saved_notifications: Variant = preferences.get("notifications", {})
 	if saved_notifications is Dictionary and not saved_notifications.is_empty():
@@ -559,7 +578,14 @@ func load_game() -> bool:
 	_apply_notification_preferences_to_scene()
 	AudioManager.from_save_dict(preferences.get("audio", {}))
 	HapticsManager.from_save_dict(preferences.get("haptics", {}))
+	StartupProfiler.begin_stage("blackworld.save_graphics_settings")
 	GraphicsSettingsManager.from_save_dict(preferences.get("graphics", {}))
+	StartupProfiler.end_stage("blackworld.save_graphics_settings", {
+		"quality": GraphicsSettingsManager.quality,
+		"scaling_3d_scale": get_tree().root.scaling_3d_scale,
+		"scaling_3d_mode": get_tree().root.scaling_3d_mode,
+		"msaa_3d": get_tree().root.msaa_3d
+	})
 	GameManager.level_changed.emit(GameManager.level)
 	# Loading a save changes XP without calling add_experience(); notify the HUD
 	# explicitly so its numeric label, progress bar and level ring cannot stay stale.
@@ -575,6 +601,14 @@ func load_game() -> bool:
 	HappinessManager.recalculate_city()
 	if has_node("/root/FireHazardManager"):
 		FireHazardManager.reset_for_city_load()
+	StartupProfiler.begin_stage("blackworld.save_final_city_signals")
+	StartupProfiler.end_stage("blackworld.save_final_city_signals", {
+		"level": GameManager.level,
+		"population": GameManager.population,
+		"happiness": GameManager.happiness,
+		"buildings": BuildManager.buildings.size(),
+		"roads": (get_tree().current_scene.get_node_or_null("World/RoadSystem").roads.size() if is_instance_valid(get_tree().current_scene) and is_instance_valid(get_tree().current_scene.get_node_or_null("World/RoadSystem")) else 0)
+	})
 	load_completed.emit(true)
 	return true
 
@@ -604,21 +638,41 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 	StartupProfiler.end_stage("save.restore_land_expansion")
 	StartupProfiler.begin_stage("save.restore_roads")
 	BuildManager.factory_count = 0
+	var skip_road_restore := OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_skip_road_restore') === '1'"))
 	# Restore the saved starter-corridor boundary before any road tile can be
 	# removed or rebuilt. Connectivity is reconstructed once from the Gateway.
-	road_system.configure_starter_access_from_saved_roads(road_data)
+	road_system.configure_starter_access_from_saved_roads([] if skip_road_restore else road_data)
 	road_system.clear_roads()
-	var roads_restored := _restore_roads_from_snapshot(road_data, road_system)
+	var roads_restored := true
+	if skip_road_restore:
+		road_system.seed_starter_access(true)
+		print("[SaveManagerAudit] Skipped saved road restoration for isolated WebGL diagnosis.")
+	else:
+		roads_restored = _restore_roads_from_snapshot(road_data, road_system)
 	StartupProfiler.end_stage("save.restore_roads", {
 		"roads": road_data.size(),
 		"restored": road_system.roads.size(),
-		"success": roads_restored
+		"success": roads_restored,
+		"diagnostic_skipped": skip_road_restore
 	})
 	if not roads_restored:
 		return false
 	StartupProfiler.begin_stage("save.restore_buildings")
+	var skip_building_restore := OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_skip_building_restore') === '1'"))
+	var skip_building_index := -1
+	if OS.has_feature("web"):
+		var skip_index_variant: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_skip_building_index') || '-1'")
+		skip_building_index = int(skip_index_variant)
 	var restored_building_index := 0
-	for saved_building in building_data:
+	if skip_building_restore:
+		print("[SaveManagerAudit] Skipped saved building restoration for isolated WebGL diagnosis.")
+	for saved_building_index in range(building_data.size()):
+		if skip_building_restore:
+			continue
+		if saved_building_index == skip_building_index:
+			print("[SaveManagerAudit] Skipped saved building index %d for isolated WebGL diagnosis." % saved_building_index)
+			continue
+		var saved_building: Variant = building_data[saved_building_index]
 		if not (saved_building is Dictionary):
 			continue
 		var grid: Array = saved_building.get("grid", [])
@@ -665,7 +719,7 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 				restored_building.set_meta("immigration_population_initialized", true)
 		StartupProfiler.end_stage(building_stage_name, {"type": type_id, "success": true, "status": saved_building.get("status", "constructing")})
 		restored_building_index += 1
-	StartupProfiler.end_stage("save.restore_buildings", {"buildings": building_data.size(), "restored": BuildManager.buildings.size()})
+	StartupProfiler.end_stage("save.restore_buildings", {"buildings": building_data.size(), "restored": BuildManager.buildings.size(), "diagnostic_skipped": skip_building_restore, "diagnostic_skipped_index": skip_building_index})
 	EpicProjectManager.from_save_dict(epic_data)
 	return true
 

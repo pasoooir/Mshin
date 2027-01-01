@@ -544,6 +544,7 @@ func _create_visual() -> void:
 			elif category == "specialization":
 				_build_cultural_identity(w, d, height, color, clampi(upgrade_stage, 1, 6))
 			_create_night_window_lights(w, d, category, subtype)
+			_apply_webgl_building_shadow_diagnostic()
 			return
 
 	match category:
@@ -577,6 +578,16 @@ func _create_visual() -> void:
 		_:
 			_add_box(Vector3(w * 0.9, height, d * 0.9), Vector3(0, height * 0.5 + 0.25, 0), color)
 	_create_night_window_lights(w, d, category, subtype)
+	_apply_webgl_building_shadow_diagnostic()
+
+func _apply_webgl_building_shadow_diagnostic() -> void:
+	if not OS.has_feature("web"):
+		return
+	var disable_shadows := bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_disable_building_shadows') === '1'"))
+	if not disable_shadows:
+		return
+	for candidate in mesh_root.find_children("*", "GeometryInstance3D", true, false):
+		(candidate as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _create_night_window_lights(width: float, depth: float, category: String, subtype: String) -> void:
 	var previous := get_node_or_null("NightWindowLights")
@@ -662,6 +673,8 @@ func _create_night_window_lights(width: float, depth: float, category: String, s
 	add_child(window_lights)
 
 func _should_use_external_model(model_path: String) -> bool:
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_procedural_buildings_only') === '1'", true)):
+		return false
 	if model_path.is_empty():
 		return false
 	# Preserve the hand-authored level-one villa hero. Higher residential
@@ -2179,9 +2192,13 @@ func _build_park(w: float, d: float, color: Color, stage: int = 1) -> void:
 
 func _make_surface_material(color: Color, surface_hint: String = "") -> StandardMaterial3D:
 	var surface_type := BuildingSurfaceLibrary.surface_for_color(color, surface_hint)
-	var maps := BuildingSurfaceLibrary.get_maps(surface_type)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_simple_building_materials') === '1'", true)):
+		material.set_meta("mshin_surface_type", surface_type)
+		material.roughness = 0.88
+		return material
+	var maps := BuildingSurfaceLibrary.get_maps(surface_type)
 	material.set_meta("mshin_surface_type", surface_type)
 	material.albedo_texture = maps["albedo"]
 	material.normal_enabled = true

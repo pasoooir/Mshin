@@ -403,6 +403,62 @@ func sign_in_with_google_id_token(
 		_last_auth_error = "The saved city for this Google account could not be restored. Your guest city has been preserved."
 		_clear_failed_session()
 		return false
+	StartupProfiler.begin_stage("blackworld.after_authenticated_profile_restore")
+	var audit_scene := get_tree().current_scene
+	var audit_world := audit_scene.get_node_or_null("World") if is_instance_valid(audit_scene) else null
+	var audit_presentation := audit_world.get_node_or_null("WorldPresentation") if is_instance_valid(audit_world) else null
+	var audit_camera := audit_scene.get_viewport().get_camera_3d() if is_instance_valid(audit_scene) else null
+	var audit_world_environment := audit_presentation.get_node_or_null("WorldEnvironment") as WorldEnvironment if is_instance_valid(audit_presentation) else null
+	var audit_environment := audit_world_environment.environment if is_instance_valid(audit_world_environment) else null
+	var audit_viewport_environment := audit_scene.get_viewport().world_3d.environment if is_instance_valid(audit_scene) and audit_scene.get_viewport().world_3d != null else null
+	var audit_key_light := audit_world.get_node_or_null("DirectionalLight3D") as DirectionalLight3D if is_instance_valid(audit_world) else null
+	var audit_terrain := audit_presentation.get_node_or_null("NaturalTerrain") as MeshInstance3D if is_instance_valid(audit_presentation) else null
+	var audit_terrain_material := audit_terrain.material_override if is_instance_valid(audit_terrain) else null
+	var audit_road_system := audit_world.get_node_or_null("RoadSystem") if is_instance_valid(audit_world) else null
+	StartupProfiler.end_stage("blackworld.after_authenticated_profile_restore", {
+		"player_id": player_id,
+		"camera": {
+			"current": audit_camera.current if is_instance_valid(audit_camera) else false,
+			"position": audit_camera.global_position if is_instance_valid(audit_camera) else Vector3.ZERO,
+			"forward": -audit_camera.global_transform.basis.z if is_instance_valid(audit_camera) else Vector3.ZERO,
+			"cull_mask": audit_camera.cull_mask if is_instance_valid(audit_camera) else 0,
+			"camera_environment_override": is_instance_valid(audit_camera) and is_instance_valid(audit_camera.environment),
+			"rig_position": audit_scene.get_node("CameraRig").global_position if is_instance_valid(audit_scene) and audit_scene.has_node("CameraRig") else Vector3.ZERO,
+			"zoom": float(audit_scene.get_node("CameraRig").get("current_zoom")) if is_instance_valid(audit_scene) and audit_scene.has_node("CameraRig") else 0.0
+		},
+		"environment": {
+			"valid": is_instance_valid(audit_environment),
+			"viewport_environment_matches": is_instance_valid(audit_environment) and audit_environment == audit_viewport_environment,
+			"viewport_environment_valid": is_instance_valid(audit_viewport_environment),
+			"background_mode": audit_environment.background_mode if is_instance_valid(audit_environment) else -1,
+			"ambient_source": audit_environment.ambient_light_source if is_instance_valid(audit_environment) else -1,
+			"ambient_energy": audit_environment.ambient_light_energy if is_instance_valid(audit_environment) else 0.0,
+			"ambient_color": audit_environment.ambient_light_color if is_instance_valid(audit_environment) else Color.BLACK,
+			"sky_valid": is_instance_valid(audit_environment.sky) if is_instance_valid(audit_environment) else false,
+			"sky_top": (audit_environment.sky.sky_material as ProceduralSkyMaterial).sky_top_color if is_instance_valid(audit_environment) and is_instance_valid(audit_environment.sky) and audit_environment.sky.sky_material is ProceduralSkyMaterial else Color.BLACK,
+			"sky_horizon": (audit_environment.sky.sky_material as ProceduralSkyMaterial).sky_horizon_color if is_instance_valid(audit_environment) and is_instance_valid(audit_environment.sky) and audit_environment.sky.sky_material is ProceduralSkyMaterial else Color.BLACK
+		},
+		"key_light": {
+			"valid": is_instance_valid(audit_key_light),
+			"visible": audit_key_light.is_visible_in_tree() if is_instance_valid(audit_key_light) else false,
+			"energy": audit_key_light.light_energy if is_instance_valid(audit_key_light) else 0.0,
+			"shadow_enabled": audit_key_light.shadow_enabled if is_instance_valid(audit_key_light) else false
+		},
+		"terrain": {
+			"valid": is_instance_valid(audit_terrain),
+			"visible": audit_terrain.is_visible_in_tree() if is_instance_valid(audit_terrain) else false,
+			"layers": audit_terrain.layers if is_instance_valid(audit_terrain) else 0,
+			"surface_count": audit_terrain.mesh.get_surface_count() if is_instance_valid(audit_terrain) and is_instance_valid(audit_terrain.mesh) else 0,
+			"material_class": audit_terrain_material.get_class() if is_instance_valid(audit_terrain_material) else "none",
+			"snow_coverage": audit_terrain_material.get_shader_parameter("snow_coverage") if audit_terrain_material is ShaderMaterial else -1.0,
+			"wetness": audit_terrain_material.get_shader_parameter("wetness") if audit_terrain_material is ShaderMaterial else -1.0
+		},
+		"city": {
+			"roads": audit_road_system.roads.size() if is_instance_valid(audit_road_system) else 0,
+			"buildings": BuildManager.buildings.size(),
+			"world_presentation_visible": audit_presentation.is_visible_in_tree() if is_instance_valid(audit_presentation) else false
+		}
+	})
 	# The shared guest city is a one-time migration source, never a template that
 	# every later Google account on this browser can inherit.
 	_mark_guest_city_migration_completed()

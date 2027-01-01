@@ -5,8 +5,12 @@ const acceptanceStartedAt = Date.now();
 const stageLog = label => console.log('[acceptance timing +' + ((Date.now() - acceptanceStartedAt) / 1000).toFixed(1) + 's] ' + label);
 let stage5StressProfileEnabled = false;
 let activeRealPlayerProfile = null;
+let activeRealPlayerProfileIndex = 0;
+let activeRealPlayerProfileReady = false;
+let activeRealPlayerTraceDone = false;
 const realPlayerProfiles = [];
 const privatePlayerDataDir = process.env.MSHIN_PLAYER_DATA_DIR || '';
+const requestedRealPlayerIds = (process.env.MSHIN_PLAYER_IDS || '').split(',').map(value => value.trim()).filter(Boolean);
 if (privatePlayerDataDir) {
   const playerFiles = (await readdir(path.join(privatePlayerDataDir, 'players'))).filter(name => name.endsWith('.json')).sort();
   for (const name of playerFiles) {
@@ -14,10 +18,11 @@ if (privatePlayerDataDir) {
     if (!profile || !Number.isInteger(Number(profile.user_id)) || !profile.game_state || typeof profile.game_state !== 'object') {
       throw new Error('Invalid private player profile fixture: ' + name);
     }
+    if (requestedRealPlayerIds.length && !requestedRealPlayerIds.includes(String(profile.user_id))) continue;
     realPlayerProfiles.push(profile);
   }
-  if (realPlayerProfiles.length === 0) throw new Error('No private real-player city snapshots were found.');
-  stageLog('loaded ' + realPlayerProfiles.length + ' private player snapshots for read-only WebGL audit');
+  if (realPlayerProfiles.length === 0) throw new Error('No private real-player city snapshots matched MSHIN_PLAYER_IDS=' + requestedRealPlayerIds.join(','));
+  stageLog('loaded ' + realPlayerProfiles.length + ' private player snapshots for read-only WebGL audit; ids=' + realPlayerProfiles.map(profile => profile.user_id).join(','));
 }
 const buildStage5StressGameState = () => {
   const roads = new Map();
@@ -172,17 +177,86 @@ const worldPresentationAuditDiagnostics = [];
 const highwayVisualDiagnostics = [];
 const cameraZoomDiagnostics = [];
 const tunnelCameraDiagnostics = [];
-page.on('pageerror', error => errors.push(error.message));
+const realPlayerStageDiagnostics = [];
+const realPlayerStageScreenshots = [];
+const realPlayerConsoleDiagnostics = [];
+let realPlayerStageCaptureQueue = Promise.resolve();
+let realPlayerStageCaptureError = null;
+const REAL_PLAYER_TRACE_STAGES = new Set([
+  'engine.autoloads', 'world.environment', 'game.account_bootstrap', 'blackworld.after_startup_intro',
+  'blackworld.save_weather_apply', 'blackworld.save_services_recalculate', 'blackworld.save_tutorial_state',
+  'blackworld.save_graphics_settings', 'blackworld.save_final_city_signals', 'blackworld.after_authenticated_profile_restore',
+  'auth.private_profile_apply', 'save.json_parse', 'save.restore_land_expansion',
+  'save.restore_roads', 'save.restore_buildings', 'save.restore_region_world',
+  'game.save_restore', 'world.environment', 'world.terrain_meshes',
+  'world.coastal_biome', 'world.city_grid', 'game.wait_world_geometry',
+  'world.authored_turf', 'traffic.highway_fleet_initial', 'world.highway',
+  'world.locked_foliage', 'world.landmarks', 'world.beach', 'world.shoreline_foam',
+  'world.shoreline_details', 'world.ship_and_lighting', 'game.bootstrap'
+]);
+page.on('pageerror', error => {
+  errors.push(error.message);
+  if (activeRealPlayerProfile) realPlayerConsoleDiagnostics.push({ user_id: Number(activeRealPlayerProfile.user_id), player_index: activeRealPlayerProfileIndex, type: 'pageerror', message: error.message });
+});
 page.on('crash', () => console.log('[desktop diagnostics] page crashed'));
 page.on('close', () => console.log('[desktop diagnostics] page closed'));
 page.on('console', message => {
   const line = message.text();
   console.log('[desktop console:' + message.type() + '] ' + line);
+  if (activeRealPlayerProfile && !activeRealPlayerTraceDone && (message.type() === 'warning' || message.type() === 'error' || /(?:^|\b)(?:WARNING|ERROR):/.test(line)) && !line.includes('GL Driver Message')) {
+    realPlayerConsoleDiagnostics.push({ user_id: Number(activeRealPlayerProfile.user_id), player_index: activeRealPlayerProfileIndex, type: message.type(), message: line });
+  }
   if (message.type() === 'error' && /SyntaxError:/.test(line)) godotJavaScriptSyntaxErrors.push(line);
   if (line.includes('[WorldPresentationAudit]')) worldPresentationAuditDiagnostics.push(line);
   if (line.includes('[HighwayTrafficManager][VisualAcceptance]')) highwayVisualDiagnostics.push(line);
   if (line.includes('[CameraController][ZoomAcceptance]')) cameraZoomDiagnostics.push(line);
   if (line.includes('[TunnelVisualAcceptanceCamera]')) tunnelCameraDiagnostics.push(line);
+  const stageMarker = '[StartupProfiler] stage ';
+  if (activeRealPlayerProfile && !activeRealPlayerTraceDone && line.includes(stageMarker)) {
+    try {
+      const stageInfo = JSON.parse(line.slice(line.indexOf(stageMarker) + stageMarker.length));
+      if (stageInfo.stage === 'auth.private_profile_apply'
+          && Number(stageInfo.details?.player_id) === Number(activeRealPlayerProfile.user_id)) activeRealPlayerProfileReady = true;
+      if (stageInfo.stage === 'world.ship_and_lighting') activeRealPlayerTraceDone = true;
+      if (REAL_PLAYER_TRACE_STAGES.has(stageInfo.stage)
+          || String(stageInfo.stage).startsWith('save.restore_building.')) {
+        const identity = { user_id: Number(activeRealPlayerProfile.user_id), player_index: activeRealPlayerProfileIndex, profile_applied: activeRealPlayerProfileReady };
+        realPlayerStageCaptureQueue = realPlayerStageCaptureQueue.then(async () => {
+          await gameFrame.evaluate(frame => new Promise(resolve => frame.contentWindow.requestAnimationFrame(() => frame.contentWindow.requestAnimationFrame(resolve))));
+          const pixels = await gameFrame.evaluate(frame => {
+            const canvas = frame.contentDocument?.querySelector('canvas');
+            if (!canvas) throw new Error('Stage trace WebGL canvas is missing.');
+            const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+            if (!gl) throw new Error('Stage trace WebGL context is unavailable.');
+            const rgba = new Uint8Array(canvas.width * canvas.height * 4);
+            gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+            let total = 0, black = 0, samples = 0, worldTotal = 0, worldBlack = 0, worldSamples = 0;
+            for (let y = Math.floor(canvas.height * 0.06); y < canvas.height * 0.94; y += 3) for (let x = Math.floor(canvas.width * 0.06); x < canvas.width * 0.94; x += 3) {
+              const o = (y * canvas.width + x) * 4, v = 0.2126 * rgba[o] + 0.7152 * rgba[o + 1] + 0.0722 * rgba[o + 2];
+              total += v; if (v < 9) black++; samples++;
+            }
+            for (let y = Math.floor(canvas.height * 0.05); y < canvas.height * 0.52; y += 3) for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
+              const o = (y * canvas.width + x) * 4, v = 0.2126 * rgba[o] + 0.7152 * rgba[o + 1] + 0.0722 * rgba[o + 2];
+              worldTotal += v; if (v < 9) worldBlack++; worldSamples++;
+            }
+            return { canvas_width: canvas.width, canvas_height: canvas.height,
+              mean_luminance: total / Math.max(1, samples), near_black_ratio: black / Math.max(1, samples),
+              world_mean_luminance: worldTotal / Math.max(1, worldSamples), world_near_black_ratio: worldBlack / Math.max(1, worldSamples),
+              sampled_pixels: samples, world_sampled_pixels: worldSamples,
+              world_presentation_ready: frame.contentWindow?.__mshinWorldPresentationReady === true,
+              weather_state: frame.contentWindow?.__mshinWeatherState || null };
+          });
+          const record = { ...identity, stage: stageInfo.stage, duration_ms: stageInfo.duration_ms ?? null,
+            since_boot_ms: stageInfo.since_boot_ms ?? null, details: stageInfo.details || {}, pixels };
+          realPlayerStageDiagnostics.push(record);
+          console.log('[RealPlayerCityStageTrace] ' + JSON.stringify(record));
+        }).catch(error => {
+          realPlayerStageCaptureError = error?.message || String(error);
+          console.log('[RealPlayerCityStageTraceError] ' + JSON.stringify({ ...identity, stage: stageInfo.stage, error: realPlayerStageCaptureError }));
+        });
+      }
+    } catch (error) { realPlayerStageCaptureError = error?.message || String(error); }
+  }
 });
 page.on('requestfailed', request => console.log('[desktop request failed] ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
 stageLog('navigating to launcher');
@@ -374,8 +448,39 @@ const clearCameraAcceptanceFlags = (url, keep = []) => {
   return url;
 };
 
+const clearRealPlayerBrowserStorage = async () => {
+  const origin = new URL(page.url()).origin;
+  await page.goto(origin + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await context.clearCookies();
+  const cleared = await page.evaluate(async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    if ('serviceWorker' in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map(registration => registration.unregister()));
+    }
+    if ('caches' in window) {
+      const cacheNames = await caches.keys();
+      await Promise.all(cacheNames.map(name => caches.delete(name)));
+    }
+    let deletedDatabases = [];
+    if (typeof indexedDB.databases === 'function') {
+      const databases = await indexedDB.databases();
+      deletedDatabases = await Promise.all(databases.filter(database => database.name).map(database => new Promise(resolve => {
+        const request = indexedDB.deleteDatabase(database.name);
+        request.onsuccess = () => resolve({ name: database.name, deleted: true });
+        request.onerror = () => resolve({ name: database.name, deleted: false, error: request.error?.message || 'delete failed' });
+        request.onblocked = () => resolve({ name: database.name, deleted: false, error: 'delete blocked' });
+      })));
+    }
+    return { local_storage_keys: localStorage.length, indexed_db: deletedDatabases };
+  });
+  console.log('[RealPlayerCityStorageReset] ' + JSON.stringify(cleared));
+};
+
 const reloadGameFrameWithRealPlayerAuth = async url => {
-  stageLog('real-player reload: opening a fresh launcher session for the selected saved city');
+  stageLog('real-player reload: clearing prior browser save state before opening the selected profile');
+  await clearRealPlayerBrowserStorage();
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.locator('#play').waitFor({ state: 'visible', timeout: 15000 });
   await page.locator('#play').click();
@@ -866,6 +971,9 @@ if (realPlayerProfiles.length > 0) {
   stageLog('private audit mode: skipping unrelated touch-placement tests and replaying each real saved player city');
   for (let index = 0; index < realPlayerProfiles.length; index++) {
     activeRealPlayerProfile = realPlayerProfiles[index];
+    activeRealPlayerProfileIndex = index + 1;
+    activeRealPlayerProfileReady = false;
+    activeRealPlayerTraceDone = false;
     const authRequestsBefore = realPlayerAuthRequestCount;
     const profileRequestsBefore = realPlayerProfileRequestCount;
     const cityUrl = new URL('http://127.0.0.1:4173/');
@@ -875,7 +983,9 @@ if (realPlayerProfiles.length > 0) {
     if (realPlayerAuthRequestCount <= authRequestsBefore || realPlayerProfileRequestCount <= profileRequestsBefore) {
       throw new Error('The selected real-player profile was not fetched through the authenticated private-profile route for player index ' + (index + 1));
     }
-    await page.waitForTimeout(1200);
+    // Let post-auth optional world stages finish so the trace includes the last world mutation.
+    await page.waitForTimeout(7000);
+    await realPlayerStageCaptureQueue;
     const captureName = 'real-player-city-' + String(index + 1).padStart(2, '0') + '.png';
     await page.frameLocator('#game-frame').locator('canvas').screenshot({
       path: 'artifacts/visual-acceptance/' + captureName,
@@ -949,12 +1059,14 @@ if (realPlayerProfiles.length > 0) {
     if (index === 2) {
       const diagnosticVariants = [
         { label: 'saved-time-no-snow', snow: '0' },
-        { label: 'saved-time-heavy-snow', snow: '0.96866185984855' }
+        { label: 'saved-time-heavy-snow', snow: '0.96866185984855' },
+        { label: 'saved-time-no-snow-no-building-shadows', snow: '0', disableBuildingShadows: true }
       ];
       for (const variant of diagnosticVariants) {
         const diagnosticUrl = new URL(cityUrl);
         diagnosticUrl.searchParams.set('mshin_time', '15.2200556966596');
         diagnosticUrl.searchParams.set('mshin_snow_cover', variant.snow);
+        if (variant.disableBuildingShadows) diagnosticUrl.searchParams.set('mshin_audit_disable_building_shadows', '1');
         await reloadGameFrameWithRealPlayerAuth(diagnosticUrl.toString());
         await page.waitForTimeout(1000);
         const diagnosticPixels = await gameFrame.evaluate(frame => {
@@ -1032,16 +1144,80 @@ if (realPlayerProfiles.length > 0) {
         }));
       }
     }
+    if (index === 0) {
+      const diagnosticVariants = [
+        { label: 'skip_land_restore_rebuild', query: { mshin_audit_skip_land_restore_rebuild: '1' } },
+        { label: 'skip_road_restore', query: { mshin_audit_skip_road_restore: '1' } },
+        { label: 'skip_building_restore', query: { mshin_audit_skip_building_restore: '1' } },
+        { label: 'force_full_3d_scale', query: { mshin_audit_force_full_3d_scale: '1' } },
+        { label: 'saved_snow_disabled', query: { mshin_snow_cover: '0' } },
+        { label: 'saved_snow_restored', query: { mshin_snow_cover: '0.96866185984855' } },
+        { label: 'simple_building_materials', query: { mshin_audit_simple_building_materials: '1' } },
+        { label: 'building_shadows_disabled', disableBuildingShadows: true, query: { mshin_audit_disable_building_shadows: '1' } },
+        { label: 'procedural_buildings_only', query: { mshin_audit_procedural_buildings_only: '1' } },
+        ...Array.from({ length: 8 }, (_, index) => ({
+          label: 'skip_building_' + index,
+          query: { mshin_audit_skip_building_index: String(index) }
+        }))
+      ];
+      for (const variant of diagnosticVariants) {
+        await realPlayerStageCaptureQueue;
+        activeRealPlayerProfileReady = false;
+        activeRealPlayerTraceDone = true;
+        const variantUrl = new URL(cityUrl);
+        for (const [key, value] of Object.entries(variant.query)) variantUrl.searchParams.set(key, value);
+        await reloadGameFrameWithRealPlayerAuth(variantUrl.toString());
+        await page.waitForTimeout(7000);
+        const variantCaptureName = 'real-player-city-' + variant.label + '.png';
+        await page.frameLocator('#game-frame').locator('canvas').screenshot({
+          path: 'artifacts/visual-acceptance/' + variantCaptureName,
+          timeout: 90000
+        });
+        const variantPixels = await gameFrame.evaluate(frame => {
+          const canvas = frame.contentDocument?.querySelector('canvas');
+          if (!canvas) throw new Error('Diagnostic variant WebGL canvas is missing.');
+          const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+          if (!gl) throw new Error('Diagnostic variant WebGL context is unavailable.');
+          gl.finish();
+          const rgba = new Uint8Array(canvas.width * canvas.height * 4);
+          gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+          let total = 0, black = 0, samples = 0;
+          for (let y = Math.floor(canvas.height * 0.05); y < canvas.height * 0.52; y += 3) {
+            for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
+              const offset = (y * canvas.width + x) * 4;
+              const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
+              total += value;
+              if (value < 9) black++;
+              samples++;
+            }
+          }
+          return { world_mean_luminance: total / Math.max(1, samples), world_near_black_ratio: black / Math.max(1, samples) };
+        });
+        realPlayerStageScreenshots.push({ user_id: Number(activeRealPlayerProfile.user_id), stage: 'variant_' + variant.label, screenshot: variantCaptureName });
+        console.log('[RealPlayerCityVariantAudit] ' + JSON.stringify({
+          user_id: Number(activeRealPlayerProfile.user_id),
+          variant: variant.label,
+          pixels: variantPixels,
+          screenshot: variantCaptureName
+        }));
+      }
+    }
     realPlayerCityAcceptance.push(result);
     console.log('[RealPlayerCityWebGLAudit] ' + JSON.stringify(result));
     if (!passed) realPlayerCityFailures.push(result);
   }
+  await realPlayerStageCaptureQueue;
   activeRealPlayerProfile = null;
+  activeRealPlayerProfileReady = false;
   await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
     build: process.env.GITHUB_SHA,
     mode: 'private read-only real-player WebGL city audit',
     viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
     realPlayerCityAcceptance,
+    realPlayerStageDiagnostics,
+    realPlayerStageScreenshots,
+    realPlayerConsoleDiagnostics,
+    realPlayerStageCaptureError,
     failures: realPlayerCityFailures,
     note: 'Each private player profile was authenticated through mocked Cloudflare/API routes, restored in a fresh WebGL session, and captured without writing to the private player-data repository. Missing city names were filled only in the in-memory test response.'
   }, null, 2));
