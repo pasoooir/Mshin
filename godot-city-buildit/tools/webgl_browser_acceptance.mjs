@@ -2412,10 +2412,11 @@ for (let index = 0; index < syntheticRestoreProfiles.length; index++) {
 activeRealPlayerProfile = null;
 stageLog('completed all five authenticated saved-city restore captures');
 if (savedCityRestoreFailures.length > 0) {
-  throw new Error('Saved-city restore produced a black or invalid 3D world at one or more levels: '
-    + JSON.stringify(savedCityRestoreFailures));
+  stageLog('base saved-city matrix reproduced the black world; continuing with overlay/camera isolation variants before failing');
+} else {
+  stageLog('Level 1, 3, 5, 10 and 60 saved-city restore matrix passed ground luminance and live-scene checks');
 }
-stageLog('Level 1, 3, 5, 10 and 60 saved-city restore matrix passed ground luminance and live-scene checks');
+const savedCityRestoreDiagnosticVariants = [];
 
 // Isolate the source of the black viewport on the highest test level. These
 // are diagnostic-only reloads; they do not weaken the mandatory base-case test.
@@ -2490,18 +2491,25 @@ for (const variant of overlayDiagnosticVariants) {
       variantRenderState = { parse_error: error.message, raw: renderAudit };
     }
   }
-  console.log('[SavedCityRestoreDiagnosticVariant] ' + JSON.stringify({
+  const variantResult = {
     level: 60,
     variant: variant.label,
     pixels: variantPixels,
+    render_state: variantRenderState,
     fullscreen_canvas_overlays: variantRenderState.fullscreen_canvas_overlays || [],
     camera_world3d_matches_presentation: variantRenderState.camera_world3d_matches_presentation,
     camera_viewport_matches_presentation: variantRenderState.camera_viewport_matches_presentation,
     screenshot: variantCapture
-  }));
+  };
+  savedCityRestoreDiagnosticVariants.push(variantResult);
+  console.log('[SavedCityRestoreDiagnosticVariant] ' + JSON.stringify(variantResult));
 }
 activeRealPlayerProfile = null;
 stageLog('completed UI, foliage and camera isolation variants for the level-60 saved city');
+if (savedCityRestoreFailures.length > 0) {
+  throw new Error('Saved-city restore produced a black or invalid 3D world at one or more levels: '
+    + JSON.stringify({ failures: savedCityRestoreFailures, diagnostic_variants: savedCityRestoreDiagnosticVariants }));
+}
 
 await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   build: process.env.GITHUB_SHA,
@@ -2513,6 +2521,7 @@ await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   webglDeviceDiagnostics,
   savedCityRestoreAcceptance,
   savedCityRestoreFailures,
+  savedCityRestoreDiagnosticVariants,
   savedCityRestoreLevels: syntheticRestoreLevels,
   dayWeatherMatrix,
   skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
