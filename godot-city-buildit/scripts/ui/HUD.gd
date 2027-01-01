@@ -1,7 +1,6 @@
 extends CanvasLayer
 
 const Icons = preload("res://scripts/ui/Icons.gd")
-const LevelUpEffectScript = preload("res://scripts/ui/LevelUpEffect.gd")
 const LandExpansionPanelScript = preload("res://scripts/ui/LandExpansionPanel.gd")
 const CurrencyPanelsScript = preload("res://scripts/ui/CurrencyPanels.gd")
 const BuildingNotificationLayerScript = preload("res://scripts/ui/BuildingNotificationLayer.gd")
@@ -143,11 +142,6 @@ var _last_simcash_value := -1
 var _ui_scale := 1.0
 var _weather_button: Button
 var _weather_panel: PanelContainer
-var _level_up_queue: Array[Dictionary] = []
-var _level_up_effect = null
-var _level_up_camera: Camera3D
-var _level_up_camera_origin: Vector3 = Vector3.ZERO
-var _level_up_shake_elapsed := 0.0
 var _production_timer_labels: Array[Label] = []
 var _production_progress_bars: Array[ProgressBar] = []
 var _production_building: Building = null
@@ -308,7 +302,6 @@ func _ready() -> void:
 	HappinessManager.immigration_advice.connect(_on_immigration_advice)
 	HappinessManager.happiness_recalculated.connect(_on_city_happiness_recalculated)
 	GameManager.xp_changed.connect(_on_xp_changed)
-	GameManager.level_up_rewarded.connect(_on_level_up_rewarded)
 	EconomyManager.simoleons_changed.connect(_on_simoleons_changed)
 	EconomyManager.sim_cash_changed.connect(_on_sim_cash_changed)
 	EconomyManager.keys_changed.connect(_on_keys_changed)
@@ -2458,36 +2451,6 @@ func _on_xp_changed(xp: int, needed: int) -> void:
 		level_badge_visual.set_progress(float(clampi(xp, 0, safe_needed)) / float(safe_needed))
 	_refresh_xp_info_panel()
 
-func _on_level_up_rewarded(new_level: int, reward: int, keys: int) -> void:
-	# level_changed updates the badge; reward signal is the single celebration trigger.
-	# Queue multiple level-ups from one XP grant so every reward is celebrated exactly once.
-	_level_up_queue.append({
-		"level": new_level,
-		"simoleons": reward,
-		"keys": keys
-	})
-	_start_next_level_up_effect()
-
-func _start_next_level_up_effect() -> void:
-	if is_instance_valid(_level_up_effect) or _level_up_queue.is_empty():
-		return
-
-	var reward: Dictionary = _level_up_queue.pop_front()
-	_level_up_effect = LevelUpEffectScript.new()
-	_level_up_effect.name = "LevelUpCelebration"
-	add_child(_level_up_effect)
-	_level_up_effect.finished.connect(_on_level_up_effect_finished)
-	_level_up_effect.play(
-		int(reward["level"]),
-		int(reward["simoleons"]),
-		int(reward["keys"])
-	)
-
-	_level_up_camera = get_viewport().get_camera_3d()
-	if is_instance_valid(_level_up_camera):
-		_level_up_camera_origin = _level_up_camera.position
-		_level_up_shake_elapsed = 0.0
-
 func _process(delta: float) -> void:
 	_sync_city_registration_keyboard_layout(delta)
 	_sync_status_feedback_visibility()
@@ -2503,19 +2466,6 @@ func _process(delta: float) -> void:
 		_update_production_orbit_projection()
 	_update_residential_orbit_projection()
 	_update_residential_material_carousel(delta)
-
-	if not is_instance_valid(_level_up_effect) or not is_instance_valid(_level_up_camera):
-		return
-
-	# Tiny damped local offset; restore the exact camera position when the overlay ends.
-	_level_up_shake_elapsed += delta
-	var envelope := exp(-_level_up_shake_elapsed * 2.0)
-	var shake := Vector3(
-		sin(_level_up_shake_elapsed * 61.0) * 0.12,
-		cos(_level_up_shake_elapsed * 47.0) * 0.08,
-		0.0
-	) * envelope
-	_level_up_camera.position = _level_up_camera_origin + shake
 
 
 func _sync_city_registration_keyboard_layout(delta: float) -> void:
@@ -2607,15 +2557,6 @@ func _on_building_notification_collected(building_id: String, item_id: String, c
 		status_label.text = "No ready %s remains at this building." % item_name
 	if is_instance_valid(_building_notification_layer):
 		_building_notification_layer.refresh_now()
-
-func _on_level_up_effect_finished() -> void:
-	if is_instance_valid(_level_up_camera):
-		_level_up_camera.position = _level_up_camera_origin
-	_level_up_camera = null
-	if is_instance_valid(_level_up_effect):
-		_level_up_effect.queue_free()
-	_level_up_effect = null
-	_start_next_level_up_effect()
 
 func _on_simoleons_changed(_amount: int) -> void:
 	if simoleons_label: simoleons_label.text = EconomyManager.get_formatted_simoleons()
