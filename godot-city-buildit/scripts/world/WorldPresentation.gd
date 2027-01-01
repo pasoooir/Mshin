@@ -112,6 +112,7 @@ func _ready() -> void:
 	# Critical world only: terrain, water/coastline, buildable grid and environment.
 	StartupProfiler.begin_stage("world.environment")
 	_build_environment()
+	_apply_region_climate_to_environment()
 	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.environment")
 	await _yield_startup_frame("environment")
@@ -415,14 +416,24 @@ func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Env
 	environment.fog_light_color = sky_material.sky_horizon_color.darkened(0.10)
 
 func _on_region_changed(_region_id: String) -> void:
+	# SaveManager restores the active region before the world bootstrap reaches
+	# its geometry-ready boundary. Rebuilding NaturalTerrain in that window can
+	# free the only visible ground mesh while WebGL is revealing the city.
+	# Apply the region's climate immediately, but keep the stable terrain mesh.
+	if SaveManager.is_loading:
+		_apply_region_climate_to_environment()
+		return
 	refresh_region_appearance()
 
-func refresh_region_appearance() -> void:
+func _apply_region_climate_to_environment() -> void:
 	var world_environment := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if is_instance_valid(world_environment) and world_environment.environment != null and world_environment.environment.sky != null:
 		var sky_material := world_environment.environment.sky.sky_material as ProceduralSkyMaterial
 		if is_instance_valid(sky_material):
 			_apply_region_climate(sky_material, world_environment.environment)
+
+func refresh_region_appearance() -> void:
+	_apply_region_climate_to_environment()
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
