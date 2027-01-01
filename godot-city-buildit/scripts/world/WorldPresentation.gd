@@ -612,7 +612,7 @@ func _collect_fullscreen_canvas_overlays(viewport_size: Vector2) -> Array:
 		var covers_viewport := rect.size.x >= viewport_size.x * 0.78 and rect.size.y >= viewport_size.y * 0.78
 		var lower_name := control.name.to_lower()
 		var suspicious_name := lower_name.contains("overlay") or lower_name.contains("shade") or lower_name.contains("fade") or lower_name.contains("black") or lower_name.contains("loading") or lower_name.contains("modal") or lower_name.contains("transition")
-		if not covers_viewport and not suspicious_name and not control is ColorRect:
+		if not covers_viewport and not suspicious_name:
 			continue
 		var canvas_layer := -1
 		var ancestor: Node = control
