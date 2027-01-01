@@ -79,6 +79,8 @@ func _ready() -> void:
 		return
 	RegionManager.region_changed.connect(_on_region_changed)
 	LandExpansionManager.land_changed.connect(_on_land_expansion_changed)
+	if SaveManager.has_signal("load_completed") and not SaveManager.load_completed.is_connected(_on_saved_city_load_completed):
+		SaveManager.load_completed.connect(_on_saved_city_load_completed)
 	BuildManager.placement_mode_changed.connect(_refresh_build_grid_visibility)
 	_road_system_cache = get_parent().get_node_or_null("RoadSystem")
 	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
@@ -389,6 +391,13 @@ func refresh_region_appearance() -> void:
 		var sky_material := world_environment.environment.sky.sky_material as ProceduralSkyMaterial
 		if is_instance_valid(sky_material):
 			_apply_region_climate(sky_material, world_environment.environment)
+	# A region can be restored while _ready() is yielded before terrain creation.
+	# The initial builder will consume the restored region; rebuilding here races
+	# that builder and can leave overlapping or incomplete WebGL ground meshes.
+	if not is_world_geometry_ready:
+		if OS.has_feature("web"):
+			print("[WorldPresentationAudit] region_refresh_deferred_to_initial_world_build=true region=%s" % RegionManager.active_region_id)
+		return
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
@@ -403,17 +412,40 @@ func _on_land_expansion_changed() -> void:
 	# Headless UI/gameplay tests intentionally use marker-only world nodes.
 	if DisplayServer.get_name() == "headless":
 		return
-	# A saved profile emits land_changed while its world is only partially restored.
-	# Rebuilding the full terrain mesh at this point replaces the already-rendered
-	# ground during the authenticated reveal and can leave the WebGL viewport black.
-	# Keep the stable terrain mesh and refresh only ownership-dependent grid overlays;
-	# normal player-initiated expansion still takes the full rebuild path below.
+	# SaveManager may emit land_changed while _ready() is between environment,
+	# terrain and grid phases. Defer all scene mutation; the initial builder
+	# reads the already-restored ownership state and creates each mesh once.
+	if not is_world_geometry_ready:
+		if OS.has_feature("web"):
+			print("[WorldPresentationAudit] land_change_deferred_to_initial_world_build=true level=%d owned_tiles=%d" % [
+				GameManager.level,
+				LandExpansionManager.get_owned_tile_count()
+			])
+			print("[WorldPresentationAudit] saved_restore_skip_terrain_rebuild=true level=%d owned_tiles=%d terrain_instance_id=0 ownership_grid_refreshed=false initial_geometry_deferred=true" % [
+				GameManager.level,
+				LandExpansionManager.get_owned_tile_count()
+			])
+		return
+	# A later authenticated restore changes parcel ownership, not the continuous
+	# ground mesh. Refresh only the ownership-dependent grid overlays.
 	if SaveManager.is_loading:
-		for node_name in ["BuildablePlotGrid", "RoadPlacementGrid"]:
-			var old_grid := get_node_or_null(node_name)
-			if is_instance_valid(old_grid):
-				old_grid.free()
-		_build_city_grid()
+		var ownership_grid_exists := is_instance_valid(get_node_or_null("BuildablePlotGrid")) or is_instance_valid(get_node_or_null("RoadPlacementGrid"))
+		if ownership_grid_exists:
+			for node_name in ["BuildablePlotGrid", "RoadPlacementGrid"]:
+				var old_grid := get_node_or_null(node_name)
+				if is_instance_valid(old_grid):
+					old_grid.free()
+			_build_city_grid()
+		if OS.has_feature("web"):
+			var terrain := get_node_or_null("NaturalTerrain") as MeshInstance3D
+			var terrain_instance_id := terrain.get_instance_id() if is_instance_valid(terrain) else 0
+			print("[WorldPresentationAudit] saved_restore_skip_terrain_rebuild=true level=%d owned_tiles=%d terrain_instance_id=%d ownership_grid_refreshed=%s terrain_mesh_valid=%s" % [
+				GameManager.level,
+				LandExpansionManager.get_owned_tile_count(),
+				terrain_instance_id,
+				str(ownership_grid_exists),
+				str(is_instance_valid(terrain) and terrain.mesh != null)
+			])
 		return
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
@@ -427,6 +459,107 @@ func _on_land_expansion_changed() -> void:
 	# The post-restore bootstrap performs the first authoritative foliage build.
 	if _authored_nature_ready and SaveManager.persistence_ready:
 		_rebuild_locked_land_foliage()
+
+
+func _on_saved_city_load_completed(success: bool) -> void:
+	if not success or not OS.has_feature("web"):
+		return
+	var audit_enabled := bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_world_restore_diagnostics') === '1'"))
+	if not audit_enabled:
+		return
+	call_deferred("_log_saved_restore_render_state_delayed")
+
+
+func _log_saved_restore_render_state_delayed() -> void:
+	# Capture the final post-restore frame after optional scenery and the camera
+	# intro have settled, so a black canvas can be attributed to real scene state.
+	await get_tree().create_timer(3.0).timeout
+	if not is_inside_tree():
+		return
+	var terrain := get_node_or_null("NaturalTerrain") as MeshInstance3D
+	var world_environment := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	var environment: Environment = world_environment.environment if is_instance_valid(world_environment) else null
+	var sky_material: ProceduralSkyMaterial
+	if is_instance_valid(environment) and environment.sky != null:
+		sky_material = environment.sky.sky_material as ProceduralSkyMaterial
+	var viewport := get_viewport()
+	var camera := viewport.get_camera_3d()
+	var current_scene := get_tree().current_scene
+	var camera_rig := current_scene.get_node_or_null("CameraRig") if is_instance_valid(current_scene) else null
+	var camera_world: World3D = camera.get_world_3d() if is_instance_valid(camera) else null
+	var camera_environment: Environment = camera.environment if is_instance_valid(camera) else null
+	var camera_attributes: CameraAttributes = camera.attributes if is_instance_valid(camera) else null
+	var terrain_shader := terrain.material_override as ShaderMaterial if is_instance_valid(terrain) else null
+	var overlay_diagnostics := _collect_fullscreen_canvas_overlays(viewport.get_visible_rect().size)
+	var diagnostics := {
+		"level": GameManager.level,
+		"save_loading": SaveManager.is_loading,
+		"geometry_ready": is_world_geometry_ready,
+		"presentation_ready": is_presentation_ready,
+		"presentation_parent_class": get_parent().get_class() if is_instance_valid(get_parent()) else "none",
+		"presentation_parent_path": str(get_parent().get_path()) if is_instance_valid(get_parent()) else "none",
+		"terrain_exists": is_instance_valid(terrain),
+		"terrain_visible": is_instance_valid(terrain) and terrain.visible,
+		"terrain_visible_in_tree": is_instance_valid(terrain) and terrain.is_visible_in_tree(),
+		"terrain_mesh_surfaces": terrain.mesh.get_surface_count() if is_instance_valid(terrain) and terrain.mesh != null else 0,
+		"terrain_aabb": str(terrain.get_aabb()) if is_instance_valid(terrain) and terrain.mesh != null else "none",
+		"terrain_position": str(terrain.global_position) if is_instance_valid(terrain) else "none",
+		"terrain_layers": terrain.layers if is_instance_valid(terrain) else 0,
+		"terrain_material": terrain.material_override.get_class() if is_instance_valid(terrain) and terrain.material_override != null else "none",
+		"camera_exists": is_instance_valid(camera),
+		"camera_current": is_instance_valid(camera) and camera.current,
+		"camera_position": str(camera.global_position) if is_instance_valid(camera) else "none",
+		"camera_rotation": str(camera.global_rotation) if is_instance_valid(camera) else "none",
+		"camera_basis_z": str(camera.global_basis.z) if is_instance_valid(camera) else "none",
+		"camera_cull_mask": camera.cull_mask if is_instance_valid(camera) else 0,
+		"camera_near": camera.near if is_instance_valid(camera) else 0.0,
+		"camera_far": camera.far if is_instance_valid(camera) else 0.0,
+		"camera_target_behind": camera.is_position_behind(Vector3(25.0, 0.0, 0.0)) if is_instance_valid(camera) else true,
+		"camera_viewport_id": camera.get_viewport().get_instance_id() if is_instance_valid(camera) else 0,
+		"presentation_viewport_id": viewport.get_instance_id(),
+		"camera_viewport_matches_presentation": is_instance_valid(camera) and camera.get_viewport() == viewport,
+		"camera_world3d_id": camera_world.get_instance_id() if is_instance_valid(camera_world) else 0,
+		"presentation_world3d_id": get_world_3d().get_instance_id(),
+		"camera_world3d_matches_presentation": is_instance_valid(camera_world) and camera_world == get_world_3d(),
+		"camera_world3d_environment_exists": is_instance_valid(camera_world) and camera_world.environment != null,
+		"camera_environment_override_exists": is_instance_valid(camera_environment),
+		"camera_environment_background_mode": int(camera_environment.background_mode) if is_instance_valid(camera_environment) else -1,
+		"camera_environment_sky_exists": is_instance_valid(camera_environment) and camera_environment.sky != null,
+		"camera_environment_exposure": camera_environment.tonemap_exposure if is_instance_valid(camera_environment) else -1.0,
+		"camera_attributes_exists": is_instance_valid(camera_attributes),
+		"camera_attributes_class": camera_attributes.get_class() if is_instance_valid(camera_attributes) else "none",
+		"camera_attributes_exposure_multiplier": camera_attributes.get("exposure_multiplier") if is_instance_valid(camera_attributes) else null,
+		"camera_rig_position": str(camera_rig.global_position) if is_instance_valid(camera_rig) else "none",
+		"camera_rig_zoom": str(camera_rig.get("current_zoom")) if is_instance_valid(camera_rig) else "none",
+		"camera_rig_focus_target": str(camera_rig.get("focus_target")) if is_instance_valid(camera_rig) else "none",
+		"camera_rig_focus_animating": bool(camera_rig.get("is_focus_animating")) if is_instance_valid(camera_rig) else false,
+		"camera_rig_intro_played": bool(camera_rig.get("_startup_intro_played")) if is_instance_valid(camera_rig) else false,
+		"viewport_size": str(viewport.get_visible_rect().size),
+		"viewport_render_target_update_mode": int(viewport.render_target_update_mode),
+		"viewport_transparent_bg": viewport.transparent_bg,
+		"environment_exists": is_instance_valid(environment),
+		"environment_background_mode": int(environment.background_mode) if is_instance_valid(environment) else -1,
+		"environment_exposure": environment.tonemap_exposure if is_instance_valid(environment) else -1.0,
+		"environment_background_energy": environment.background_energy_multiplier if is_instance_valid(environment) else -1.0,
+		"environment_ambient_energy": environment.ambient_light_energy if is_instance_valid(environment) else -1.0,
+		"environment_fog_enabled": environment.fog_enabled if is_instance_valid(environment) else false,
+		"environment_fog_density": environment.fog_density if is_instance_valid(environment) else -1.0,
+		"environment_sky_exists": is_instance_valid(environment) and environment.sky != null,
+		"sky_material_exists": is_instance_valid(sky_material),
+		"sky_top": str(sky_material.sky_top_color) if is_instance_valid(sky_material) else "none",
+		"sky_horizon": str(sky_material.sky_horizon_color) if is_instance_valid(sky_material) else "none",
+		"sky_ground_bottom": str(sky_material.ground_bottom_color) if is_instance_valid(sky_material) else "none",
+		"sky_energy": sky_material.sky_energy_multiplier if is_instance_valid(sky_material) else -1.0,
+		"sky_ground_energy": sky_material.ground_energy_multiplier if is_instance_valid(sky_material) else -1.0,
+		"terrain_shader_class": terrain_shader.get_class() if is_instance_valid(terrain_shader) else "none",
+		"terrain_shader_snow_coverage": terrain_shader.get_shader_parameter("snow_coverage") if is_instance_valid(terrain_shader) else null,
+		"terrain_shader_wetness": terrain_shader.get_shader_parameter("wetness") if is_instance_valid(terrain_shader) else null,
+		"world3d_environment_exists": get_world_3d().environment != null,
+		"fullscreen_canvas_overlays": overlay_diagnostics,
+		"dense_turf_exists": is_instance_valid(get_node_or_null("Dense3DTurfLayer")),
+		"locked_foliage_exists": is_instance_valid(get_node_or_null("LockedLandFoliage"))
+	}
+	print("[WorldPresentationAudit] saved_restore_render_state=" + JSON.stringify(diagnostics))
 
 
 func build_authored_nature_after_restore() -> void:
@@ -457,6 +590,52 @@ func _try_mark_presentation_ready() -> void:
 	if _optional_world_ready and _authored_nature_ready:
 		_mark_presentation_ready()
 
+
+
+
+func _collect_fullscreen_canvas_overlays(viewport_size: Vector2) -> Array:
+	var overlays: Array = []
+	var scene_root := get_tree().current_scene
+	if not is_instance_valid(scene_root):
+		return overlays
+	var pending: Array[Node] = [scene_root]
+	while not pending.is_empty():
+		var node: Node = pending.pop_back()
+		for child in node.get_children():
+			pending.append(child)
+		if not node is Control:
+			continue
+		var control := node as Control
+		if not control.is_visible_in_tree():
+			continue
+		var rect := control.get_global_rect()
+		var covers_viewport := rect.size.x >= viewport_size.x * 0.78 and rect.size.y >= viewport_size.y * 0.78
+		var lower_name := control.name.to_lower()
+		var suspicious_name := lower_name.contains("overlay") or lower_name.contains("shade") or lower_name.contains("fade") or lower_name.contains("black") or lower_name.contains("loading") or lower_name.contains("modal") or lower_name.contains("transition")
+		if not covers_viewport and not suspicious_name:
+			continue
+		var canvas_layer := -1
+		var ancestor: Node = control
+		while is_instance_valid(ancestor):
+			if ancestor is CanvasLayer:
+				canvas_layer = (ancestor as CanvasLayer).layer
+				break
+			ancestor = ancestor.get_parent()
+		var color_rect := control as ColorRect
+		overlays.append({
+			"path": str(control.get_path()),
+				"name": control.name,
+				"class": control.get_class(),
+				"rect": str(rect),
+				"covers_viewport": covers_viewport,
+				"z_index": control.z_index,
+				"canvas_layer": canvas_layer,
+				"modulate": str(control.modulate),
+				"self_modulate": str(control.self_modulate),
+				"mouse_filter": int(control.mouse_filter),
+				"color": str(color_rect.color) if is_instance_valid(color_rect) else "n/a"
+		})
+	return overlays
 
 
 func _rebuild_dense_3d_turf() -> void:

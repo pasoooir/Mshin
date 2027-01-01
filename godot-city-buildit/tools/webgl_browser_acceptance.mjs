@@ -72,6 +72,60 @@ const buildStage5StressGameState = () => {
     preferences: {}
   };
 };
+const buildLevelRestoreGameState = level => {
+  const roads = new Map();
+  const addRoad = (x, y) => roads.set(x + ':' + y, [x, y, 1]);
+  // 109 connected road cells, rooted at the permanent Gateway tile.
+  addRoad(-23, -1);
+  for (const y of [-2, -7]) {
+    for (let x = -23; x <= 23; x++) addRoad(x, y);
+  }
+  for (let y = -3; y >= -17; y--) addRoad(-23, y);
+  const roadData = Array.from(roads.values());
+  const buildings = Array.from({ length: 8 }, (_, index) => {
+    const x = -17 + index * 3;
+    return {
+      id: 'restore-level-' + level + '-building-' + (index + 1),
+      type: 'residential_1',
+      grid: [x, 0],
+      world_origin: [x * 2, 0],
+      rotation_quarters: 0,
+      stage: 1,
+      status: 'completed',
+      population: 15,
+      is_epic_building: false,
+      epic_tier: 0,
+      production: {}
+    };
+  });
+  const regionSnapshot = { roads: roadData, buildings, epic_projects: {}, land_expansion: {} };
+  const cityName = 'Saved City Level ' + level;
+  return {
+    version: 5,
+    saved_at: '2027-01-01T00:00:00Z',
+    starter_grant_claimed: true,
+    game: { level, experience: 0, population: 120, happiness: 90, city_name: cityName },
+    economy: { simoleons: 100000, golden_keys: 25, sim_cash: 100 },
+    economy_ledger: {},
+    payments: {},
+    storage: {},
+    trade: {},
+    achievements: {},
+    regions: { active_region_id: 'capital', unlocked_regions: ['capital'], region_states: { capital: regionSnapshot } },
+    roads: roadData,
+    buildings,
+    tutorial: {},
+    preferences: {}
+  };
+};
+const syntheticRestoreLevels = [1, 3, 5, 10, 60];
+const syntheticRestoreProfiles = syntheticRestoreLevels.map(level => ({
+  user_id: 910000 + level,
+  revision: 1,
+  city_name: 'Saved City Level ' + level,
+  game_state: buildLevelRestoreGameState(level)
+}));
+
 let browser;
 let context;
 let page;
@@ -873,6 +927,13 @@ if (realPlayerProfiles.length > 0) {
     const cityUrl = new URL('http://127.0.0.1:4173/');
     cityUrl.searchParams.set('real_player_city', '1');
     cityUrl.searchParams.set('player_index', String(index + 1));
+    // Keep saved gameplay data intact but force a deterministic visual state so
+    // terrain visibility is not confused with a legitimate night/snow scene.
+    cityUrl.searchParams.set('mshin_time', '12');
+    cityUrl.searchParams.set('mshin_weather', 'clear');
+    cityUrl.searchParams.set('mshin_snow_cover', '0');
+    cityUrl.searchParams.set('mshin_world_restore_diagnostics', '1');
+    const restoreAuditStart = worldPresentationAuditDiagnostics.length;
     await reloadGameFrameWithRealPlayerAuth(cityUrl.toString());
     if (realPlayerAuthRequestCount <= authRequestsBefore || realPlayerProfileRequestCount <= profileRequestsBefore) {
       throw new Error('The selected real-player profile was not fetched through the authenticated private-profile route for player index ' + (index + 1));
@@ -905,9 +966,10 @@ if (realPlayerProfiles.length > 0) {
       let worldLuminance = 0;
       let worldNearBlack = 0;
       let worldSamples = 0;
-      // readPixels uses a bottom-left origin; invert Y to sample the visible lower world, not the HUD/sky band.
-      for (let y = Math.floor(canvas.height * 0.05); y < canvas.height * 0.52; y += 3) {
-        for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
+      // readPixels uses a bottom-left origin. Sample a stable right-center ground
+      // region, excluding the top HUD, tutorial dialogs and bottom toolbar.
+      for (let y = Math.floor(canvas.height * 0.25); y < canvas.height * 0.70; y += 3) {
+        for (let x = Math.floor(canvas.width * 0.72); x < canvas.width * 0.88; x += 3) {
           const offset = (y * canvas.width + x) * 4;
           const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
           worldLuminance += value;
@@ -926,14 +988,30 @@ if (realPlayerProfiles.length > 0) {
         world_sampled_pixels: worldSamples
       };
     });
+    const renderStateDeadline = Date.now() + 5000;
+    let restoreAudit = worldPresentationAuditDiagnostics.slice(restoreAuditStart)
+      .filter(line => line.includes('saved_restore_skip_terrain_rebuild=true'))
+      .pop() || '';
+    let renderStateAudit = worldPresentationAuditDiagnostics.slice(restoreAuditStart)
+      .filter(line => line.includes('saved_restore_render_state='))
+      .pop() || '';
+    while ((!restoreAudit || !renderStateAudit) && Date.now() < renderStateDeadline) {
+      await page.waitForTimeout(100);
+      const diagnostics = worldPresentationAuditDiagnostics.slice(restoreAuditStart);
+      restoreAudit = diagnostics.filter(line => line.includes('saved_restore_skip_terrain_rebuild=true')).pop() || '';
+      renderStateAudit = diagnostics.filter(line => line.includes('saved_restore_render_state=')).pop() || '';
+    }
+    if (!restoreAudit || !renderStateAudit) {
+      throw new Error('Authenticated saved-city restore did not emit complete terrain/camera diagnostics for player index ' + (index + 1) + ': ' + JSON.stringify(worldPresentationAuditDiagnostics.slice(restoreAuditStart)));
+    }
     const expected = activeRealPlayerProfile.game_state;
     const activeRegion = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital'];
     const roads = activeRegion?.roads || expected.roads || [];
     const buildings = activeRegion?.buildings || expected.buildings || [];
     const passed = pixels.mean_luminance >= 35
       && pixels.near_black_ratio <= 0.30
-      && pixels.world_mean_luminance >= 25
-      && pixels.world_near_black_ratio <= 0.45;
+      && pixels.world_mean_luminance >= 35
+      && pixels.world_near_black_ratio <= 0.15;
     const result = {
       player_index: index + 1,
       profile_revision: Number(activeRealPlayerProfile.revision || 0),
@@ -944,6 +1022,8 @@ if (realPlayerProfiles.length > 0) {
         auth: realPlayerAuthRequestCount - authRequestsBefore,
         profile: realPlayerProfileRequestCount - profileRequestsBefore
       },
+      restore_audit: restoreAudit,
+      render_state_diagnostic: renderStateAudit,
       pixels,
       screenshot: captureName,
       status: passed ? 'passed' : 'failed'
@@ -967,9 +1047,9 @@ if (realPlayerProfiles.length > 0) {
           const rgba = new Uint8Array(canvas.width * canvas.height * 4);
           gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
           let total = 0, black = 0, samples = 0;
-          // readPixels uses a bottom-left origin; invert Y to sample the visible lower world.
-          for (let y = Math.floor(canvas.height * 0.05); y < canvas.height * 0.52; y += 3) {
-            for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
+          // Sample the same unobstructed right-center ground region as the main audit.
+          for (let y = Math.floor(canvas.height * 0.25); y < canvas.height * 0.70; y += 3) {
+            for (let x = Math.floor(canvas.width * 0.72); x < canvas.width * 0.88; x += 3) {
               const offset = (y * canvas.width + x) * 4;
               const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
               total += value;
@@ -1017,9 +1097,9 @@ if (realPlayerProfiles.length > 0) {
           const rgba = new Uint8Array(canvas.width * canvas.height * 4);
           gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
           let total = 0, black = 0, samples = 0;
-          // readPixels uses a bottom-left origin; invert Y to sample the visible lower world.
-          for (let y = Math.floor(canvas.height * 0.05); y < canvas.height * 0.52; y += 3) {
-            for (let x = Math.floor(canvas.width * 0.30); x < canvas.width * 0.95; x += 3) {
+          // Sample the same unobstructed right-center ground region as the main audit.
+          for (let y = Math.floor(canvas.height * 0.25); y < canvas.height * 0.70; y += 3) {
+            for (let x = Math.floor(canvas.width * 0.72); x < canvas.width * 0.88; x += 3) {
               const offset = (y * canvas.width + x) * 4;
               const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
               total += value;
@@ -2207,73 +2287,228 @@ if (foliageChangedPixels < 8) {
 }
 stageLog('locked-land foliage cluster and three wind-sway frames verified');
 
-const realPlayerCityAcceptance = [];
-if (realPlayerProfiles.length > 0) {
-  stageLog('beginning one-by-one private real-player WebGL city restores');
-  for (let index = 0; index < realPlayerProfiles.length; index++) {
-    activeRealPlayerProfile = realPlayerProfiles[index];
-    const authRequestsBefore = realPlayerAuthRequestCount;
-    const profileRequestsBefore = realPlayerProfileRequestCount;
-    const currentGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
-    const cityUrl = clearCameraAcceptanceFlags(currentGameUrl);
-    cityUrl.searchParams.set('real_player_city', '1');
-    cityUrl.searchParams.set('player_index', String(index + 1));
-    await reloadGameFrameWithRealPlayerAuth(cityUrl.toString());
-    if (realPlayerAuthRequestCount <= authRequestsBefore || realPlayerProfileRequestCount <= profileRequestsBefore) {
-      throw new Error('The selected real-player profile was not fetched through the authenticated private-profile route for player index ' + (index + 1));
-    }
-    await page.waitForTimeout(1200);
-    const captureName = 'real-player-city-' + String(index + 1).padStart(2, '0') + '.png';
-    await page.frameLocator('#game-frame').locator('canvas').screenshot({
-      path: 'artifacts/visual-acceptance/' + captureName,
-      timeout: 90000
-    });
-    const pixels = await gameFrame.evaluate(frame => {
-      const canvas = frame.contentDocument?.querySelector('canvas');
-      if (!canvas) throw new Error('Real-player city WebGL canvas is missing.');
-      const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-      if (!gl) throw new Error('Real-player city WebGL context is unavailable.');
-      const rgba = new Uint8Array(canvas.width * canvas.height * 4);
-      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
-      let luminance = 0;
-      let nearBlack = 0;
-      let samples = 0;
-      for (let y = Math.floor(canvas.height * 0.06); y < canvas.height * 0.94; y += 3) {
-        for (let x = Math.floor(canvas.width * 0.06); x < canvas.width * 0.94; x += 3) {
-          const offset = (y * canvas.width + x) * 4;
-          const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
-          luminance += value;
-          if (value < 9) nearBlack++;
-          samples++;
-        }
-      }
-      return {
-        canvas_width: canvas.width,
-        canvas_height: canvas.height,
-        mean_luminance: luminance / Math.max(1, samples),
-        near_black_ratio: nearBlack / Math.max(1, samples),
-        sampled_pixels: samples
-      };
-    });
-    const expected = activeRealPlayerProfile.game_state;
-    const roads = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital']?.roads || expected.roads || [];
-    const buildings = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital']?.buildings || expected.buildings || [];
-    const passed = pixels.mean_luminance >= 7 && pixels.near_black_ratio <= 0.72;
-    const result = {
-      player_index: index + 1,
-      game_level: Number(expected.game?.level || 1),
-      expected_roads: roads.length,
-      expected_buildings: buildings.length,
-      pixels,
-      screenshot: captureName,
-      status: passed ? 'passed' : 'failed'
-    };
-    realPlayerCityAcceptance.push(result);
-    console.log('[RealPlayerCityWebGLAudit] ' + JSON.stringify(result));
-    if (!passed) throw new Error('Real-player WebGL city rendered effectively black for player index ' + (index + 1) + ': ' + JSON.stringify(pixels));
+const savedCityRestoreAcceptance = [];
+const savedCityRestoreFailures = [];
+stageLog('beginning deterministic authenticated saved-city restore matrix for levels ' + syntheticRestoreLevels.join(', '));
+for (let index = 0; index < syntheticRestoreProfiles.length; index++) {
+  const profile = syntheticRestoreProfiles[index];
+  activeRealPlayerProfile = profile;
+  const authRequestsBefore = realPlayerAuthRequestCount;
+  const profileRequestsBefore = realPlayerProfileRequestCount;
+  const cityUrl = new URL('http://127.0.0.1:4173/');
+  for (const key of [
+    'real_player_city', 'player_index', 'mshin_time', 'mshin_weather', 'mshin_snow_cover',
+    'mshin_world_restore_diagnostics', 'highway_acceptance', 'foliage_acceptance', 'foliage_zoom',
+    'mshin_audit_disable_dense_turf', 'mshin_audit_disable_locked_foliage', 'mshin_sky_acceptance',
+    'stage5_stress_profile'
+  ]) cityUrl.searchParams.delete(key);
+  cityUrl.searchParams.set('real_player_city', '1');
+  cityUrl.searchParams.set('player_index', String(index + 1));
+  cityUrl.searchParams.set('mshin_time', '12');
+  cityUrl.searchParams.set('mshin_weather', 'clear');
+  cityUrl.searchParams.set('mshin_snow_cover', '0');
+  cityUrl.searchParams.set('mshin_world_restore_diagnostics', '1');
+  const restoreAuditStart = worldPresentationAuditDiagnostics.length;
+  await reloadGameFrameWithRealPlayerAuth(cityUrl.toString());
+  if (realPlayerAuthRequestCount <= authRequestsBefore || realPlayerProfileRequestCount <= profileRequestsBefore) {
+    throw new Error('Synthetic saved-city profile was not fetched through the authenticated profile route for level ' + syntheticRestoreLevels[index]);
   }
-  activeRealPlayerProfile = null;
-  stageLog('all ' + realPlayerCityAcceptance.length + ' private real-player cities rendered without a black viewport');
+  await page.waitForTimeout(1200);
+  const level = syntheticRestoreLevels[index];
+  const captureName = 'saved-city-restore-level-' + String(level).padStart(2, '0') + '.png';
+  await capture('artifacts/visual-acceptance/' + captureName);
+  const pixels = await gameFrame.evaluate(frame => {
+    const canvas = frame.contentDocument?.querySelector('canvas');
+    if (!canvas) throw new Error('Saved-city restore WebGL canvas is missing.');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (!gl) throw new Error('Saved-city restore WebGL context is unavailable.');
+    gl.finish();
+    const rgba = new Uint8Array(canvas.width * canvas.height * 4);
+    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    let luminance = 0;
+    let nearBlack = 0;
+    let samples = 0;
+    // readPixels has a bottom-left origin. This maps to the right-center world
+    // and excludes top HUD, tutorial dialogs, level-up cards and bottom toolbar.
+    for (let y = Math.floor(canvas.height * 0.25); y < canvas.height * 0.70; y += 3) {
+      for (let x = Math.floor(canvas.width * 0.72); x < canvas.width * 0.88; x += 3) {
+        const offset = (y * canvas.width + x) * 4;
+        const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
+        luminance += value;
+        if (value < 9) nearBlack++;
+        samples++;
+      }
+    }
+    return {
+      canvas_width: canvas.width,
+      canvas_height: canvas.height,
+      world_mean_luminance: luminance / Math.max(1, samples),
+      world_near_black_ratio: nearBlack / Math.max(1, samples),
+      world_sampled_pixels: samples
+    };
+  });
+  const renderStateDeadline = Date.now() + 5000;
+  let restoreAudit = worldPresentationAuditDiagnostics.slice(restoreAuditStart)
+    .filter(line => line.includes('saved_restore_skip_terrain_rebuild=true'))
+    .pop() || '';
+  let renderStateAudit = worldPresentationAuditDiagnostics.slice(restoreAuditStart)
+    .filter(line => line.includes('saved_restore_render_state='))
+    .pop() || '';
+  while ((!restoreAudit || !renderStateAudit) && Date.now() < renderStateDeadline) {
+    await page.waitForTimeout(100);
+    const diagnostics = worldPresentationAuditDiagnostics.slice(restoreAuditStart);
+    restoreAudit = diagnostics.filter(line => line.includes('saved_restore_skip_terrain_rebuild=true')).pop() || '';
+    renderStateAudit = diagnostics.filter(line => line.includes('saved_restore_render_state=')).pop() || '';
+  }
+  if (!restoreAudit || !renderStateAudit) {
+    throw new Error('Saved-city restore did not emit complete terrain/camera diagnostics for level ' + level + ': '
+      + JSON.stringify(worldPresentationAuditDiagnostics.slice(restoreAuditStart)));
+  }
+  const marker = 'saved_restore_render_state=';
+  const jsonStart = renderStateAudit.indexOf(marker) + marker.length;
+  let renderState = {};
+  try {
+    renderState = JSON.parse(renderStateAudit.slice(jsonStart));
+  } catch (error) {
+    renderState = { parse_error: error.message, raw: renderStateAudit };
+  }
+  const expected = profile.game_state;
+  const activeRegion = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital'];
+  const roads = activeRegion?.roads || expected.roads || [];
+  const buildings = activeRegion?.buildings || expected.buildings || [];
+  const sceneStatePassed = renderState.terrain_exists === true
+    && renderState.terrain_visible === true
+    && renderState.terrain_visible_in_tree === true
+    && Number(renderState.terrain_mesh_surfaces) > 0
+    && renderState.camera_exists === true
+    && renderState.camera_current === true
+    && Number(renderState.camera_cull_mask) > 0
+    && renderState.camera_viewport_matches_presentation === true
+    && renderState.camera_world3d_matches_presentation === true
+    && renderState.camera_world3d_environment_exists === true
+    && renderState.environment_exists === true
+    && renderState.environment_sky_exists === true
+    && renderState.world3d_environment_exists === true;
+  const pixelsPassed = pixels.world_mean_luminance >= 35 && pixels.world_near_black_ratio <= 0.15;
+  const passed = pixelsPassed && sceneStatePassed;
+  const result = {
+    level,
+    synthetic_player_id: profile.user_id,
+    expected_roads: roads.length,
+    expected_buildings: buildings.length,
+    terrain_rebuild_skipped: restoreAudit.includes('saved_restore_skip_terrain_rebuild=true'),
+    restore_audit: restoreAudit,
+    render_state: renderState,
+    fullscreen_canvas_overlays: renderState.fullscreen_canvas_overlays || [],
+    pixels,
+    screenshot: captureName,
+    scene_state_passed: sceneStatePassed,
+    status: passed ? 'passed' : 'failed'
+  };
+  savedCityRestoreAcceptance.push(result);
+  console.log('[SavedCityRestoreWebGLAudit] ' + JSON.stringify(result));
+  if (!passed) savedCityRestoreFailures.push(result);
+}
+activeRealPlayerProfile = null;
+stageLog('completed all five authenticated saved-city restore captures');
+if (savedCityRestoreFailures.length > 0) {
+  stageLog('base saved-city matrix reproduced the black world; continuing with overlay/camera isolation variants before failing');
+} else {
+  stageLog('Level 1, 3, 5, 10 and 60 saved-city restore matrix passed ground luminance and live-scene checks');
+}
+const savedCityRestoreDiagnosticVariants = [];
+
+// Isolate the source of the black viewport on the highest test level. These
+// are diagnostic-only reloads; they do not weaken the mandatory base-case test.
+const diagnosticProfile = syntheticRestoreProfiles[syntheticRestoreProfiles.length - 1];
+const overlayDiagnosticVariants = [
+  { label: 'service-alerts-hidden', query: { mshin_audit_hide_service_alerts: '1' } },
+  { label: 'citizen-feedback-hidden', query: { mshin_audit_hide_citizen_feedback: '1' } },
+  { label: 'both-overlays-hidden', query: {
+    mshin_audit_hide_service_alerts: '1',
+    mshin_audit_hide_citizen_feedback: '1'
+  } },
+  { label: 'tutorial-hidden', query: { mshin_audit_hide_tutorial: '1' } },
+  { label: 'all-ui-hidden', query: { mshin_audit_hide_all_ui: '1' } },
+  { label: 'dense-3d-turf-disabled', query: { mshin_audit_disable_dense_turf: '1' } },
+  { label: 'locked-land-foliage-disabled', query: { mshin_audit_disable_locked_foliage: '1' } },
+  { label: 'both-natural-multimeshes-disabled', query: {
+    mshin_audit_disable_dense_turf: '1',
+    mshin_audit_disable_locked_foliage: '1'
+  } }
+];
+for (const variant of overlayDiagnosticVariants) {
+  activeRealPlayerProfile = diagnosticProfile;
+  const variantUrl = new URL('http://127.0.0.1:4173/');
+  variantUrl.searchParams.set('real_player_city', '1');
+  variantUrl.searchParams.set('player_index', 'diagnostic-level-60');
+  variantUrl.searchParams.set('mshin_time', '12');
+  variantUrl.searchParams.set('mshin_weather', 'clear');
+  variantUrl.searchParams.set('mshin_snow_cover', '0');
+  variantUrl.searchParams.set('mshin_world_restore_diagnostics', '1');
+  for (const [key, value] of Object.entries(variant.query)) variantUrl.searchParams.set(key, value);
+  const diagnosticStart = worldPresentationAuditDiagnostics.length;
+  await reloadGameFrameWithRealPlayerAuth(variantUrl.toString());
+  await page.waitForTimeout(1200);
+  const variantPixels = await gameFrame.evaluate(frame => {
+    const canvas = frame.contentDocument?.querySelector('canvas');
+    if (!canvas) throw new Error('Saved-city overlay diagnostic canvas is missing.');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (!gl) throw new Error('Saved-city overlay diagnostic WebGL context is unavailable.');
+    gl.finish();
+    const rgba = new Uint8Array(canvas.width * canvas.height * 4);
+    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    let total = 0, black = 0, samples = 0;
+    for (let y = Math.floor(canvas.height * 0.25); y < canvas.height * 0.70; y += 3) {
+      for (let x = Math.floor(canvas.width * 0.72); x < canvas.width * 0.88; x += 3) {
+        const offset = (y * canvas.width + x) * 4;
+        const value = 0.2126 * rgba[offset] + 0.7152 * rgba[offset + 1] + 0.0722 * rgba[offset + 2];
+        total += value;
+        if (value < 9) black++;
+        samples++;
+      }
+    }
+    return {
+      world_mean_luminance: total / Math.max(1, samples),
+      world_near_black_ratio: black / Math.max(1, samples)
+    };
+  });
+  const variantCapture = 'saved-city-restore-level-60-' + variant.label + '.png';
+  await capture('artifacts/visual-acceptance/' + variantCapture);
+  const deadline = Date.now() + 5000;
+  let renderAudit = '';
+  while (!renderAudit && Date.now() < deadline) {
+    renderAudit = worldPresentationAuditDiagnostics.slice(diagnosticStart)
+      .filter(line => line.includes('saved_restore_render_state=')).pop() || '';
+    if (!renderAudit) await page.waitForTimeout(100);
+  }
+  let variantRenderState = {};
+  if (renderAudit) {
+    const marker = 'saved_restore_render_state=';
+    try {
+      variantRenderState = JSON.parse(renderAudit.slice(renderAudit.indexOf(marker) + marker.length));
+    } catch (error) {
+      variantRenderState = { parse_error: error.message, raw: renderAudit };
+    }
+  }
+  const variantResult = {
+    level: 60,
+    variant: variant.label,
+    pixels: variantPixels,
+    render_state: variantRenderState,
+    fullscreen_canvas_overlays: variantRenderState.fullscreen_canvas_overlays || [],
+    camera_world3d_matches_presentation: variantRenderState.camera_world3d_matches_presentation,
+    camera_viewport_matches_presentation: variantRenderState.camera_viewport_matches_presentation,
+    screenshot: variantCapture
+  };
+  savedCityRestoreDiagnosticVariants.push(variantResult);
+  console.log('[SavedCityRestoreDiagnosticVariant] ' + JSON.stringify(variantResult));
+}
+activeRealPlayerProfile = null;
+stageLog('completed UI, foliage and camera isolation variants for the level-60 saved city');
+if (savedCityRestoreFailures.length > 0) {
+  throw new Error('Saved-city restore produced a black or invalid 3D world at one or more levels: '
+    + JSON.stringify({ failures: savedCityRestoreFailures, diagnostic_variants: savedCityRestoreDiagnosticVariants }));
 }
 
 await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
@@ -2284,6 +2519,10 @@ await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   interactions: ['mobile landscape Godot WebGL Compatibility launch', 'real building placement ghost on a validated plot', 'one-finger building drag with valid, moving and invalid footprint captures', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'right-side menu geometry and vertical scrolling contract verified by Godot visual presentation smoke tests', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle', 'north/south tunnel portal close-ups and live vehicle entry into north bore', 'locked-land foliage captures at normal, medium and close gameplay zoom plus three live vertex-wind frames'],
   rightMenuLayout: { verification: 'Godot visual_presentation_smoke.gd; bounded above bottom dock with vertical scrolling' },
   webglDeviceDiagnostics,
+  savedCityRestoreAcceptance,
+  savedCityRestoreFailures,
+  savedCityRestoreDiagnosticVariants,
+  savedCityRestoreLevels: syntheticRestoreLevels,
   dayWeatherMatrix,
   skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
   skyVisualMetrics,

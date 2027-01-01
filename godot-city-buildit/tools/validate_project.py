@@ -2500,6 +2500,47 @@ for contract in [
 ]:
     if contract not in build_manager and contract not in save_manager_source and contract not in world_source:
         errors.append(f"Land ownership persistence/visual contract is missing: {contract}")
+land_restore_start = world_source.find("func _on_land_expansion_changed() -> void:")
+land_restore_end = world_source.find("\n\nfunc ", land_restore_start + 1) if land_restore_start >= 0 else -1
+if land_restore_start < 0 or land_restore_end < 0:
+    errors.append("WorldPresentation must define the saved-city land-change restore handler")
+else:
+    land_restore_handler = world_source[land_restore_start:land_restore_end]
+    initial_guard_start = land_restore_handler.find("if not is_world_geometry_ready:")
+    restore_guard_start = land_restore_handler.find("if SaveManager.is_loading:")
+    full_rebuild_start = land_restore_handler.find('for node_name in ["NaturalTerrain"')
+    if initial_guard_start < 0 or restore_guard_start < initial_guard_start or "return" not in land_restore_handler[initial_guard_start:restore_guard_start]:
+        errors.append("Saved-city land changes must defer scene mutation until initial world geometry is ready")
+    if restore_guard_start < 0 or full_rebuild_start < restore_guard_start:
+        errors.append("Saved-city restore must preserve the live terrain mesh and refresh ownership overlays only")
+    else:
+        restore_guard = land_restore_handler[restore_guard_start:full_rebuild_start]
+        if "_build_city_grid()" not in restore_guard or "_build_terrain" in restore_guard:
+            errors.append("Saved-city restore must preserve the live terrain mesh and refresh ownership overlays only")
+    if "saved_restore_skip_terrain_rebuild=true" not in land_restore_handler:
+        errors.append("Saved-city restore must emit the terrain-preservation diagnostic used by WebGL acceptance")
+    if "fullscreen_canvas_overlays" not in world_source or "camera_world3d_matches_presentation" not in world_source:
+        errors.append("Saved-city WebGL diagnostics must report full-screen overlays and camera/world viewport identity")
+region_refresh_start = world_source.find("func refresh_region_appearance() -> void:")
+region_refresh_end = world_source.find("\n\nfunc _on_land_expansion_changed", region_refresh_start + 1) if region_refresh_start >= 0 else -1
+if region_refresh_start < 0 or region_refresh_end < 0 or "if not is_world_geometry_ready:" not in world_source[region_refresh_start:region_refresh_end]:
+    errors.append("Region appearance refresh must defer geometry rebuilds during initial world construction")
+
+browser_acceptance_path = Path(__file__).resolve().parent / "webgl_browser_acceptance.mjs"
+if not browser_acceptance_path.is_file():
+    errors.append("WebGL browser acceptance script is required for saved-city restore verification")
+else:
+    browser_acceptance_source = browser_acceptance_path.read_text(encoding="utf-8")
+    for contract in [
+        "const syntheticRestoreLevels = [1, 3, 5, 10, 60]",
+        "SavedCityRestoreWebGLAudit",
+        "mshin_world_restore_diagnostics",
+        "world_mean_luminance >= 35",
+        "world_near_black_ratio <= 0.15",
+    ]:
+        if contract not in browser_acceptance_source:
+            errors.append("WebGL saved-city restore acceptance contract missing: " + contract)
+
 for contract in [
     "The initial central city plots must be owned and buildable.",
     "A happy citizen opinion bubble must be able to award a Dozer expansion item from Mayor Level 8.",
