@@ -1719,6 +1719,65 @@ if (!(await mobileCanvas.isVisible())) {
 if (errors.length) {
   throw new Error('Browser page errors: ' + errors.join(' | '));
 }
+// Isolate the base terrain mesh, its shader, and each major world layer
+// independently on the real Compatibility/WebGL canvas. All cases use the
+// same synthetic saved city, camera mode, time and clear weather.
+stage5StressProfileEnabled = true;
+const groundIsolationCases = [
+  { label: 'baseline', key: '', value: '' },
+  { label: 'flat-ground-shader', key: 'mshin_audit_ground_shader', value: 'flat' },
+  { label: 'hide-natural-terrain-mesh', key: 'mshin_audit_hide', value: 'NaturalTerrain' },
+  { label: 'hide-coastal-biome', key: 'mshin_audit_hide', value: 'CoastalBiome' },
+  { label: 'hide-coastal-water', key: 'mshin_audit_hide', value: 'CoastalWater' },
+  { label: 'hide-shallow-water', key: 'mshin_audit_hide', value: 'ShallowWater' },
+  { label: 'disable-dense-turf', key: 'mshin_audit_disable_dense_turf', value: '1' },
+  { label: 'disable-locked-foliage', key: 'mshin_audit_disable_locked_foliage', value: '1' }
+];
+const groundIsolationResults = [];
+for (const testCase of groundIsolationCases) {
+  stageLog('loading ground/layer isolation case: ' + testCase.label);
+  const testUrl = clearCameraAcceptanceFlags(new URL(await gameFrame.getAttribute('src'), page.url()));
+  for (const key of [
+    'mshin_time', 'mshin_weather', 'mshin_snow_cover', 'mshin_precipitation_intensity',
+    'mshin_audit_hide', 'mshin_audit_ground_shader',
+    'mshin_audit_disable_dense_turf', 'mshin_audit_disable_locked_foliage'
+  ]) testUrl.searchParams.delete(key);
+  testUrl.searchParams.set('mshin_time', '12');
+  testUrl.searchParams.set('mshin_weather', 'clear');
+  if (testCase.key) testUrl.searchParams.set(testCase.key, testCase.value);
+  const diagnosticStart = worldPresentationAuditDiagnostics.length;
+  await reloadGameFrameWithSyntheticAuth(testUrl.toString());
+  await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
+  await page.waitForTimeout(3200);
+  const pixels = await inspectWorldPixels();
+  const diagnosticLines = worldPresentationAuditDiagnostics.slice(diagnosticStart);
+  if (testCase.label === 'baseline') {
+    const meshAuditLine = diagnosticLines.find(line => line.includes('NaturalTerrain mesh surfaces='));
+    const upwardNormals = meshAuditLine?.match(/upward_normals=(\d+)/);
+    if (!meshAuditLine || !upwardNormals || Number(upwardNormals[1]) <= 0) {
+      throw new Error('NaturalTerrain mesh audit did not confirm valid upward-facing normals: ' + JSON.stringify(diagnosticLines));
+    }
+  }
+  if (testCase.label === 'flat-ground-shader' && !diagnosticLines.some(line => line.includes('shader replaced with flat unshaded probe material'))) {
+    throw new Error('The flat ground shader isolation probe was not applied.');
+  }
+  if (testCase.label === 'hide-natural-terrain-mesh' && !diagnosticLines.some(line => line.includes('hidden render layer: NaturalTerrain'))) {
+    throw new Error('The NaturalTerrain isolation case did not hide the ground mesh.');
+  }
+  const captureName = 'ground-isolation-' + testCase.label + '.png';
+  await capture('artifacts/visual-acceptance/' + captureName);
+  const result = {
+    label: testCase.label,
+    query: testCase.key ? { [testCase.key]: testCase.value } : {},
+    pixels,
+    diagnostics: diagnosticLines,
+    screenshot: captureName
+  };
+  groundIsolationResults.push(result);
+  console.log('[GroundLayerIsolationAudit] ' + JSON.stringify(result));
+}
+await writeFile('artifacts/visual-acceptance/ground-layer-isolation.json', JSON.stringify(groundIsolationResults, null, 2));
+
 // Capture the real sky at four fixed solar times. Each reload uses
 // the production DayNightWeatherManager query override so the sky,
 // directional light, ambient light, moon and stars share one clock.
@@ -1728,13 +1787,18 @@ const skyTimeCases = [
   { label: 'sunset', hours: 18 },
   { label: 'midnight', hours: 0 }
 ];
-stage5StressProfileEnabled = true;
-stageLog('switching to isolated synthetic Stage 5 profile (64 buildings, 256 connected roads) for full sky/weather visual matrix');
+stageLog('continuing with isolated synthetic Stage 5 profile (64 buildings, 256 connected roads) for full sky/weather visual matrix');
 for (const skyCase of skyTimeCases) {
   stageLog('loading sky capture: ' + skyCase.label);
   const timedGameUrl = clearCameraAcceptanceFlags(
     new URL(await gameFrame.getAttribute('src'), page.url())
   );
+  // The previous ground-layer matrix intentionally leaves its last diagnostic
+  // query active. Clear every probe before returning to production weather views.
+  for (const key of [
+    'mshin_audit_hide', 'mshin_audit_ground_shader',
+    'mshin_audit_disable_dense_turf', 'mshin_audit_disable_locked_foliage'
+  ]) timedGameUrl.searchParams.delete(key);
   // Tunnel acceptance flags schedule a delayed camera focus. Remove
   // both before sky capture so that delayed tunnel framing cannot
   // overwrite the dedicated celestial-horizon camera.
@@ -2218,6 +2282,7 @@ if (realPlayerProfiles.length > 0) {
     const cityUrl = clearCameraAcceptanceFlags(currentGameUrl);
     cityUrl.searchParams.set('real_player_city', '1');
     cityUrl.searchParams.set('player_index', String(index + 1));
+    const diagnosticStart = worldPresentationAuditDiagnostics.length;
     await reloadGameFrameWithRealPlayerAuth(cityUrl.toString());
     if (realPlayerAuthRequestCount <= authRequestsBefore || realPlayerProfileRequestCount <= profileRequestsBefore) {
       throw new Error('The selected real-player profile was not fetched through the authenticated private-profile route for player index ' + (index + 1));
@@ -2258,14 +2323,21 @@ if (realPlayerProfiles.length > 0) {
     const expected = activeRealPlayerProfile.game_state;
     const roads = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital']?.roads || expected.roads || [];
     const buildings = expected.regions?.region_states?.[expected.regions?.active_region_id || 'capital']?.buildings || expected.buildings || [];
-    const passed = pixels.mean_luminance >= 7 && pixels.near_black_ratio <= 0.72;
+    const diagnosticLines = worldPresentationAuditDiagnostics.slice(diagnosticStart);
+    const terrainAuditLine = diagnosticLines.find(line => line.includes('NaturalTerrain mesh surfaces='));
+    const upwardNormals = terrainAuditLine?.match(/upward_normals=(\d+)/);
+    const terrainMeshPassed = Boolean(terrainAuditLine && upwardNormals && Number(upwardNormals[1]) > 0);
+    const passed = pixels.mean_luminance >= 7 && pixels.near_black_ratio <= 0.72 && terrainMeshPassed;
     const result = {
       player_index: index + 1,
       game_level: Number(expected.game?.level || 1),
       expected_roads: roads.length,
       expected_buildings: buildings.length,
       pixels,
+      terrain_mesh_audit: terrainAuditLine || null,
+      upward_normals: upwardNormals ? Number(upwardNormals[1]) : 0,
       screenshot: captureName,
+      diagnostics: diagnosticLines,
       status: passed ? 'passed' : 'failed'
     };
     realPlayerCityAcceptance.push(result);

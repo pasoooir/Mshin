@@ -6733,10 +6733,7 @@ func _test_tutorial_guide_contract() -> void:
 	await get_tree().process_frame
 	var level_hud := get_node_or_null("HUD")
 	if is_instance_valid(level_hud):
-		var level_effect := level_hud.find_child("LevelUpCelebration", true, false) as Control
-		if is_instance_valid(level_effect):
-			var level_card := level_effect.find_child("CenterCard", true, false) as Control
-			_check(level_effect.mouse_filter == Control.MOUSE_FILTER_IGNORE and level_card != null and level_card.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The visual level-up celebration must never become a full-screen input shield.")
+		_check(level_hud.find_child("LevelUpCelebration", true, false) == null, "The removed level-up congratulatory overlay must remain absent.")
 	_check(not bool(ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true)), "Mobile input must remain native-only; the centralized router must handle Controls without synthetic mouse duplication.")
 	_check(TutorialGuideScript.get_step_count() == 10, "First-session tutorial must include the six core city-building milestones followed by the Level 4 storage and Level 10 land-expansion lessons.")
 	var compact_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(844.0, 390.0), true)
@@ -6937,9 +6934,6 @@ func _test_mayor_xp_progression() -> void:
 	var previous_factory_limit := LevelProgression.max_factories
 	var previous_achievements: Dictionary = AchievementManager.unlocked.duplicate(true)
 	var hud = get_node_or_null("HUD")
-	var reward_handler_connected := is_instance_valid(hud) and GameManager.level_up_rewarded.is_connected(hud._on_level_up_rewarded)
-	if reward_handler_connected:
-		GameManager.level_up_rewarded.disconnect(hud._on_level_up_rewarded)
 	AchievementManager.unlocked["mayor_level_5"] = true
 
 	GameManager.level = 4
@@ -6971,8 +6965,6 @@ func _test_mayor_xp_progression() -> void:
 	GameManager.xp_changed.emit(GameManager.experience, GameManager.get_xp_needed())
 	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	EconomyManager.keys_changed.emit(EconomyManager.golden_keys)
-	if reward_handler_connected:
-		GameManager.level_up_rewarded.connect(hud._on_level_up_rewarded)
 
 func _test_persistence_event_signal_coverage() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_persistence_event_signal_coverage")
@@ -7056,6 +7048,27 @@ func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
 				if is_instance_valid(pedestrian_probe):
 					pedestrian_probe.queue_free()
 
+func _test_region_restore_preserves_terrain_mesh() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var presentation := get_node_or_null("World/WorldPresentation")
+	if not is_instance_valid(presentation):
+		_check(false, "WorldPresentation must exist for the saved-region terrain stability test.")
+		return
+	var terrain_before := presentation.get_node_or_null("NaturalTerrain")
+	var previous_loading := SaveManager.is_loading
+	SaveManager.is_loading = true
+	RegionManager.region_changed.emit(RegionManager.active_region_id)
+	SaveManager.is_loading = previous_loading
+	_check(is_instance_valid(terrain_before) and presentation.get_node_or_null("NaturalTerrain") == terrain_before, "A region_changed event during saved-city restoration must not free/rebuild the visible NaturalTerrain mesh.")
+	presentation._ensure_natural_terrain_before_ready()
+	_check(presentation.get_node_or_null("NaturalTerrain") == terrain_before and terrain_before.visible, "World-ready terrain verification must preserve and expose an already-valid NaturalTerrain mesh.")
+	presentation.remove_child(terrain_before)
+	terrain_before.free()
+	presentation._ensure_natural_terrain_before_ready()
+	var recovered_terrain := presentation.get_node_or_null("NaturalTerrain") as MeshInstance3D
+	_check(is_instance_valid(recovered_terrain) and recovered_terrain.mesh != null and recovered_terrain.mesh.get_surface_count() > 0 and recovered_terrain.visible, "World-ready terrain verification must recreate a missing NaturalTerrain mesh before revealing the world.")
+
 func _run_gameplay_test() -> void:
 	print("[GameplaySmokeTrace] ENTER _run_gameplay_test")
 	var ui_capture_only := _is_ui_capture_only()
@@ -7090,6 +7103,7 @@ func _run_gameplay_test() -> void:
 	_test_epic_project_core()
 	_test_achievements()
 	_test_region_city_snapshots()
+	_test_region_restore_preserves_terrain_mesh()
 	_test_construction_bom_contract()
 	_test_regional_building_and_material_gates()
 	_test_citizen_feedback_bubbles()
@@ -7256,22 +7270,9 @@ func _run_gameplay_test() -> void:
 	var hud = get_node_or_null("HUD")
 	var saved_level := GameManager.level
 	if hud:
-		# Exercise the actual HUD reward handler and the full timed celebration.
-		hud._on_level_up_rewarded(2, 200, 1)
-		var celebration = hud.get_node_or_null("LevelUpCelebration")
-		_check(celebration != null, "Level Up reward did not create its celebration overlay.")
-		if celebration:
-			var title = celebration.find_child("LevelUpTitle", true, false)
-			var subtitle = celebration.find_child("MayorCongratulations", true, false)
-			_check(title is Label and title.text == "LEVEL UP!", "Level Up title is missing.")
-			_check(subtitle is Label and subtitle.text == "Congratulations Mayor!", "Mayor congratulations message is missing.")
-			await _wait_seconds(1.3)
-			var simoleon_reward = celebration.find_child("SimoleonReward", true, false)
-			var key_reward = celebration.find_child("GoldenKeyReward", true, false)
-			_check(simoleon_reward is Label and simoleon_reward.text == "+200 Simoleons", "Simoleon reward counter did not animate to the awarded amount.")
-			_check(key_reward is Label and key_reward.text == "+1 Golden Key", "Golden Key reward counter did not animate to the awarded amount.")
-			await _wait_seconds(1.6)
-		_check(hud.get_node_or_null("LevelUpCelebration") == null, "Level Up celebration did not clean itself up after 2–3 seconds.")
+		# Level progression and rewards remain active, but the congratulatory
+		# overlay is intentionally removed from the player-facing experience.
+		_check(hud.get_node_or_null("LevelUpCelebration") == null, "Removed level-up congratulatory overlay must not be created.")
 	GameManager.level = 5
 	if hud:
 		var right_toolbar = hud.get_node_or_null("RightToolbar")
@@ -7680,9 +7681,6 @@ func _run_gameplay_test() -> void:
 		if is_instance_valid(needs_hud._unlock_advisor_root):
 			needs_hud._unlock_advisor_root.queue_free()
 			needs_hud._unlock_advisor_root = null
-		var level_up_overlay := get_tree().current_scene.find_child("LevelUpCelebration", true, false)
-		if is_instance_valid(level_up_overlay):
-			level_up_overlay.queue_free()
 		var building_notifications := get_tree().current_scene.find_child("BuildingNotificationLayer", true, false) as CanvasItem
 		if is_instance_valid(building_notifications):
 			building_notifications.visible = false

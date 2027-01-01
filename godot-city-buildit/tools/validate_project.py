@@ -979,7 +979,8 @@ if '_toolbar_style(Color(0.08, 0.16, 0.21, 0.97)' in hud:
 # Native mobile touch must reach Godot Controls; tutorial and transient celebration overlays must not become full-screen touch shields.
 project_settings = (ROOT / "project.godot").read_text(encoding="utf-8")
 tutorial_source = (ROOT / "scripts/ui/TutorialGuide.gd").read_text(encoding="utf-8")
-level_up_source = (ROOT / "scripts/ui/LevelUpEffect.gd").read_text(encoding="utf-8")
+hud_source_for_level_up = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
+world_presentation_for_audit = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
 if 'emulate_mouse_from_touch=false' not in project_settings:
     errors.append("Native mobile touch-to-GUI emulation must remain disabled; use the single native touch router.")
 if 'func _route_native_ui_touch(event: InputEvent) -> bool:' not in (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8"):
@@ -995,12 +996,30 @@ for contract in [
 ]:
     if contract not in tutorial_source:
         errors.append(f"City coach input contract is missing: {contract}")
-for contract in [
-    'mouse_filter = Control.MOUSE_FILTER_IGNORE',
-    'card.mouse_filter = Control.MOUSE_FILTER_IGNORE',
-]:
-    if contract not in level_up_source:
-        errors.append(f"Level-up celebration must remain input-transparent: {contract}")
+for forbidden in ("LevelUpEffectScript", "_on_level_up_rewarded", "_level_up_effect", "LevelUpCelebration"):
+    if forbidden in hud_source_for_level_up:
+        errors.append(f"HUD must not create a congratulatory level-up overlay: {forbidden}")
+for audit_contract in (
+    'mshin_audit_hide',
+    'mshin_audit_ground_shader',
+    'func _apply_web_render_audit_visibility() -> void:',
+    'func _audit_natural_terrain_mesh(terrain: MeshInstance3D) -> void:',
+    'func _ensure_natural_terrain_before_ready() -> void:',
+    'NaturalTerrain is missing or has no renderable mesh before world reveal.',
+    'vertex normals point upward.',
+    'surface.add_index(top_right)',
+    '[WorldPresentationAudit] hidden render layer:',
+    '[WorldPresentationAudit] NaturalTerrain mesh surfaces=',
+):
+    if audit_contract not in world_presentation_for_audit:
+        errors.append(f"WebGL ground mesh/shader isolation is missing: {audit_contract}")
+region_handler = world_presentation_for_audit.split("func _on_region_changed(_region_id: String) -> void:", 1)[1].split("func _apply_region_climate_to_environment", 1)[0]
+if "if SaveManager.is_loading:" not in region_handler or "_apply_region_climate_to_environment()" not in region_handler:
+    errors.append("Saved-region restoration must preserve the stable terrain mesh while applying climate without rebuilding it")
+browser_acceptance_source = (ROOT / "tools/webgl_browser_acceptance.mjs").read_text(encoding="utf-8")
+for audit_contract in ("GroundLayerIsolationAudit", "flat-ground-shader", "ground-layer-isolation.json", "Clear every probe before returning to production weather views.", "terrain_mesh_audit", "upward_normals: upwardNormals ? Number(upwardNormals[1]) : 0"):
+    if audit_contract not in browser_acceptance_source:
+        errors.append(f"Live Chromium ground-layer isolation acceptance is missing: {audit_contract}")
 
 # Visual-quality contracts: local Build SVGs, hidden roof labels, and shared shadows; vegetation is intentionally absent.
 building_source = (ROOT / "scripts/buildings/Building.gd").read_text(encoding="utf-8")

@@ -25,6 +25,31 @@ signal optional_world_ready
 signal highway_ready
 var _permanent_highway_centerline := PackedVector3Array()
 
+# WebGL-only visual isolation switch. Pass comma-separated scene-node names in
+# ?mshin_audit_hide=NaturalTerrain,CoastalWater to hide selected render layers.
+# Diagnostic-only: normal gameplay is unchanged when the query parameter is absent.
+func _apply_web_render_audit_visibility() -> void:
+	if not OS.has_feature("web"):
+		return
+	var requested := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_hide') || ''"))
+	if requested.is_empty():
+		return
+	for raw_name in requested.split(",", false):
+		var node_name := raw_name.strip_edges()
+		if node_name.is_empty():
+			continue
+		var target := find_child(node_name, true, false)
+		if not is_instance_valid(target):
+			# This hook is intentionally called after multiple construction stages;
+			# optional scenery may not exist yet, so retry on the next stage.
+			continue
+		if target is Node3D or target is CanvasItem:
+			target.visible = false
+			print("[WorldPresentationAudit] hidden render layer: ", node_name)
+		else:
+			push_warning("[WorldPresentationAudit] target is not a visible node: " + node_name)
+
+
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
@@ -87,11 +112,14 @@ func _ready() -> void:
 	# Critical world only: terrain, water/coastline, buildable grid and environment.
 	StartupProfiler.begin_stage("world.environment")
 	_build_environment()
+	_apply_region_climate_to_environment()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.environment")
 	await _yield_startup_frame("environment")
 
 	StartupProfiler.begin_stage("world.terrain_meshes")
 	_build_terrain()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.terrain_meshes")
 
 	var coastal_biome := CoastalBiomeScript.new()
@@ -99,6 +127,7 @@ func _ready() -> void:
 	add_child(coastal_biome)
 	StartupProfiler.begin_stage("world.coastal_biome")
 	coastal_biome.build(self)
+	_apply_web_render_audit_visibility()
 	_restore_sky_environment_contract()
 	StartupProfiler.end_stage("world.coastal_biome", {"children": coastal_biome.get_child_count()})
 	await _yield_startup_frame("terrain")
@@ -106,6 +135,7 @@ func _ready() -> void:
 	# The city ground and perimeter mountains remain free of vegetation meshes.
 	StartupProfiler.begin_stage("world.city_grid")
 	_build_city_grid()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.city_grid", {"children": get_child_count()})
 	await _yield_startup_frame("city-grid")
 
@@ -131,27 +161,32 @@ func _build_optional_world_scenery() -> void:
 
 	StartupProfiler.begin_stage("world.highway")
 	_build_coastal_highway()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.highway", {"children": get_child_count()})
 	highway_ready.emit()
 	await _yield_startup_frame("highway")
 
 	StartupProfiler.begin_stage("world.landmarks")
 	_build_highway_landmark_district()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.landmarks", {"children": get_child_count()})
 	await _yield_startup_frame("landmarks")
 
 	StartupProfiler.begin_stage("world.beach")
 	_build_sandy_beach()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.beach")
 	await _yield_startup_frame("beach")
 
 	StartupProfiler.begin_stage("world.shoreline_foam")
 	_build_shoreline_foam()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.shoreline_foam")
 	await _yield_startup_frame("shoreline")
 
 	StartupProfiler.begin_stage("world.shoreline_details")
 	_build_shoreline_details()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.shoreline_details", {"children": get_child_count()})
 	await _yield_startup_frame("coastal-details")
 
@@ -204,9 +239,27 @@ func _publish_web_loading_phase(stage: String) -> void:
 		JSON.stringify(label) + "," + str(completed_phase_percent) + ");"
 	)
 
+func _ensure_natural_terrain_before_ready() -> void:
+	var terrain := get_node_or_null("NaturalTerrain") as MeshInstance3D
+	if not is_instance_valid(terrain) or terrain.mesh == null or terrain.mesh.get_surface_count() <= 0:
+		if is_instance_valid(terrain):
+			remove_child(terrain)
+			terrain.free()
+		_build_terrain(false)
+		terrain = get_node_or_null("NaturalTerrain") as MeshInstance3D
+	if not is_instance_valid(terrain) or terrain.mesh == null or terrain.mesh.get_surface_count() <= 0:
+		push_error("[WorldPresentation] NaturalTerrain is missing or has no renderable mesh before world reveal.")
+		return
+	# Restore visibility if a prior restore/transition left the ground hidden.
+	# The audit query is reapplied afterward, so deliberate diagnostic hiding remains possible.
+	terrain.visible = true
+	_apply_web_render_audit_visibility()
+
 func _mark_world_geometry_ready() -> void:
 	if is_world_geometry_ready:
 		return
+	if DisplayServer.get_name() != "headless":
+		_ensure_natural_terrain_before_ready()
 	is_world_geometry_ready = true
 	world_geometry_ready.emit()
 
@@ -381,19 +434,30 @@ func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Env
 	environment.fog_light_color = sky_material.sky_horizon_color.darkened(0.10)
 
 func _on_region_changed(_region_id: String) -> void:
+	# SaveManager restores the active region before the world bootstrap reaches
+	# its geometry-ready boundary. Rebuilding NaturalTerrain in that window can
+	# free the only visible ground mesh while WebGL is revealing the city.
+	# Apply the region's climate immediately, but keep the stable terrain mesh.
+	if SaveManager.is_loading:
+		_apply_region_climate_to_environment()
+		return
 	refresh_region_appearance()
 
-func refresh_region_appearance() -> void:
+func _apply_region_climate_to_environment() -> void:
 	var world_environment := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if is_instance_valid(world_environment) and world_environment.environment != null and world_environment.environment.sky != null:
 		var sky_material := world_environment.environment.sky.sky_material as ProceduralSkyMaterial
 		if is_instance_valid(sky_material):
 			_apply_region_climate(sky_material, world_environment.environment)
+
+func refresh_region_appearance() -> void:
+	_apply_region_climate_to_environment()
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
 			old_node.free()
 	_build_terrain()
+	_apply_web_render_audit_visibility()
 	if _authored_nature_ready:
 		_rebuild_dense_3d_turf()
 	_build_city_grid()
@@ -423,6 +487,7 @@ func _on_land_expansion_changed() -> void:
 	if _authored_nature_ready:
 		_rebuild_dense_3d_turf()
 	_build_city_grid()
+	_apply_web_render_audit_visibility()
 	# Save loading emits land_changed before roads/buildings are fully restored.
 	# The post-restore bootstrap performs the first authoritative foliage build.
 	if _authored_nature_ready and SaveManager.persistence_ready:
@@ -440,10 +505,12 @@ func build_authored_nature_after_restore() -> void:
 	await get_tree().process_frame
 	StartupProfiler.begin_stage("world.authored_turf")
 	_rebuild_dense_3d_turf()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.authored_turf")
 	await get_tree().process_frame
 	StartupProfiler.begin_stage("world.locked_foliage")
 	_rebuild_locked_land_foliage()
+	_apply_web_render_audit_visibility()
 	StartupProfiler.end_stage("world.locked_foliage")
 	_authored_nature_build_in_progress = false
 	_authored_nature_ready = true
@@ -526,19 +593,33 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 			var top_right := top_left + 1
 			var bottom_left := top_left + row_stride
 			var bottom_right := bottom_left + 1
-			# Preserve the original triangle winding and coastline topology.
+			# Emit counter-clockwise triangles when viewed from +Y so generated
+			# vertex normals point upward. The previous order inverted every normal.
 			surface.add_index(top_left)
-			surface.add_index(bottom_left)
-			surface.add_index(top_right)
 			surface.add_index(top_right)
 			surface.add_index(bottom_left)
+			surface.add_index(top_right)
 			surface.add_index(bottom_right)
+			surface.add_index(bottom_left)
 	surface.generate_normals()
 	var terrain := MeshInstance3D.new()
 	terrain.name = "NaturalTerrain"
 	terrain.mesh = surface.commit()
 	_terrain_material = _create_natural_ground_material()
 	terrain.material_override = _terrain_material
+	if OS.has_feature("web"):
+		var ground_shader_probe := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_audit_ground_shader') || ''"))
+		if ground_shader_probe == "flat":
+			# Isolate the terrain geometry from its procedural shader. If the
+			# ground becomes visible with this material, the original shader path
+			# is the failing layer; mesh topology and camera remain unchanged.
+			var flat_probe_material := StandardMaterial3D.new()
+			flat_probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			flat_probe_material.albedo_color = Color("#4C8B42")
+			flat_probe_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			terrain.material_override = flat_probe_material
+			print("[WorldPresentationAudit] NaturalTerrain shader replaced with flat unshaded probe material.")
+		_audit_natural_terrain_mesh(terrain)
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
 	var weather_manager := _get_weather_manager()
@@ -692,6 +773,41 @@ void fragment() {
 	beach.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(beach)
 
+
+func _audit_natural_terrain_mesh(terrain: MeshInstance3D) -> void:
+	if not is_instance_valid(terrain) or terrain.mesh == null:
+		push_error("[WorldPresentationAudit] NaturalTerrain mesh is missing.")
+		return
+	var mesh := terrain.mesh
+	if mesh.get_surface_count() != 1:
+		push_warning("[WorldPresentationAudit] NaturalTerrain expected one surface, got %d." % mesh.get_surface_count())
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var upward_normal_count := 0
+	var valid_normal_count := 0
+	for normal in normals:
+		if normal.is_finite() and normal.length_squared() > 0.5:
+			valid_normal_count += 1
+			if normal.y > 0.0:
+				upward_normal_count += 1
+	var bounds := mesh.get_aabb()
+	print("[WorldPresentationAudit] NaturalTerrain mesh surfaces=%d vertices=%d indices=%d normals=%d valid_normals=%d upward_normals=%d bounds=%s" % [
+		mesh.get_surface_count(),
+		vertices.size(),
+		indices.size(),
+		normals.size(),
+		valid_normal_count,
+		upward_normal_count,
+		str(bounds)
+	])
+	if vertices.is_empty() or indices.is_empty() or bounds.size.x <= 0.0 or bounds.size.z <= 0.0:
+		push_error("[WorldPresentationAudit] NaturalTerrain mesh has empty geometry or invalid bounds.")
+	if normals.size() != vertices.size():
+		push_warning("[WorldPresentationAudit] NaturalTerrain vertex/normal array sizes differ.")
+	if valid_normal_count == 0 or upward_normal_count == 0:
+		push_error("[WorldPresentationAudit] NaturalTerrain has no valid upward-facing vertex normals.")
 
 func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
 	# Keep the buildable city geometrically level while mapping world-space UVs
