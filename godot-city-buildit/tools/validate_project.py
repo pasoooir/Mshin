@@ -1011,6 +1011,9 @@ for audit_contract in (
 ):
     if audit_contract not in world_presentation_for_audit:
         errors.append(f"WebGL ground mesh/shader isolation is missing: {audit_contract}")
+region_handler = world_presentation_for_audit.split("func _on_region_changed(_region_id: String) -> void:", 1)[1].split("func _apply_region_climate_to_environment", 1)[0]
+if "if SaveManager.is_loading:" not in region_handler or "_apply_region_climate_to_environment()" not in region_handler:
+    errors.append("Saved-region restoration must preserve the stable terrain mesh while applying climate without rebuilding it")
 browser_acceptance_source = (ROOT / "tools/webgl_browser_acceptance.mjs").read_text(encoding="utf-8")
 for audit_contract in ("GroundLayerIsolationAudit", "flat-ground-shader", "ground-layer-isolation.json", "Clear every probe before returning to production weather views."):
     if audit_contract not in browser_acceptance_source:
