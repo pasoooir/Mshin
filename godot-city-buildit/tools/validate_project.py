@@ -2501,7 +2501,7 @@ for contract in [
     if contract not in build_manager and contract not in save_manager_source and contract not in world_source:
         errors.append(f"Land ownership persistence/visual contract is missing: {contract}")
 land_restore_start = world_source.find("func _on_land_expansion_changed() -> void:")
-land_restore_end = world_source.find("\\n\\nfunc ", land_restore_start + 1) if land_restore_start >= 0 else -1
+land_restore_end = world_source.find("\n\nfunc ", land_restore_start + 1) if land_restore_start >= 0 else -1
 if land_restore_start < 0 or land_restore_end < 0:
     errors.append("WorldPresentation must define the saved-city land-change restore handler")
 else:
@@ -2520,7 +2520,7 @@ else:
     if "saved_restore_skip_terrain_rebuild=true" not in land_restore_handler:
         errors.append("Saved-city restore must emit the terrain-preservation diagnostic used by WebGL acceptance")
 region_refresh_start = world_source.find("func refresh_region_appearance() -> void:")
-region_refresh_end = world_source.find("\\n\\nfunc _on_land_expansion_changed", region_refresh_start + 1) if region_refresh_start >= 0 else -1
+region_refresh_end = world_source.find("\n\nfunc _on_land_expansion_changed", region_refresh_start + 1) if region_refresh_start >= 0 else -1
 if region_refresh_start < 0 or region_refresh_end < 0 or "if not is_world_geometry_ready:" not in world_source[region_refresh_start:region_refresh_end]:
     errors.append("Region appearance refresh must defer geometry rebuilds during initial world construction")
 
